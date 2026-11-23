@@ -18,6 +18,14 @@
   flex-shrink: 0; // Evita que los botones se encojan
 }
 
+.filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 // Estilos para el badge del botón de filtros en PrimeNG v17
 .filter-button-wrapper {
   position: relative;
@@ -108,7 +116,7 @@
       min-height: 44px;
     }
 
-    .filter-button-wrapper {
+    .filter-actions {
       margin-left: auto;
     }
   }
