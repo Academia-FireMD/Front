@@ -7,7 +7,7 @@
 .list-item-titulo,
 .identifier {
   font-weight: 600;
-  color: var(--primary-color);
+  color: var(--campus-accent, var(--primary-color));
   font-size: 0.95rem;
   line-height: 1.2;
 }
@@ -22,7 +22,7 @@
 
   &.bg-primary {
     background-color: var(--primary-color) !important;
-    color: var(--primary-color-text);
+    color: var(--primary-color-text) !important;
   }
 
   &.bg-success {

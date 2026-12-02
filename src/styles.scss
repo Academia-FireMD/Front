@@ -649,6 +649,20 @@ p-chip {
     color: var(--text-color-secondary);
     opacity: 1;
   }
+  html[data-campus-theme="dark"]
+    :is(.p-inputtext, .p-dropdown, .p-multiselect, .p-checkbox-box) {
+    border-color: var(--surface-400);
+  }
+  html[data-campus-theme="dark"]
+    .p-button.p-button-danger:not(
+      .p-button-outlined,
+      .p-button-text,
+      .p-button-link
+    ) {
+    background: #b32627;
+    color: white;
+    border-color: #fa9b99;
+  }
   :focus-visible {
     outline: 3px solid #1565c0;
     outline-offset: 2px;
@@ -695,12 +709,7 @@ p-chip {
 }
 
 @media screen {
-  :is(
-    .examen-titulo,
-    .item-titulo,
-    .list-item-titulo,
-    .identifier
-  ) {
+  :is(.examen-titulo, .item-titulo, .list-item-titulo, .identifier) {
     color: var(--campus-accent, var(--primary-color));
   }
 }
