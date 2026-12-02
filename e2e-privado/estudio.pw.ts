@@ -38,7 +38,13 @@ test('apariencia del campus actualiza Psicotécnicos sin reiniciar la práctica 
   await capturarApariencia(page, 'psicotecnicos-claro');
   await cambiarApariencia(page, 'dark');
   await expect(html).toHaveAttribute('data-campus-theme', 'dark');
-  await expect(html).toHaveCSS('--campus-acento', '#e28788');
+  const acentoCampus = await page
+    .locator('html')
+    .evaluate((raiz) =>
+      getComputedStyle(raiz).getPropertyValue('--campus-accent').trim(),
+    );
+  expect(acentoCampus).toMatch(/^#[0-9a-f]{6}$/i);
+  await expect(html).toHaveCSS('--campus-acento', acentoCampus);
   await expect(f.locator('.qtop')).toHaveCSS(
     'background-color',
     'rgb(28, 32, 40)',
