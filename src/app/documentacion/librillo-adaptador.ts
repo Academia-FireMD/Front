@@ -12,6 +12,15 @@ export function adaptarLibrillo(html: string): string {
   if (inicio < 0 || fin < 0)
     throw new Error('No se encuentra la interfaz del Librillo');
   let app = html.slice(fin);
+  // El visor integrado toma la apariencia del campus, incluso con borradores antiguos.
+  app = app
+    .replace(
+      /^const THEME0 = .*\r?\nfunction applyTheme\(\) \{[\s\S]*?^\}\r?\n/m,
+      '',
+    )
+    .replace(/^.*seg\('setTheme'.*\r?\n/m, '')
+    .replace(/^  setTheme: .*\r?\n/m, '')
+    .replace(/^applyTheme\(\);\r?\n/m, '');
   const prefijo = html
     .slice(0, inicio)
     .replace(

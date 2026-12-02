@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { contador, servidorEstudio, visor } from './estudio.fixture';
 import { documentoPdf } from './documento-pdf.fixture';
+import {
+  cambiarApariencia,
+  capturarApariencia,
+} from './estudio-apariencia.fixture';
 
 const practica = '/app/psicotecnicos';
 const temario = '/app/documentacion/alumno';
@@ -13,6 +17,99 @@ async function capturar(page: Page, nombre: string) {
 }
 const nav = (page: Page, value: string) =>
   visor(page).locator(`[data-nav="${value}"]:visible`).first();
+
+test('apariencia del campus actualiza Psicotécnicos sin reiniciar la práctica y respeta la impresión', async ({
+  context,
+}) => {
+  const page = await servidorEstudio().preparar(context);
+  await abrirPsico(page);
+  const f = visor(page);
+  const html = f.locator('html');
+  await expect(html).toHaveAttribute('data-campus-theme', 'light');
+  await f.getByRole('button', { name: /Calentamiento/ }).click();
+  const pregunta = f.locator('.qcard');
+  const opcion = f.locator('.opt').first();
+  await opcion.click();
+  const clase = await opcion.getAttribute('class');
+  const contenido = await pregunta.locator('.qtext').innerHTML();
+  const iframe = page.getByTestId('estudio-iframe');
+  const url = await iframe.getAttribute('src');
+  await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-modals');
+  await capturarApariencia(page, 'psicotecnicos-claro');
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  await expect(html).toHaveCSS('--campus-acento', '#e28788');
+  await expect(f.locator('.qtop')).toHaveCSS(
+    'background-color',
+    'rgb(28, 32, 40)',
+  );
+  await expect(pregunta).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(opcion).toHaveAttribute('class', clase!);
+  expect(await pregunta.locator('.qtext').innerHTML()).toBe(contenido);
+  await expect(iframe).toHaveAttribute('src', url!);
+  await capturarApariencia(page, 'psicotecnicos-oscuro');
+
+  await abrirPsico(page);
+  await f.locator('[data-nav="papel"]').click();
+  await f.getByRole('button', { name: 'Generar simulacro' }).click();
+  await expect(f.locator('.paper svg').first()).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  const pagina = f.locator('.paper .pg').first();
+  const estilos = () =>
+    pagina.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.color, css.backgroundColor, css.breakAfter];
+    });
+  const claro = await estilos();
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  await expect(f.locator('header.top')).toBeHidden();
+  expect(await estilos()).toEqual(claro);
+  expect(claro[2]).toBe('page');
+});
+
+test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML', async ({
+  context,
+}) => {
+  const backend = servidorEstudio();
+  const page = await backend.preparar(context);
+  const f = await abrirLibrillo(page, backend);
+  const html = f.locator('html');
+  const iframe = page.getByTestId('estudio-iframe');
+  const url = await iframe.getAttribute('src');
+  const paper = f.locator('#paper');
+  await expect(html).toHaveAttribute('data-campus-theme', 'light');
+  await escribirNotaYTinta(page, 'Apunte sintético para QA');
+  const nota = f.locator('#ab-n textarea');
+  const tinta = f.locator('#ink path');
+  const trazado = await tinta.getAttribute('d');
+  const colorTinta = await tinta.evaluate((el) => getComputedStyle(el).stroke);
+  const lectura = f.locator('#pText');
+  const posicion = await lectura.evaluate((el) => {
+    el.scrollTo({ top: 100, behavior: 'instant' });
+    return el.scrollTop;
+  });
+  expect(posicion).toBeGreaterThan(0);
+
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  await expect(f.locator('.bar')).toHaveCSS(
+    'background-color',
+    'rgb(28, 32, 40)',
+  );
+  await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(paper).toHaveCSS('color', 'rgb(26, 26, 26)');
+  await expect(iframe).toHaveAttribute('src', url!);
+  await expect(f.locator('#hojaSel')).toHaveValue('1');
+  await expect(nota).toHaveValue('Apunte sintético para QA');
+  await expect(tinta).toHaveAttribute('d', trazado!);
+  await expect(tinta).toHaveCSS('stroke', colorTinta);
+  expect(await lectura.evaluate((el) => el.scrollTop)).toBe(posicion);
+
+  await f.getByRole('button', { name: 'Progreso', exact: true }).click();
+  await expect(f.getByText('Orden de las opciones')).toBeVisible();
+  await expect(f.getByText('Aspecto', { exact: true })).toHaveCount(0);
+});
 
 async function abrirPsico(page: Page) {
   await page.goto(practica);

@@ -1,6 +1,10 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { documentoPdf } from './documento-pdf.fixture';
 import { servidorEstudio } from './estudio.fixture';
+import {
+  cambiarApariencia,
+  capturarApariencia,
+} from './estudio-apariencia.fixture';
 
 const intentoId = 402;
 const pregunta = {
@@ -246,6 +250,115 @@ async function abrir(
 async function irAlTema(page: Page, temaId: number) {
   await page.goto('/app/librillos?tema=' + temaId);
 }
+
+test('apariencia del campus mantiene zoom, posición, nota y respuesta en el visor PDF', async ({
+  context,
+}) => {
+  test.skip(process.env['ESTUDIO_QA_VARIANTE'] !== 'staging');
+  const { page, tema, sesiones } = await abrir(context, {
+    width: 1440,
+    height: 950,
+  });
+  await irAlTema(page, tema.id);
+  const lector = page.locator('app-previa-librillos-pdf');
+  const panel = page.getByRole('region', { name: 'Práctica', exact: true });
+  const papel = lector.locator('.hoja-pdf');
+  const espacio = lector.locator('.espacio-pdf');
+  await page.route('**/librillo/pdf/anotaciones', (route) => {
+    const body = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        generacion: body.generacion,
+        partes: body.partes.map(
+          ({
+            pagina,
+            base,
+            valor,
+          }: {
+            pagina: number;
+            base: number;
+            valor: unknown;
+          }) => ({ pagina, version: base + 1, valor }),
+        ),
+      },
+    });
+  });
+  await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
+  await expect(lector.locator('.texto-pdf')).toContainText(
+    'Documento de prueba R07',
+  );
+  await lector
+    .getByRole('button', { name: 'Anotaciones', exact: true })
+    .click();
+  const nota = lector.getByPlaceholder('Escribe una nota sobre esta página');
+  await nota.fill('Nota sintética en el PDF');
+  const ancho = async () => (await papel.boundingBox())!.width;
+  const inicial = await ancho();
+  const ampliar = lector.getByRole('button', { name: 'Ampliar zoom' });
+  await ampliar.click();
+  await ampliar.click();
+  await expect.poll(ancho).toBeGreaterThan(inicial);
+  await expect
+    .poll(() => espacio.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeGreaterThan(35);
+  await expect(lector.locator('.texto-pdf')).toContainText(
+    'Documento de prueba R07',
+  );
+  const zoom = await ancho();
+  const posicion = await espacio.evaluate((el) => {
+    el.scrollTo({ left: 35, behavior: 'instant' });
+    return el.scrollLeft;
+  });
+  expect(posicion).toBeGreaterThan(0);
+  const arte = () =>
+    papel.locator('canvas').evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const lienzo = await arte();
+  const descargas = sesiones.descargasPdf;
+  await capturarApariencia(page, 'lector-pdf-claro');
+  await cambiarApariencia(page, 'dark');
+  await expect(espacio).toHaveCSS('background-color', 'rgb(20, 23, 29)');
+  await expect(lector.locator('.barra-pdf')).toHaveCSS(
+    'background-color',
+    'rgb(28, 32, 40)',
+  );
+  await expect(nota).toHaveCSS('color', 'rgb(240, 242, 245)');
+  await expect(nota).toHaveValue('Nota sintética en el PDF');
+  await expect(papel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(papel).toHaveCSS('filter', 'none');
+  await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
+  expect(await ancho()).toBe(zoom);
+  expect(await arte()).toBe(lienzo);
+  expect(await espacio.evaluate((el) => el.scrollLeft)).toBe(posicion);
+  expect(sesiones.descargasPdf).toBe(descargas);
+  await capturarApariencia(page, 'lector-pdf-oscuro');
+
+  await lector
+    .getByRole('button', { name: 'Anotaciones', exact: true })
+    .click();
+  const modo = panel.getByLabel('Modo', { exact: true });
+  await expect(modo).toHaveCSS('background-color', 'rgb(28, 32, 40)');
+  await modo.selectOption('simulacro');
+  await panel.getByRole('button', { name: 'Hacer simulacro' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Simulacro', exact: true });
+  const opcion = dialogo.getByRole('button', { name: /Primera opción/ });
+  await opcion.press('Enter');
+  await expect(opcion).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialogo.locator('.p-dialog-content')).toHaveCSS(
+    'background-color',
+    'rgb(28, 32, 40)',
+  );
+  await expect(opcion).toHaveCSS('color', 'rgb(240, 242, 245)');
+  await capturarApariencia(page, 'practica-oscuro');
+  await cambiarApariencia(page, 'light');
+  await expect(opcion).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialogo.locator('.p-dialog-content')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
+  await expect(dialogo.getByTestId('solucion-container')).toHaveCount(0);
+  await capturarApariencia(page, 'practica-claro');
+  expect(sesiones.inicios).toBe(1);
+});
 
 test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   context,

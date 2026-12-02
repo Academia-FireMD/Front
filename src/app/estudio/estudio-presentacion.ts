@@ -22,6 +22,32 @@ export const PSICO_PRESENTACION = `
     font-family: var(--bd); font-size: .875rem;
     letter-spacing: 0; text-transform: none;
   }
+  :root[data-campus-theme="dark"] nav.tabs .p-tabmenu-nav,
+  :root[data-campus-theme="dark"] nav.tabs .p-tabmenuitem .p-menuitem-link {
+    background: var(--card); color: var(--mut); border-color: transparent;
+  }
+  :root[data-campus-theme="dark"] nav.tabs .p-tabmenuitem:is(.p-highlight, :hover) .p-menuitem-link {
+    background: var(--campus-suave); color: var(--ink);
+  }
+  :root[data-campus-theme="dark"] nav.tabs .p-tabmenuitem [aria-current="page"] {
+    border-color: var(--campus-acento);
+  }
+  :root[data-campus-theme="dark"] .p-inputtext {
+    background: var(--card); color: var(--ink); border-color: var(--line);
+  }
+  :root[data-campus-theme="dark"] :is(.qtop, #qgrid) {
+    background: var(--card); color: var(--ink); border-color: var(--line);
+  }
+  :root[data-campus-theme="dark"] .qtop :is(.x, .gridb, .qmeta span) { color: var(--ink); }
+  :root[data-campus-theme="dark"] .qtop .gridb i {
+    background: linear-gradient(currentColor, currentColor) 0 0/6px 6px no-repeat,
+      linear-gradient(currentColor, currentColor) 8px 0/6px 6px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 8px/6px 6px no-repeat,
+      linear-gradient(currentColor, currentColor) 8px 8px/6px 6px no-repeat;
+  }
+  :root[data-campus-theme="dark"] .gq button { background: var(--card); border-color: var(--line); }
+  :root[data-campus-theme="dark"] .gq button.a { background: var(--ink); color: var(--card); }
+  :root[data-campus-theme="dark"] :is(.rk tr.me td, .fac tr.bad td) { background: var(--campus-suave); }
   .psico-movil, .psico-mas, .psico-formato { display: none; }
   .pfp, .mono2 {
     background: var(--campus-suave); color: var(--ink); border: 1px solid var(--line);
@@ -57,7 +83,7 @@ export const PSICO_PRESENTACION = `
     text-transform: none; letter-spacing: 0; min-height: 44px;
   }
   .btn.p-button:is(.line, .ghost) {
-    background: transparent; color: var(--primary-color); border-color: var(--primary-color);
+    background: transparent; color: var(--campus-acento); border-color: var(--campus-acento);
   }
   .btn.p-button:is(.line, .ghost):not(:disabled):hover {
     background: color-mix(in srgb, var(--primary-color) 8%, var(--card));
@@ -79,7 +105,9 @@ export const PSICO_PRESENTACION = `
 
   /* El arte del ejercicio usa el contraste del papel, también en modo oscuro. */
   .qcard, .rev, .paper, .tgrid {
-    --ink: #1b1a1c; --mut: #605e64; --line: #d9dde2; --card: #fff;
+    --bg: #f4f6f8; --ink: #1b1a1c; --mut: #605e64; --line: #d9dde2; --card: #fff;
+    --campus-acento: var(--campus-accion);
+    color-scheme: light;
     color: var(--ink); background: var(--card); border-radius: 8px;
   }
   .qcard .btn, .rev .btn { --campus-suave: #f4f6f8; }
@@ -177,16 +205,39 @@ export const PSICO_PRESENTACION = `
 `;
 
 export const LIBRILLO_PRESENTACION = `
-  :root { --bg: var(--campus-fondo); --panel: var(--campus-suave); --card: var(--campus-superficie); --ink: var(--campus-texto); --ink2: var(--campus-secundario); --line: var(--campus-borde); --brand: var(--campus-accion); }
+  :root { --bg: var(--campus-fondo); --panel: var(--campus-suave); --card: var(--campus-superficie); --ink: var(--campus-texto); --ink2: var(--campus-secundario); --line: var(--campus-borde); }
   .app > .bar, .app > .tabs {
     --bar: var(--card); --bar-ink: var(--ink); --bar-mute: var(--ink2); --bar-line: var(--line);
   }
-  :root[data-theme="light"] { --brand: var(--campus-accion); }
+  :root[data-theme="light"] {
+    --brand: var(--campus-accion); --brand-ink: var(--primary-color-text);
+  }
+  .paper {
+    --panel: #f6f4f1; --card: #fff; --ink: #1a1a1a; --ink2: #5f5852;
+    --line: #d8d1c9; --brand: #bc2626; --brand-ink: #fff;
+    color: var(--ink); color-scheme: light;
+  }
+  :root[data-campus-theme="dark"] :is(.side, .dlg) {
+    --ok: #76c79f; --ko: #ffa09e; --bl: var(--ink2); --on-sem: var(--bg);
+    --ok-soft: color-mix(in srgb, var(--ok) 15%, var(--card));
+    --ko-soft: color-mix(in srgb, var(--ko) 15%, var(--card));
+    --bl-soft: var(--panel);
+  }
+  :root[data-campus-theme="dark"] :is(.nwrap, .tn) {
+    --line: #d8d1c9; --card: #fff;
+    color-scheme: light;
+  }
+  :root[data-campus-theme="dark"] .tn textarea::placeholder { color: #5f5852; }
+  :root[data-campus-theme="dark"] .dh {
+    --bar: var(--card); --bar-line: var(--line);
+    color: var(--ink); border-color: var(--brand);
+  }
+  :root[data-campus-theme="dark"] .dh .x { color: var(--ink); }
   .app > .bar { gap: .55rem; padding: .45rem 1rem; border-bottom: 1px solid var(--line); }
   .app > .bar .logo, .app > .bar .doc, .app > .bar #sync { display: none; }
   .app > .bar .barbtn[data-act="prog"]::after { display: none; }
   .bar .step { flex: 1 1 auto; min-width: 0; }
-  .bar .step select { min-width: 0; max-width: 100%; background: var(--card); color: var(--ink); }
+  .bar .step select { min-width: 0; max-width: 100%; background: var(--card); color: var(--ink); border-color: var(--line); }
   .bar .step button, .bar .step select, .bar > .barbtn { min-height: 44px; border-radius: 6px; }
   .bar .step button { width: 44px; flex-shrink: 0; }
   .bar > .barbtn {
@@ -194,6 +245,8 @@ export const LIBRILLO_PRESENTACION = `
     letter-spacing: 0; text-transform: none;
   }
   .bar > .barbtn.hot { background: var(--campus-accion); border-color: var(--campus-accion); color: var(--primary-color-text); }
+  :root[data-campus-theme="dark"] .bar .p-button-outlined,
+  :root[data-campus-theme="dark"] .btn.p-button.sec { color: var(--campus-acento); border-color: var(--line); }
   .bar .kpi b { font-size: 1rem; }
   .bar .kpi span { letter-spacing: 0; }
   .btn, .barbtn, .bar .step button, .bar .step select { font-family: var(--f-body); letter-spacing: 0; text-transform: none; border-radius: 6px; }

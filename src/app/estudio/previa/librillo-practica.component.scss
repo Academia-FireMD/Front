@@ -1,6 +1,34 @@
 :host {
   display: block;
   min-width: 0;
+  color: var(--text-color);
+  --practica-acento: var(--campus-accent, var(--primary-color));
+  --practica-bien: #268457;
+  --practica-fallo: #b3353c;
+  --practica-repaso: #9d5f08;
+  --practica-blanca: #6d7888;
+}
+
+@media screen {
+  :host-context([data-campus-theme="dark"]) {
+    --practica-acento: var(
+      --campus-accent,
+      color-mix(in srgb, var(--primary-color) 48%, var(--text-color))
+    );
+    --practica-bien: #76c79f;
+    --practica-fallo: #ffa09e;
+    --practica-repaso: #e8bb67;
+    --practica-blanca: var(--text-color-secondary);
+
+    select {
+      color-scheme: dark;
+    }
+
+    .p-button.p-button-outlined {
+      color: var(--practica-acento);
+      border-color: var(--practica-acento);
+    }
+  }
 }
 
 .practica-librillo {
@@ -103,7 +131,7 @@ details summary {
 }
 
 .indicador-resultado {
-  --acento-resultado: var(--primary-color);
+  --acento-resultado: var(--practica-acento);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -114,7 +142,7 @@ details summary {
 }
 
 .indicador-tarjetas {
-  --acento-resultado: #268457;
+  --acento-resultado: var(--practica-bien);
 }
 
 .anillo-resultado {
@@ -178,19 +206,19 @@ details summary {
 }
 
 [data-tono="bien"] {
-  --tono-grafico: #268457;
+  --tono-grafico: var(--practica-bien);
 }
 
 [data-tono="fallo"] {
-  --tono-grafico: #b3353c;
+  --tono-grafico: var(--practica-fallo);
 }
 
 [data-tono="repaso"] {
-  --tono-grafico: #9d5f08;
+  --tono-grafico: var(--practica-repaso);
 }
 
 [data-tono="blanca"] {
-  --tono-grafico: #6d7888;
+  --tono-grafico: var(--practica-blanca);
 }
 
 .barra-distribucion,
@@ -206,7 +234,7 @@ details summary {
 .barra-distribucion > span,
 .medidor-tema > span {
   flex: 0 0 auto;
-  background: var(--tono-grafico, var(--primary-color));
+  background: var(--tono-grafico, var(--practica-acento));
 }
 
 .leyenda-distribucion {
@@ -408,11 +436,27 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary-color);
+  outline: 2px solid var(--practica-acento);
   outline-offset: 2px;
 }
 
 // PrimeNG mueve las ventanas al body para que el panel móvil pueda ocultarse.
+@media screen {
+  ::ng-deep [data-campus-theme="dark"] .dialogo-practica-librillo {
+    .p-inputgroup-addon {
+      color: inherit;
+    }
+
+    .respuesta-seleccionada {
+      background-color: color-mix(in srgb, #e8bb67 22%, var(--surface-card));
+    }
+
+    .respuesta-incorrecta {
+      color: #2c1618;
+    }
+  }
+}
+
 ::ng-deep .dialogo-practica-librillo {
   width: min(calc(100vw - 2rem), 1100px);
   max-height: min(90dvh, calc(100dvh - 2rem));

@@ -2,7 +2,22 @@ app-previa-librillos-pdf {
   display: block;
   flex: 1;
   min-height: 0;
+  color: var(--text-color);
+  --pdf-acento: var(--campus-accent, var(--primary-color));
   --marca-color: #ffd646;
+
+  @media screen {
+    [data-campus-theme="dark"] & {
+      --pdf-acento: var(
+        --campus-accent,
+        color-mix(in srgb, var(--primary-color) 48%, var(--text-color))
+      );
+
+      .p-button.p-button-text {
+        color: var(--pdf-acento);
+      }
+    }
+  }
 
   [data-color="azul"] {
     --marca-color: #448cfb;
@@ -89,7 +104,7 @@ app-previa-librillos-pdf {
 
   .herramientas-pdf button[aria-pressed="true"],
   .capas-pdf button[aria-pressed="true"] {
-    color: var(--primary-color);
+    color: var(--pdf-acento);
     background: color-mix(
       in srgb,
       var(--primary-color) 12%,
@@ -98,13 +113,14 @@ app-previa-librillos-pdf {
   }
 
   .herramientas-pdf button:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--pdf-acento);
     outline-offset: 1px;
   }
 
   .capas-pdf {
     padding: 0.3rem;
     border-bottom: 1px solid var(--surface-border);
+    background: var(--surface-card);
 
     button {
       min-height: 2.3rem;
@@ -198,6 +214,7 @@ app-previa-librillos-pdf {
     overflow: auto;
     scrollbar-gutter: stable;
     padding: 0.75rem 0.5rem;
+    background: var(--surface-ground);
   }
 
   .aviso-pdf {
@@ -209,6 +226,7 @@ app-previa-librillos-pdf {
     position: relative;
     margin: 0 auto;
     background: #fff;
+    color-scheme: light;
     box-shadow: 0 1px 6px rgb(0 0 0 / 16%);
 
     canvas {
@@ -262,6 +280,7 @@ app-previa-librillos-pdf {
     display: block;
     height: 15rem;
     background: repeating-linear-gradient(#fff, #fff 23px, #e8ecef 24px);
+    color-scheme: light;
     border: 1px solid var(--surface-border);
     border-radius: 0.35rem;
   }
@@ -519,7 +538,7 @@ app-previa-librillos-pdf {
       }
 
       button[aria-pressed="true"] {
-        color: var(--primary-color);
+        color: var(--pdf-acento);
         background: color-mix(
           in srgb,
           var(--primary-color) 12%,

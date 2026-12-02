@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
-import { imagenesPerfilEstudio } from './estudio-tema';
+import { aparienciaEstudio, imagenesPerfilEstudio } from './estudio-tema';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -103,6 +103,7 @@ const TEXTO: Record<EstadoEstudio, string> = {
     '[class.visor-psico]': 'tipo === "psico"',
     '[attr.data-estado]': 'estado()',
     '(window:message)': 'recibir($event)',
+    '(window:campus-appearance-change)': 'actualizarApariencia()',
   },
 })
 export class EstudioWorkspaceComponent {
@@ -293,6 +294,7 @@ export class EstudioWorkspaceComponent {
           instance: data.instance,
           edition: meta?.edicion ?? '',
           drafts,
+          apariencia: aparienciaEstudio(),
         },
         imagenes,
       );
@@ -343,6 +345,10 @@ export class EstudioWorkspaceComponent {
     )
       return;
     const type = msg['type'];
+    if (type === 'appearance-ready') {
+      this.actualizarApariencia();
+      return;
+    }
     if (type === 'flushed') {
       active.flush?.();
       return;
@@ -471,6 +477,13 @@ export class EstudioWorkspaceComponent {
         { instance: data.instance, type, ...payload },
         '*',
       );
+  }
+
+  actualizarApariencia(): void {
+    if (this.active && this.url())
+      this.enviar(this.active, 'appearance', {
+        apariencia: aparienciaEstudio(),
+      });
   }
 
   reintentar() {
