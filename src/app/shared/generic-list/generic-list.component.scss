@@ -360,8 +360,11 @@
 :host ::ng-deep .item-container.selection-mode .descripcion {
   overflow-wrap: anywhere;
   white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  max-height: 2.6em;
+  max-height: none;
+  overflow: hidden;
 }
 
 @media (max-width: 575px) {
