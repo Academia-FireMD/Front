@@ -71,6 +71,19 @@ describe('GenericListComponent', () => {
     expect(emittedSelections).toContainEqual([]);
   });
 
+  it('toggleSelectAll añade o quita solo los elementos de la página actual', () => {
+    component.singleSelection = false;
+    component.selectedItemIds = [9, 1];
+
+    component.toggleSelectAll();
+    expect(emittedSelections).toEqual([[9, 1, 2, 3]]);
+
+    component.selectedItemIds = [9, 1, 2, 3];
+    emittedSelections = [];
+    component.toggleSelectAll();
+    expect(emittedSelections).toEqual([[9]]);
+  });
+
   describe('handleItemClick en modo overview', () => {
     const item = { id: 1 };
 

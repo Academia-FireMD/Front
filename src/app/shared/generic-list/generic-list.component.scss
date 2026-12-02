@@ -275,3 +275,113 @@
     }
   }
 }
+
+.list-generic .item-container.auto-item-height {
+  max-height: none;
+  overflow: visible;
+}
+
+// La columna de selección mantiene un tamaño estable y hace clicable toda el área.
+.list-generic .item-container.selection-mode {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  flex-direction: row;
+  align-items: center;
+}
+
+.selection-checkbox-container {
+  display: flex;
+  flex: 0 0 44px;
+  width: 44px;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+}
+
+:host ::ng-deep .selection-checkbox-container .p-checkbox {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+}
+
+:host ::ng-deep .selection-checkbox-container .p-checkbox .p-checkbox-box {
+  position: relative;
+}
+
+:host
+  ::ng-deep
+  .selection-checkbox-container
+  .p-checkbox
+  .p-checkbox-box::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.item-container.selection-mode .item-content.with-checkbox {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  align-items: center;
+}
+
+:host ::ng-deep .item-container.selection-mode .item-content > * {
+  min-width: 0;
+  width: 100%;
+}
+
+:host ::ng-deep .item-container.selection-mode .truncate-flex-content {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+:host ::ng-deep .item-container.selection-mode .text-lg {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .item-container.selection-mode .identifier {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:host ::ng-deep .item-container.selection-mode .descripcion {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  max-height: 2.6em;
+}
+
+@media (max-width: 575px) {
+  :host
+    ::ng-deep
+    .item-container.selection-mode
+    .item-content
+    > .flex.flex-row {
+    flex-wrap: wrap;
+  }
+
+  :host ::ng-deep .item-container.selection-mode .left-side.col-9 {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  :host ::ng-deep .item-container.selection-mode .right-side.col-3 {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}
