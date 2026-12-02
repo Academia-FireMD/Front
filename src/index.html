@@ -1,14 +1,30 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Front</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <script src="/callejero-embed/mapas-config.js"></script>
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Front</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // La preferencia se aplica antes de cargar CSS para evitar un destello.
+      (function () {
+        var preference = "light";
+        try {
+          preference = localStorage.getItem("campus-appearance") || "light";
+        } catch (_) {}
+        document.documentElement.dataset.campusTheme =
+          preference === "dark" ||
+          (preference === "system" &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches)
+            ? "dark"
+            : "light";
+      })();
+    </script>
+    <script src="/callejero-embed/mapas-config.js"></script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
 </html>

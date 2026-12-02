@@ -190,7 +190,7 @@ app-layout {
   // funciones darken/lighten no aceptan CSS vars → reemplazadas por
   // color-mix(in srgb, ...) que es la sintaxis CSS native equivalente.
   .p-menu {
-    background-color: var(--primary-color);
+    background-color: color-mix(in srgb, var(--primary-color) 25%, #101827);
     color: white;
     overflow: auto;
   }
@@ -201,21 +201,21 @@ app-layout {
     &:hover {
       span {
         // darken($primaryColor, 20%) ≈ mezclar 80% color + 20% black.
-        color: color-mix(in srgb, var(--primary-color) 80%, black);
+        color: white;
       }
     }
   }
   .p-focus {
     .p-menuitem-content {
       // lighten($primaryDarkColor, 30%) ≈ mezclar 70% color + 30% white.
-      background-color: color-mix(in srgb, var(--secondary-color) 70%, white);
+      background-color: #39495e;
     }
   }
   .router-link-active {
-    background-color: color-mix(in srgb, var(--primary-color) 70%, white);
+    background-color: #39495e;
   }
   .p-submenu-header {
-    background-color: color-mix(in srgb, var(--primary-color) 80%, black);
+    background-color: color-mix(in srgb, var(--primary-color) 20%, #101827);
     color: white;
   }
 }
@@ -563,5 +563,144 @@ p-chip {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
     border-left: 1px solid var(--primary-600);
+  }
+}
+
+/* Apariencia del campus: los overlays se adjuntan al body, por eso el ámbito
+   es la pantalla completa y no solo el contenedor del menú. */
+@media screen {
+  :root[data-campus-theme="dark"] {
+    color-scheme: dark;
+    --surface-a: #202b3b;
+    --surface-b: #151e2b;
+    --surface-c: #344255;
+    --surface-d: #46566a;
+    --surface-e: #202b3b;
+    --surface-f: #202b3b;
+    --surface-0: #202b3b;
+    --surface-50: #253244;
+    --surface-100: #2b394b;
+    --surface-200: #344255;
+    --surface-300: #46566a;
+    --surface-400: #718198;
+    --surface-500: #98a7b9;
+    --surface-600: #bdc9d6;
+    --surface-700: #d5dee8;
+    --surface-800: #e4eaf0;
+    --surface-900: #f5f7fa;
+    --surface-ground: #151e2b;
+    --surface-section: #202b3b;
+    --surface-card: #202b3b;
+    --surface-overlay: #253244;
+    --surface-border: #526277;
+    --surface-hover: #344255;
+    --text-color: #f1f5f9;
+    --text-color-secondary: #c1ccda;
+    --focus-ring: 0 0 0 0.2rem #8fc5ff;
+  }
+  html[data-campus-theme="dark"] body {
+    background: var(--surface-ground);
+    color: var(--text-color);
+  }
+  html[data-campus-theme="dark"]
+    :is(
+      .p-dialog .p-dialog-header,
+      .p-dialog .p-dialog-content,
+      .p-dialog .p-dialog-footer,
+      .p-sidebar,
+      .p-overlaypanel,
+      .p-dropdown-panel,
+      .p-multiselect-panel,
+      .p-calendar .p-datepicker,
+      .p-menu:not(.lateral-bar .p-menu),
+      .p-panel .p-panel-header,
+      .p-panel .p-panel-content,
+      .p-card,
+      .p-paginator,
+      .p-datatable .p-datatable-header,
+      .p-datatable .p-datatable-thead > tr > th,
+      .p-datatable .p-datatable-tbody > tr,
+      .p-datatable .p-datatable-tbody > tr > td,
+      .p-dropdown,
+      .p-multiselect,
+      .p-inputtext,
+      .p-inputtextarea,
+      .p-inputnumber-input
+    ) {
+    background: var(--surface-card);
+    color: var(--text-color);
+    border-color: var(--surface-border);
+  }
+  html[data-campus-theme="dark"]
+    :is(
+      .p-dropdown-item,
+      .p-multiselect-item,
+      .p-menuitem-link,
+      .p-datepicker td > span
+    ) {
+    color: var(--text-color);
+  }
+  html[data-campus-theme="dark"]
+    :is(.p-dropdown-item, .p-multiselect-item, .p-datatable-tbody > tr):hover {
+    background: var(--surface-hover);
+    color: var(--text-color);
+  }
+  html[data-campus-theme="dark"] :is(input, textarea)::placeholder {
+    color: var(--text-color-secondary);
+    opacity: 1;
+  }
+  :focus-visible {
+    outline: 3px solid #1565c0;
+    outline-offset: 2px;
+  }
+  html[data-campus-theme="dark"] :focus-visible {
+    outline-color: #8fc5ff;
+  }
+}
+
+@media screen {
+  html[data-campus-theme="dark"] .item-container {
+    background-color: var(--surface-100);
+    color: var(--text-color);
+  }
+  app-layout .lateral-bar .p-menuitem-link,
+  app-layout .appearance-control {
+    color: white;
+  }
+}
+@media screen {
+  html[data-campus-theme="dark"] :is(.p-message, .p-inline-message) {
+    color: #172434;
+  }
+  html[data-campus-theme="dark"]
+    :is(.p-message, .p-inline-message)
+    :is(.p-message-text, .p-inline-message-text, .p-message-close) {
+    color: #172434;
+  }
+}
+@media screen {
+  html[data-campus-theme="dark"]
+    :is(
+      .p-dataview .p-dataview-content,
+      .p-fileupload .p-fileupload-buttonbar,
+      .p-fileupload .p-fileupload-content
+    ) {
+    background: var(--surface-card);
+    color: var(--text-color);
+    border-color: var(--surface-border);
+  }
+  html[data-campus-theme="dark"] app-profile [role="note"] :is(small, button) {
+    color: #172434 !important;
+  }
+}
+
+@media screen {
+  :is(
+    .examen-titulo,
+    .item-titulo,
+    .list-item-titulo,
+    .identifier
+  ) {
+    color: var(--campus-accent, var(--primary-color));
   }
 }

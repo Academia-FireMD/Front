@@ -17,6 +17,10 @@ import {
   retornoDePracticaLibrillo,
   RUTA_PREVIA_LIBRILLOS,
 } from '../../estudio/previa/previa-librillos';
+import {
+  AppearanceService,
+  AppearancePreference,
+} from '../../services/appearance.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -85,6 +89,12 @@ function getHighestSubscriptionTier(
   styleUrl: './layout.component.scss',
 })
 export class LayoutComponent {
+  appearance = inject(AppearanceService);
+  setAppearance(event: Event): void {
+    this.appearance.setPreference(
+      (event.target as HTMLSelectElement).value as AppearancePreference,
+    );
+  }
   viewportService = inject(ViewportService);
   authService = inject(AuthService);
   appConfigService = inject(AppConfigService);
