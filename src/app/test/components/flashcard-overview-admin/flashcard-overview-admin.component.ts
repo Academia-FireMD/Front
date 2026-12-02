@@ -6,10 +6,15 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { ConfirmationService } from 'primeng/api';
-import { combineLatest, filter, firstValueFrom, switchMap, tap } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
 import { FlashcardDataService } from '../../../services/flashcards.service';
+import {
+  filtroOrigenBanco,
+  filtrosBanco,
+  filtrosFechaCreacion,
+  origenEntradaBanco,
+  permiteEliminarEntradaBanco,
+} from '../../../shared/eliminacion-masiva-banco/filtros-banco';
 import { FilterConfig } from '../../../shared/generic-list/generic-list.component';
 import { FlashcardData } from '../../../shared/models/flashcard.model';
 import { PaginationFilter } from '../../../shared/models/pagination.model';
@@ -28,12 +33,15 @@ import {
 })
 export class FlashcardOverviewAdminComponent extends SharedGridComponent<FlashcardData> {
   public Rol = Rol;
-  confirmationService = inject(ConfirmationService);
   flashcardService = inject(FlashcardDataService);
-  activatedRoute = inject(ActivatedRoute);
   @ViewChild('fileInput') fileInput!: ElementRef;
   public uploadingFile = false;
-  public expectedRole: Rol = Rol.ALUMNO;
+  readonly expectedRole =
+    this.route.snapshot.data['expectedRole'] === Rol.ADMIN
+      ? Rol.ADMIN
+      : Rol.ALUMNO;
+  private filtrosAplicados?: Record<string, unknown>;
+  private seleccionActiva = false;
   public getStarsBasedOnDifficulty = getStarsBasedOnDifficulty;
   public getAlumnoDificultad = getAlumnoDificultad;
   private fb = inject(FormBuilder);
@@ -96,7 +104,7 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
     },
     {
       key: 'generadoPorIA',
-      label: 'Origen',
+      label: 'Generación',
       type: 'dropdown',
       placeholder: 'Todas',
       options: [
@@ -107,50 +115,49 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
         generadoPorIA: value,
       }),
     },
+    ...filtrosFechaCreacion,
+    ...(this.expectedRole === Rol.ADMIN ? [filtroOrigenBanco] : []),
   ];
-
-  commMap = (pagination: PaginationFilter) => {
-    return {
-      ADMIN: this.flashcardService
-        .getFlashcards$(this.pagination())
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-      ALUMNO: this.flashcardService
-        .getFlashcardsAlumno$(pagination)
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-    };
-  };
 
   constructor() {
     super();
     this.fetchItems$ = computed(() => {
-      return this.getFlashcards({ ...this.pagination() });
+      const pagination = this.pagination();
+      const listado =
+        this.expectedRole === Rol.ADMIN
+          ? this.flashcardService.getFlashcards$(pagination)
+          : this.flashcardService.getFlashcardsAlumno$(pagination);
+      return listado.pipe(
+        tap((resultado) => (this.lastLoadedPagination = resultado)),
+      );
     });
   }
 
-  private getFlashcards(pagination: PaginationFilter) {
-    return combineLatest([
-      this.activatedRoute.data,
-      this.activatedRoute.queryParams,
-    ]).pipe(
-      filter((e) => !!e),
-      switchMap((e) => {
-        const [data, queryParams] = e;
-        const { expectedRole, type } = data;
-        this.expectedRole = expectedRole;
-        // SUPERADMIN no aplica aquí (componente solo Admin/Alumno).
-        return this.commMap(pagination)[
-          this.expectedRole as 'ADMIN' | 'ALUMNO'
-        ];
-      }),
-    );
+  public onFiltersChanged(where?: Record<string, unknown>) {
+    this.filtrosAplicados = where;
+    this.aplicarFiltros();
   }
 
-  public onFiltersChanged(where: any) {
-    // Actualizar la paginación con los nuevos filtros usando el método seguro
+  public cambiarModoEliminacion(activo: boolean) {
+    this.seleccionActiva = activo;
+    if (this.expectedRole === Rol.ADMIN) this.aplicarFiltros();
+  }
+
+  private aplicarFiltros() {
     this.updatePaginationSafe({
-      where: where,
-      skip: 0, // Resetear a la primera página cuando cambian los filtros
+      where: filtrosBanco(
+        this.filtrosAplicados,
+        this.expectedRole === Rol.ADMIN,
+        this.seleccionActiva,
+      ),
+      skip: 0,
     });
+  }
+
+  readonly origenEntrada = origenEntradaBanco;
+
+  public puedeEliminar(item: FlashcardData) {
+    return permiteEliminarEntradaBanco(item, this.expectedRole === Rol.ADMIN);
   }
 
   onFileChosen(event: Event) {
@@ -209,26 +216,6 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
       this.router.navigate(['/app/test/alumno/flashcards/' + id]);
     }
   };
-
-  public eliminarFlashcard(id: number, event: Event) {
-    this.confirmationService.confirm({
-      target: event.target as EventTarget,
-      message: `Vas a eliminar la flashcard con el ID ${id}, ¿estás seguro?`,
-      header: 'Confirmación',
-      icon: 'pi pi-exclamation-triangle',
-      acceptIcon: 'none',
-      acceptLabel: 'Sí',
-      rejectLabel: 'No',
-      rejectIcon: 'none',
-      rejectButtonStyleClass: 'p-button-text',
-      accept: async () => {
-        await firstValueFrom(this.flashcardService.deleteFlashcard$(id));
-        this.toast.info('Flashcard eliminada exitosamente');
-        this.refresh();
-      },
-      reject: () => {},
-    });
-  }
 
   public descargarFlashcardsDeAlumnos() {
     firstValueFrom(

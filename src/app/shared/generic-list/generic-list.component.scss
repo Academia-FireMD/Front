@@ -68,6 +68,25 @@
       font-weight: 500;
     }
   }
+
+  .compact-filters .field {
+    margin-bottom: 0;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1199px) {
+  .top-action-bar.mobile-stack-actions:not(.selection-mode) {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    .left-actions {
+      flex: 0 0 100%;
+    }
+
+    .filter-actions {
+      margin-left: auto;
+    }
+  }
 }
 
 // Mejoras responsive para los filtros
@@ -103,6 +122,7 @@
   }
 
   .top-action-bar.selection-mode {
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
@@ -114,6 +134,10 @@
 
     .select-page-control {
       min-height: 44px;
+    }
+
+    .right-actions {
+      display: none;
     }
 
     .filter-actions {

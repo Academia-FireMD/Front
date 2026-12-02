@@ -45,7 +45,12 @@ describe('EliminacionMasivaBancoComponent', () => {
 
   it('envía los IDs revisados y recarga el listado si la selección se quedó obsoleta', async () => {
     const revisar = jest.fn(() =>
-      of({ tamanoPagina: 25, temas: [], entradas: [] }),
+      of({
+        tamanoPagina: 25,
+        respuestasVinculadas: 0,
+        temas: [],
+        entradas: [],
+      }),
     );
     const borrar = jest.fn(() => throwError(() => ({ status: 409 })));
     const actualizar = jest.fn();
@@ -63,5 +68,47 @@ describe('EliminacionMasivaBancoComponent', () => {
     expect(actualizar).toHaveBeenCalledTimes(1);
     expect(componente.mostrandoRevision).toBe(false);
     expect(componente.ids).toEqual([]);
+  });
+
+  it('revisa una entrada individual sin activar ni modificar la selección', async () => {
+    const revisar = jest.fn(() =>
+      of({
+        tamanoPagina: 25,
+        respuestasVinculadas: 4,
+        temas: [],
+        entradas: [],
+      }),
+    );
+    const borrar = jest.fn(() => of({ eliminadas: 1 }));
+    componente.revisar = revisar;
+    componente.borrar = borrar;
+
+    await componente.abrirRevisionIndividual(1);
+    expect(revisar).toHaveBeenCalledWith([1]);
+    expect(componente.revision?.respuestasVinculadas).toBe(4);
+    expect(componente.activo).toBe(false);
+    expect(componente.ids).toEqual([]);
+    expect(borrar).not.toHaveBeenCalled();
+
+    await componente.confirmarEliminacion();
+    expect(borrar).toHaveBeenCalledWith([1]);
+  });
+
+  it('impide confirmar si la revisión no trae un recuento válido de respuestas', async () => {
+    componente.revisar = () =>
+      of({
+        tamanoPagina: 25,
+        respuestasVinculadas: -1,
+        temas: [],
+        entradas: [],
+      });
+    const borrar = jest.fn(() => of({ eliminadas: 1 }));
+    componente.borrar = borrar;
+
+    await componente.abrirRevisionIndividual(1);
+    await componente.confirmarEliminacion();
+
+    expect(componente.mostrandoRevision).toBe(false);
+    expect(borrar).not.toHaveBeenCalled();
   });
 });

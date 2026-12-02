@@ -1,0 +1,477 @@
+import { expect, Page, test } from '@playwright/test';
+import path from 'node:path';
+import admin from './fixtures/user-admin.json';
+import alumno from './fixtures/user-alumno.json';
+import { loginAsRoleMock } from './helpers/auth.helper';
+
+type Banco = 'preguntas' | 'flashcards';
+type Rol = 'ADMIN' | 'ALUMNO';
+type Origen = 'ACADEMIA' | 'ALUMNOS';
+
+const tema = { id: 8, numero: 8, descripcion: 'Comunicaciones de emergencia' };
+const fecha = '2026-12-01T10:00:00.000Z';
+
+function registro(
+  id: number,
+  identificador: string,
+  rol: Rol | 'SUPERADMIN' | null,
+  overrides = {},
+) {
+  return {
+    id,
+    identificador,
+    createdBy: rol ? { rol } : null,
+    createdById: rol === 'ALUMNO' ? alumno.id : null,
+    descripcion:
+      'Durante una intervención coordinada, ¿cómo se comunica el relevo de un equipo y en qué momento se confirma la recepción del mensaje?',
+    tema,
+    temaId: tema.id,
+    dificultad: 'INTERMEDIO',
+    generadoPorIA: id % 2 === 0,
+    relevancia: [],
+    createdAt: fecha,
+    examenId: null,
+    ...overrides,
+  };
+}
+
+interface Filtro {
+  skip: number;
+  take: number;
+  searchTerm: string;
+  where?: {
+    origen?: Origen;
+    createdAt?: { gte?: string; lt?: string };
+  };
+}
+
+async function simularBanco(
+  page: Page,
+  banco: Banco,
+  rol: Rol,
+  baseURL: string,
+) {
+  const origenFront = new URL(baseURL).origin;
+  await page.context().route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origenFront) return route.continue();
+    if (url.port === '3000' && url.hostname === 'localhost')
+      return route.fulfill({ json: [] });
+    return route.abort();
+  });
+
+  const codigo = banco === 'preguntas' ? 'P' : 'F';
+  const academia = Array.from({ length: 11 }, (_, i) =>
+    registro(
+      i + 1,
+      `${codigo}8.${100 + i}`,
+      i === 0 ? null : i % 2 === 0 ? 'ADMIN' : 'SUPERADMIN',
+    ),
+  );
+  const temaAlumnos = {
+    id: 9,
+    numero: 9,
+    descripcion: 'Conducción de emergencia',
+  };
+  const temaAntiguo = {
+    id: 10,
+    numero: 10,
+    descripcion: 'Equipos de intervención',
+  };
+  const publica = registro(21, `${codigo}9.201`, 'ALUMNO', {
+    dificultad: 'PUBLICAS',
+    tema: temaAlumnos,
+    temaId: temaAlumnos.id,
+  });
+  const privada = registro(22, `${codigo}9.202`, 'ALUMNO', {
+    dificultad: 'PRIVADAS',
+    tema: temaAlumnos,
+    temaId: temaAlumnos.id,
+  });
+  const ajena = registro(23, `${codigo}9.203`, 'ALUMNO', {
+    createdById: 7,
+    tema: temaAlumnos,
+    temaId: temaAlumnos.id,
+  });
+  const antigua = registro(24, `${codigo}10.204`, 'ADMIN', {
+    createdAt: '2026-11-30T12:00:00.000Z',
+    tema: temaAntiguo,
+    temaId: temaAntiguo.id,
+  });
+  const local = registro(25, `${codigo}10.205`, 'ADMIN', {
+    examenId: 9,
+    tema: temaAntiguo,
+    temaId: temaAntiguo.id,
+  });
+  const filas = [
+    ...academia,
+    publica,
+    privada,
+    ajena,
+    antigua,
+    ...(banco === 'preguntas' ? [local] : []),
+  ];
+  const filtros: Filtro[] = [];
+  const selecciones: Filtro[] = [];
+  const revisados: number[][] = [];
+  const confirmados: number[][] = [];
+  const respuestas = new Map([
+    [academia[0].id, 3],
+    [academia[1].id, 2],
+    [publica.id, 1],
+  ]);
+
+  const elegibles = (filtro: Partial<Filtro>) =>
+    filas.filter((fila) => {
+      if (fila.examenId != null) return false;
+      if (rol === 'ALUMNO' && fila.createdById !== alumno.id) return false;
+      const esAlumno = fila.createdBy?.rol === 'ALUMNO';
+      const origen = filtro.where?.origen;
+      if (origen && (origen === 'ALUMNOS') !== esAlumno) return false;
+      const { gte, lt } = filtro.where?.createdAt ?? {};
+      if ((gte && fila.createdAt < gte) || (lt && fila.createdAt >= lt))
+        return false;
+      return fila.identificador.includes(filtro.searchTerm ?? '');
+    });
+
+  await page.route(
+    (url) =>
+      url.hostname === 'localhost' &&
+      url.port === '3000' &&
+      url.pathname.startsWith(`/${banco}`),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== 'POST') return route.fallback();
+      if (url.pathname === `/${banco}${rol === 'ALUMNO' ? '/alumno' : ''}`) {
+        const filtro = route.request().postDataJSON() as Filtro;
+        filtros.push(filtro);
+        const resultado = elegibles(filtro);
+        return route.fulfill({
+          json: {
+            data: resultado.slice(filtro.skip, filtro.skip + filtro.take),
+            pagination: { ...filtro, count: resultado.length },
+          },
+        });
+      }
+
+      if (url.pathname === `/${banco}/eliminacion-masiva/seleccion`) {
+        const filtro = route.request().postDataJSON() as Filtro;
+        selecciones.push(filtro);
+        return route.fulfill({
+          json: { ids: elegibles(filtro).map(({ id }) => id) },
+        });
+      }
+
+      const { ids, primeraEntrada = 0 } = route.request().postDataJSON() as {
+        ids: number[];
+        primeraEntrada?: number;
+      };
+      const material = filas.filter(({ id }) => ids.includes(id));
+      if (
+        material.length !== ids.length ||
+        material.some(
+          (fila) =>
+            fila.examenId != null ||
+            (rol === 'ADMIN'
+              ? fila.createdBy?.rol === 'ALUMNO'
+              : fila.createdById !== alumno.id),
+        )
+      ) {
+        return route.fulfill({ status: 409, json: {} });
+      }
+      if (url.pathname.endsWith('/revision')) {
+        revisados.push(ids);
+        const temaRevisado = material[0].tema;
+        return route.fulfill({
+          json: {
+            tamanoPagina: 10,
+            respuestasVinculadas: ids.reduce(
+              (total, id) => total + (respuestas.get(id) ?? 0),
+              0,
+            ),
+            temas: [
+              {
+                ...temaRevisado,
+                seleccionadas: ids.length,
+                restantes: elegibles({}).filter(
+                  (fila) =>
+                    fila.temaId === temaRevisado.id && !ids.includes(fila.id),
+                ).length,
+              },
+            ],
+            entradas: material
+              .slice(primeraEntrada, primeraEntrada + 10)
+              .map(({ id, identificador, descripcion, tema: temaEntrada }) => ({
+                id,
+                identificador,
+                descripcion,
+                temaNumero: temaEntrada.numero,
+              })),
+          },
+        });
+      }
+      if (url.pathname === `/${banco}/eliminacion-masiva`) {
+        confirmados.push(ids);
+        for (const id of ids)
+          filas.splice(
+            filas.findIndex((fila) => fila.id === id),
+            1,
+          );
+        return route.fulfill({ json: { eliminadas: ids.length } });
+      }
+      return route.fallback();
+    },
+  );
+  await loginAsRoleMock(page, {
+    rol,
+    userFixture: rol === 'ADMIN' ? admin : alumno,
+  });
+  return {
+    academia,
+    publica,
+    privada,
+    ajena,
+    antigua,
+    local,
+    filtros,
+    selecciones,
+    revisados,
+    confirmados,
+  };
+}
+
+async function filtrosBanco(page: Page) {
+  await page.getByRole('button', { name: 'Filtros', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Filtros' });
+  await expect(dialogo).toBeVisible();
+  return dialogo;
+}
+
+const pantallas = [
+  { nombre: 'móvil', width: 390, height: 844 },
+  { nombre: 'tablet-vertical', width: 768, height: 1024 },
+  { nombre: 'tablet-horizontal', width: 1024, height: 768 },
+  { nombre: 'escritorio', width: 1440, height: 900 },
+];
+const capturas = process.env['E2E_BANCOS_CAPTURAS'];
+
+test.use({
+  locale: 'es-ES',
+  timezoneId: 'Europe/Madrid',
+  serviceWorkers: 'block',
+});
+
+for (const banco of ['preguntas', 'flashcards'] as const) {
+  const singular = banco === 'preguntas' ? 'pregunta' : 'flashcard';
+  for (const { nombre, width, height } of pantallas) {
+    test.describe(`${banco} · ${nombre}`, () => {
+      test.use({ viewport: { width, height } });
+
+      test('admin consulta alumnos, selecciona academia y recupera su filtro', async ({
+        page,
+        baseURL,
+      }) => {
+        const datos = await simularBanco(page, banco, 'ADMIN', baseURL!);
+        await page.goto(`/app/test/${banco}`);
+        const buscador = page.getByPlaceholder(`Buscar ${banco}`);
+        await expect(buscador).toBeVisible();
+        expect((await buscador.boundingBox())?.width).toBeGreaterThan(180);
+        const fila = (identificador: string) =>
+          page.locator('.item-container').filter({
+            has: page.getByText(identificador, { exact: true }),
+          });
+        await expect(
+          fila(datos.academia[0].identificador).getByRole('button', {
+            name: `Eliminar ${singular}`,
+          }),
+        ).toBeVisible();
+
+        const filtro = await filtrosBanco(page);
+        await filtro.locator('p-dropdown').last().click();
+        await page
+          .getByRole('option', { name: 'Alumnos', exact: true })
+          .click();
+        await filtro.getByLabel('Fecha de creación desde').fill('2026-12-01');
+        await filtro.getByLabel('Fecha de creación hasta').fill('2026-12-01');
+        if (capturas && banco === 'preguntas' && nombre.startsWith('tablet-')) {
+          await expect(page.locator('.p-dropdown-panel')).toBeHidden();
+          await page.screenshot({
+            animations: 'disabled',
+            path: path.join(capturas, `admin-${banco}-${nombre}-filtros.png`),
+          });
+        }
+        await filtro.getByRole('button', { name: 'Aplicar' }).click();
+        await expect(fila(datos.ajena.identificador)).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: `Eliminar ${singular}` }),
+        ).toHaveCount(0);
+        const createdAt = {
+          gte: '2026-11-30T23:00:00.000Z',
+          lt: '2026-12-01T23:00:00.000Z',
+        };
+        expect(datos.filtros.at(-1)?.where).toEqual({
+          origen: 'ALUMNOS',
+          createdAt,
+        });
+
+        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await expect(fila(datos.academia[0].identificador)).toBeVisible();
+        await expect(fila(datos.ajena.identificador)).toHaveCount(0);
+        await expect(fila(datos.antigua.identificador)).toHaveCount(0);
+        await expect(fila(datos.local.identificador)).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: `Editar ${singular}` }),
+        ).toHaveCount(0);
+        expect(datos.filtros.at(-1)?.where).toEqual({
+          origen: 'ACADEMIA',
+          createdAt,
+        });
+        const filtroSeleccion = await filtrosBanco(page);
+        await expect(
+          filtroSeleccion.getByText('Origen del material'),
+        ).toHaveCount(0);
+        await filtroSeleccion.getByRole('button', { name: 'Aplicar' }).click();
+
+        await page.locator('.select-page-control .p-checkbox-box').click();
+        await page
+          .getByRole('button', {
+            name: 'Seleccionar los 11 resultados del listado',
+          })
+          .click();
+        await expect(
+          page.getByText(`11 ${banco} seleccionadas`, { exact: true }),
+        ).toBeVisible();
+        expect(datos.selecciones.at(-1)?.where).toEqual({
+          origen: 'ACADEMIA',
+          createdAt,
+        });
+        if (capturas && nombre.startsWith('tablet-')) {
+          await page.screenshot({
+            animations: 'disabled',
+            path: path.join(capturas, `admin-${banco}-${nombre}-seleccion.png`),
+          });
+        }
+
+        await page.getByRole('button', { name: 'Eliminar selección' }).click();
+        const revision = page.getByRole('dialog', {
+          name: `¿Eliminar 11 ${banco}?`,
+        });
+        await expect(
+          revision.getByText('5 respuestas vinculadas'),
+        ).toBeVisible();
+        await expect(
+          revision.getByText(`El tema tendrá 0 ${banco}.`),
+        ).toBeVisible();
+        expect(datos.confirmados).toEqual([]);
+        if (capturas && nombre.startsWith('tablet-')) {
+          await page.screenshot({
+            animations: 'disabled',
+            path: path.join(capturas, `admin-${banco}-${nombre}-revision.png`),
+          });
+        }
+        await revision.getByRole('button', { name: 'Next Page' }).click();
+        await expect(
+          revision.getByText(datos.academia.at(-1)!.identificador, {
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          revision.getByText('5 respuestas vinculadas'),
+        ).toBeVisible();
+        await revision
+          .getByRole('button', { name: `Eliminar 11 ${banco}` })
+          .click();
+        await expect(
+          page.getByText(`No hay ${banco} disponibles`),
+        ).toBeVisible();
+        expect(datos.confirmados).toEqual([datos.academia.map(({ id }) => id)]);
+
+        await page.getByRole('button', { name: 'Salir de selección' }).click();
+        await expect(fila(datos.ajena.identificador)).toBeVisible();
+        expect(datos.filtros.at(-1)?.where).toEqual({
+          origen: 'ALUMNOS',
+          createdAt,
+        });
+        await expect(
+          page.getByRole('button', { name: `Eliminar ${singular}` }),
+        ).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await expect(
+          page.getByText(`No hay ${banco} disponibles`),
+        ).toBeVisible();
+        const filtrosRestantes = await filtrosBanco(page);
+        await filtrosRestantes
+          .getByRole('button', { name: 'Limpiar filtros' })
+          .click();
+        await expect(fila(datos.antigua.identificador)).toBeVisible();
+        await page.getByRole('button', { name: 'Salir de selección' }).click();
+        await expect(fila(datos.ajena.identificador)).toBeVisible();
+        expect(datos.filtros.at(-1)?.where).toEqual({ origen: 'ALUMNOS' });
+      });
+
+      test('alumno revisa el borrado de sus entradas pública y privada', async ({
+        page,
+        baseURL,
+      }) => {
+        const datos = await simularBanco(page, banco, 'ALUMNO', baseURL!);
+        await page.goto(`/app/test/alumno/${banco}`);
+        const filaPublica = page.locator('.item-container').filter({
+          has: page.getByText(datos.publica.identificador, { exact: true }),
+        });
+        await expect(filaPublica).toBeVisible();
+        await expect(
+          page.getByText(datos.ajena.identificador, { exact: true }),
+        ).toHaveCount(0);
+        const filtro = await filtrosBanco(page);
+        await expect(filtro.getByText('Origen del material')).toHaveCount(0);
+        await expect(filtro.getByText('Fecha de creación desde')).toBeVisible();
+        await filtro.getByRole('button', { name: 'Aplicar' }).click();
+
+        await filaPublica
+          .getByRole('button', { name: `Eliminar ${singular}` })
+          .click();
+        const individual = page.getByRole('dialog', {
+          name: `¿Eliminar 1 ${singular}?`,
+        });
+        await expect(
+          individual.getByText('1 respuesta vinculada'),
+        ).toBeVisible();
+        await individual.getByRole('button', { name: 'Cancelar' }).click();
+        expect(datos.revisados).toEqual([[datos.publica.id]]);
+        expect(datos.confirmados).toEqual([]);
+
+        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await page
+          .getByRole('checkbox', {
+            name: 'Seleccionar todos los elementos de esta página',
+          })
+          .press('Space');
+        await page.getByRole('button', { name: 'Eliminar selección' }).click();
+        const revision = page.getByRole('dialog', {
+          name: `¿Eliminar 2 ${banco}?`,
+        });
+        await expect(revision.getByText('1 respuesta vinculada')).toBeVisible();
+        await expect(
+          revision.getByText(datos.privada.identificador, { exact: true }),
+        ).toBeVisible();
+        expect(datos.filtros.at(-1)?.where?.origen).toBeUndefined();
+        if (capturas && nombre.startsWith('tablet-')) {
+          await page.screenshot({
+            animations: 'disabled',
+            path: path.join(capturas, `alumno-${banco}-${nombre}-revision.png`),
+          });
+        }
+        await revision
+          .getByRole('button', { name: `Eliminar 2 ${banco}` })
+          .click();
+        await expect(
+          page.getByText(`No hay ${banco} disponibles`),
+        ).toBeVisible();
+        expect(datos.confirmados).toEqual([
+          [datos.publica.id, datos.privada.id],
+        ]);
+      });
+    });
+  }
+}

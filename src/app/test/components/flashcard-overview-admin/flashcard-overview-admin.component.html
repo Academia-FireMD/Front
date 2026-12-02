@@ -1,14 +1,14 @@
-<p-confirmDialog></p-confirmDialog>
-
 <app-eliminacion-masiva-banco
   #masiva
   banco="flashcards"
-  [habilitado]="expectedRole === Rol.ADMIN"
+  [habilitado]="true"
+  [soloAcademia]="expectedRole === Rol.ADMIN"
   [filtro]="pagination()"
   [resultado]="lastLoadedPagination"
   [obtenerIds]="obtenerIdsEliminacion"
   [revisar]="revisarEliminacion"
   [borrar]="eliminarMasivamente"
+  (modoCambiado)="cambiarModoEliminacion($event)"
   (actualizarListado)="recargarTrasEliminacionMasiva()"
 />
 
@@ -17,7 +17,7 @@
   [itemTemplate]="flashcardItemTemplate"
   [filters]="filters"
   [sharedPagination]="pagination"
-  [stackActionsOnMobile]="expectedRole === Rol.ADMIN"
+  [stackActionsOnMobile]="true"
   [rowsPerPageOptions]="expectedRole === Rol.ADMIN ? tamanosPagina : undefined"
   [mode]="masiva.activo ? 'selection' : 'overview'"
   [selectedItemIds]="masiva.ids"
@@ -44,9 +44,10 @@
   </div>
 
   <div right-actions>
-    <div class="flex gap-2">
+    <div *ngIf="!masiva.activo" class="flex gap-2">
       <p-button
         *ngIf="expectedRole == 'ADMIN'"
+        ariaLabel="Descargar flashcards de alumnos"
         label="{{
           viewportService.screenWidth == 'xs'
             ? undefined
@@ -58,6 +59,7 @@
       ></p-button>
 
       <p-button
+        ariaLabel="Ficheros"
         label="{{
           viewportService.screenWidth == 'xs' ? undefined : 'Ficheros'
         }}"
@@ -66,6 +68,7 @@
         (click)="abrirDialogoFicheros()"
       ></p-button>
       <p-button
+        ariaLabel="Crear nueva flashcard"
         label="{{
           viewportService.screenWidth == 'xs' ? undefined : 'Crear nueva'
         }}"
@@ -270,7 +273,7 @@
 <ng-template #flashcardItemTemplate let-item let-mode="mode">
   <div class="flex flex-row align-items-between">
     <div class="flex flex-column py-2 col-9 left-side truncate-flex-content">
-      <div class="text-lg font-medium flex gap-2 align-items-center">
+      <div class="text-lg font-medium flex flex-wrap gap-2 align-items-center">
         <div class="flex gap-1">
           <strong
             class="identifier"
@@ -307,6 +310,13 @@
             </span>
           }
         </div>
+        @if (mode === "overview" && expectedRole === Rol.ADMIN) {
+          @if (origenEntrada(item); as origen) {
+            <span class="badge badge-origen">{{
+              origen === "ACADEMIA" ? "Academia" : "Alumnos"
+            }}</span>
+          }
+        }
       </div>
       <span
         class="descripcion"
@@ -332,14 +342,15 @@
           }}"
           tooltipPosition="top"
         >
-          {{ item.createdAt | date: "short" }}</span
+          {{ item.createdAt | date: "dd/MM/yy" }}</span
         >
         <p-button
-          *ngIf="mode === 'overview'"
+          *ngIf="mode === 'overview' && puedeEliminar(item)"
+          [disabled]="masiva.ocupado"
           (click)="
             $event.stopPropagation();
             $event.preventDefault();
-            eliminarFlashcard(item.id, $event)
+            masiva.abrirRevisionIndividual(item.id)
           "
           icon="pi pi-trash"
           ariaLabel="Eliminar flashcard"
@@ -347,12 +358,14 @@
           styleClass="p-button-danger"
         ></p-button>
         <p-button
+          *ngIf="mode === 'overview'"
           (click)="
             $event.stopPropagation();
             $event.preventDefault();
             navigateToDetailview(item.id)
           "
           icon="pi pi-pencil"
+          ariaLabel="Editar flashcard"
           pTooltip="Editar flashcard"
         ></p-button>
       </div>

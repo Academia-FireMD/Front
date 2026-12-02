@@ -1,7 +1,7 @@
 import type { Modulo } from '../services/modulo.service';
 import type { Oposicion } from './subscription.model';
 import type { Test } from './test.model';
-import type { TipoDePlanificacionDeseada, Usuario } from './user.model';
+import type { Rol, TipoDePlanificacionDeseada, Usuario } from './user.model';
 
 // Re-export Oposicion from subscription model for backwards compatibility
 export { Oposicion } from './subscription.model';
@@ -23,9 +23,10 @@ export interface Pregunta {
   motivoImpugnacion?: string;
   deReserva?: boolean;
   orden?: number;
-  examenId?: number;
+  examenId?: number | null;
   ReporteFallo: PreguntaFallo[];
   generadoPorIA?: boolean;
+  createdBy?: { rol?: Rol } | null;
 }
 
 export interface PreguntaFallo {

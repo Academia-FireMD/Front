@@ -1,7 +1,7 @@
 import { Dificultad, Tema } from './pregunta.model';
 import { Oposicion } from './subscription.model';
 import { TestStatus } from './test.model';
-import { Usuario } from './user.model';
+import { Rol, Usuario } from './user.model';
 
 export interface FlashcardTest {
   id: number;
@@ -44,6 +44,7 @@ export interface FlashcardData {
   tema?: Tema;
   ReporteFallo: FlashcardDataFallo[];
   generadoPorIA?: boolean;
+  createdBy?: { rol?: Rol } | null;
 }
 
 export interface FlashcardDataFallo {

@@ -33,6 +33,7 @@ export interface FilterConfig {
   type:
     | 'dropdown'
     | 'calendar'
+    | 'date'
     | 'text'
     | 'tema-select'
     | 'dificultad-dropdown'
@@ -41,6 +42,7 @@ export interface FilterConfig {
     | 'toggle';
   options?: FilterOption[];
   placeholder?: string;
+  hideInSelection?: boolean;
   defaultValue?: any;
   dateConfig?: {
     selectionMode: 'single' | 'multiple' | 'range';
@@ -209,11 +211,16 @@ export type GenericListMode = 'overview' | 'selection';
       [draggable]="false"
       [resizable]="false"
     >
-      <div class="flex flex-column gap-3">
-        <div *ngFor="let filter of filters" class="field">
-          <label class="block text-sm font-medium mb-2">{{
-            filter.label
-          }}</label>
+      <div
+        class="flex flex-column gap-3"
+        [class.compact-filters]="stackActionsOnMobile"
+      >
+        <div *ngFor="let filter of visibleFilters" class="field">
+          <label
+            class="block text-sm font-medium mb-2"
+            [attr.for]="'filtro-' + filter.key"
+            >{{ filter.label }}</label
+          >
 
           <!-- Dropdown Filter -->
           <ng-container
@@ -223,6 +230,7 @@ export type GenericListMode = 'overview' | 'selection';
             "
           >
             <p-dropdown
+              [inputId]="'filtro-' + filter.key"
               [options]="filter.options"
               [formControl]="control"
               optionLabel="label"
@@ -249,6 +257,17 @@ export type GenericListMode = 'overview' | 'selection';
             [selectionMode]="filter.dateConfig?.selectionMode ?? 'single'"
             tabindex="-1"
           ></p-calendar>
+
+          <input
+            *ngIf="
+              filter.type === 'date' && getFilterControl(filter.key) as control
+            "
+            pInputText
+            type="date"
+            [id]="'filtro-' + filter.key"
+            [formControl]="control"
+            class="w-full"
+          />
 
           <!-- Tema Select Filter -->
           <app-tema-select
@@ -345,7 +364,6 @@ export class GenericListComponent<T>
   @Input() filters?: FilterConfig[];
   @Input() mode: GenericListMode = 'overview';
   @Input() singleSelection = false;
-  @Input() stackActionsOnMobile = false;
   @Input() selectionDisabled = false;
   @Input() rowsPerPageOptions?: number[];
   @Input() selectedItemIds: (string | number)[] = [];
@@ -364,6 +382,12 @@ export class GenericListComponent<T>
   private readonly destroyRef = inject(DestroyRef);
   filterControls: Map<string, FormControl> = new Map();
   public Rol = Rol;
+
+  get visibleFilters() {
+    return this.mode === 'selection'
+      ? this.filters?.filter((filter) => !filter.hideInSelection)
+      : this.filters;
+  }
 
   // Envuelve el fetch entrante para actualizar el total en el paginador
   public internalFetch$ = computed(() => {
@@ -708,48 +732,19 @@ export class GenericListComponent<T>
   }
 
   clearFilters() {
-    // Limpiar todos los controles
-    this.filterControls.forEach((control) => {
-      control.setValue(null);
-    });
-
-    // Aplicar los cambios (esto emitirá filtros vacíos)
-    this.updateFilters();
-
-    if (!this.restoreListState) {
-      const queryParams: any = { ...this.route.snapshot.queryParams };
-      this.filterControls.forEach((_, key) => {
-        delete queryParams[key];
-      });
-      this.updateQueryParamsFilters(queryParams);
-    }
-
-    // Cerrar el diálogo
-    this.showFiltersDialog = false;
+    this.visibleFilters?.forEach(({ key }) =>
+      this.filterControls.get(key)?.setValue(null),
+    );
+    this.applyFilters();
   }
 
   getActiveFiltersCount(): number {
-    return Array.from(this.filterControls.entries()).filter(
-      ([key, control]) => {
-        const value = control.value;
-        if (
-          value === false &&
-          this.filters?.some(
-            (filter) => filter.key === key && filter.type === 'toggle',
-          )
-        )
-          return false;
-        if (value === null || value === undefined || value === '') {
-          return false;
-        }
-        // Si es un array, verificar que tenga elementos
-        if (Array.isArray(value)) {
-          return value.length > 0;
-        }
-        // Para otros tipos, considerar válido si no está vacío
-        return true;
-      },
-    ).length;
+    return (this.visibleFilters ?? []).filter(({ key, type }) => {
+      const value = this.filterControls.get(key)?.value;
+      if (value === false && type === 'toggle') return false;
+      if (value === null || value === undefined || value === '') return false;
+      return !Array.isArray(value) || value.length > 0;
+    }).length;
   }
 
   hasActiveFilters(): boolean {

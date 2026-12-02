@@ -1,1 +1,7 @@
 @import "../../../shared/styles/list-styles.scss";
+
+.badge-origen {
+  color: var(--text-color);
+  background: var(--surface-ground);
+  border: 1px solid var(--surface-border);
+}

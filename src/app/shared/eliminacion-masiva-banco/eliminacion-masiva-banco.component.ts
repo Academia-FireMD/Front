@@ -30,6 +30,7 @@ type FiltrosSeleccion = Pick<PaginationFilter, 'searchTerm' | 'where'>;
 })
 export class EliminacionMasivaBancoComponent {
   @Input() habilitado = false;
+  @Input() soloAcademia = false;
   @Input({ required: true }) banco!: 'preguntas' | 'flashcards';
   @Input({ required: true }) filtro!: PaginationFilter;
   @Input() resultado?: PaginatedResult<{ id: number }>;
@@ -44,13 +45,14 @@ export class EliminacionMasivaBancoComponent {
     ids: number[],
   ) => Observable<{ eliminadas: number }>;
   @Output() actualizarListado = new EventEmitter<void>();
+  @Output() modoCambiado = new EventEmitter<boolean>();
   @ViewChild('activador', { static: true }) activador!: TemplateRef<unknown>;
   @ViewChild('barra', { static: true }) barra!: TemplateRef<unknown>;
   @ViewChild('listaRevision') listaRevision?: ElementRef<HTMLUListElement>;
 
   private readonly toast = inject(ToastrService);
   private filtroCompleto?: { filtro: FiltrosSeleccion; ids: number[] };
-  private idsRevisados: number[] = [];
+  idsRevisados: number[] = [];
   private seleccion = new Set<number>();
 
   activo = false;
@@ -111,6 +113,7 @@ export class EliminacionMasivaBancoComponent {
     if (!this.habilitado || this.ocupado) return;
     this.activo = !this.activo;
     if (!this.activo) this.limpiar();
+    this.modoCambiado.emit(this.activo);
   }
 
   cambiarSeleccion(ids: (number | string)[]) {
@@ -127,6 +130,7 @@ export class EliminacionMasivaBancoComponent {
 
   async seleccionarResultados() {
     if (
+      !this.activo ||
       this.ocupado ||
       !this.mostrarSeleccionResultados ||
       this.total > this.limite
@@ -151,10 +155,18 @@ export class EliminacionMasivaBancoComponent {
 
   async abrirRevision() {
     if (!this.activo || this.ocupado || !this.ids.length) return;
+    await this.cargarRevision([...this.ids]);
+  }
+
+  async abrirRevisionIndividual(id: number) {
+    if (!this.habilitado || this.activo || this.ocupado) return;
+    await this.cargarRevision([id]);
+  }
+
+  private async cargarRevision(ids: number[]) {
     this.cargando = true;
     try {
-      const ids = [...this.ids];
-      this.revision = await firstValueFrom(this.revisar(ids));
+      this.revision = await this.obtenerRevision(ids);
       this.idsRevisados = ids;
       this.primeraEntrada = 0;
       this.mostrandoRevision = true;
@@ -174,8 +186,9 @@ export class EliminacionMasivaBancoComponent {
       return;
     this.cargando = true;
     try {
-      const revision = await firstValueFrom(
-        this.revisar(this.idsRevisados, primeraEntrada),
+      const revision = await this.obtenerRevision(
+        this.idsRevisados,
+        primeraEntrada,
       );
       if (this.mostrandoRevision) {
         this.revision = revision;
@@ -190,6 +203,21 @@ export class EliminacionMasivaBancoComponent {
     } finally {
       this.cargando = false;
     }
+  }
+
+  private async obtenerRevision(ids: number[], primeraEntrada?: number) {
+    const revision = await firstValueFrom(
+      primeraEntrada === undefined
+        ? this.revisar(ids)
+        : this.revisar(ids, primeraEntrada),
+    );
+    if (
+      !Number.isSafeInteger(revision.respuestasVinculadas) ||
+      revision.respuestasVinculadas < 0
+    ) {
+      throw new Error('Revisión sin un total válido de respuestas vinculadas');
+    }
+    return revision;
   }
 
   async confirmarEliminacion() {
