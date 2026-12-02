@@ -6,6 +6,10 @@ app-previa-librillos-pdf {
   --pdf-acento: var(--campus-accent, var(--primary-color));
   --marca-color: #ffd646;
 
+  .papel-original-pdf {
+    display: none;
+  }
+
   @media screen {
     [data-campus-theme="dark"] & {
       --pdf-acento: var(
@@ -15,6 +19,24 @@ app-previa-librillos-pdf {
 
       .p-button.p-button-text {
         color: var(--pdf-acento);
+      }
+
+      .papel-original-pdf {
+        display: inline-flex;
+
+        &[aria-pressed="true"] {
+          box-shadow: inset 0 0 0 1px currentColor;
+        }
+      }
+
+      // Solo cambia la presentación. El canvas y los trazos guardados conservan sus colores.
+      .fotograma-pdf:not(.colores-originales) .hoja-pdf {
+        background: #191919;
+
+        > canvas,
+        > .tinta-hoja-pdf {
+          filter: invert(1) hue-rotate(180deg) contrast(0.8);
+        }
       }
     }
   }

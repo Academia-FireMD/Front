@@ -202,6 +202,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   readonly modoNota = signal<'teclado' | 'hoja' | 'aparte'>('teclado');
   readonly rotacion = signal(0);
   readonly zoom = signal(1);
+  readonly coloresOriginales = signal(false);
   readonly tinta = signal('#1e2632');
   readonly borradorTrazo = signal<{
     aparte: boolean;

@@ -323,14 +323,29 @@ test('apariencia del campus mantiene zoom, posición, nota y respuesta en el vis
   );
   await expect(nota).toHaveCSS('color', 'rgb(240, 242, 245)');
   await expect(nota).toHaveValue('Nota sintética en el PDF');
-  await expect(papel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(papel).toHaveCSS('filter', 'none');
+  const canvas = papel.locator('canvas');
+  const original = lector.getByRole('button', {
+    name: 'Ver colores originales',
+  });
+  await expect(original).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).not.toHaveCSS('filter', 'none');
+  await expect(papel.locator('.texto-pdf')).toHaveCSS('filter', 'none');
+  await capturarApariencia(page, 'lector-pdf-oscuro');
+  await original.click();
+  await expect(original).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveCSS('filter', 'none');
+  await original.press('Space');
+  await expect(canvas).not.toHaveCSS('filter', 'none');
+  await page.emulateMedia({ media: 'print' });
+  await expect(canvas).toHaveCSS('filter', 'none');
+  await expect(original).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(canvas).not.toHaveCSS('filter', 'none');
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
   expect(await ancho()).toBe(zoom);
   expect(await arte()).toBe(lienzo);
   expect(await espacio.evaluate((el) => el.scrollLeft)).toBe(posicion);
   expect(sesiones.descargasPdf).toBe(descargas);
-  await capturarApariencia(page, 'lector-pdf-oscuro');
 
   await lector
     .getByRole('button', { name: 'Anotaciones', exact: true })
