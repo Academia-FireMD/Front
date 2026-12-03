@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { AppearanceToggleComponent } from '../../shared/components/appearance-toggle/appearance-toggle.component';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ButtonModule } from 'primeng/button';
 import { Leccion, ProgresoLeccion, Seccion } from '../models/curso.model';
@@ -24,7 +25,12 @@ import { CurriculumSidebarComponent } from '../ui/curriculum-sidebar.component';
 @Component({
   selector: 'app-aplicacion-workspace',
   standalone: true,
-  imports: [A11yModule, ButtonModule, CurriculumSidebarComponent],
+  imports: [
+    A11yModule,
+    ButtonModule,
+    CurriculumSidebarComponent,
+    AppearanceToggleComponent,
+  ],
   templateUrl: './aplicacion-workspace.component.html',
   styleUrl: './aplicacion-workspace.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { COMMON_TEST_PROVIDERS } from '../../testing';
 import { AplicacionWorkspaceComponent } from './aplicacion-workspace.component';
 
 const secciones = [
@@ -27,6 +28,7 @@ describe('AplicacionWorkspaceComponent', () => {
     jest.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [AplicacionWorkspaceComponent],
+      providers: COMMON_TEST_PROVIDERS,
     }).compileComponents();
     fixture = TestBed.createComponent(AplicacionWorkspaceComponent);
     component = fixture.componentInstance;

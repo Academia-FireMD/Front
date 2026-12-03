@@ -9,6 +9,7 @@ import { moduloGuard } from './guards/modulo.guard';
 import { SubscriptionGuard } from './guards/subscription.guard';
 import { superadminGuard } from './guards/superadmin.guard';
 import { ProfileComponent } from './profile/profile.component';
+import { PublicAppearanceLayoutComponent } from './shared/components/appearance-toggle/public-appearance-layout.component';
 import { LayoutComponent } from './shared/layout/layout.component';
 import { ModuloApp } from './shared/models/modulo-app.enum';
 import { SuscripcionTipo } from './shared/models/subscription.model';
@@ -55,11 +56,13 @@ const librillosRoutes: Routes = environment.librillosMenu
 export const routes: Routes = [
   {
     path: 'auth',
+    component: PublicAppearanceLayoutComponent,
     loadChildren: () =>
       import('./login/login.module').then((m) => m.LoginModule),
   },
   {
     path: 'simulacros',
+    component: PublicAppearanceLayoutComponent,
     loadChildren: () =>
       import('./simulacros/simulacros.module').then((m) => m.SimulacrosModule),
     canActivate: [moduloGuard],

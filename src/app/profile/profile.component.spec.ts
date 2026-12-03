@@ -65,7 +65,10 @@ describe('ProfileComponent', () => {
         },
         // Override AuthService con mock que tiene getWpSsoUrl$
         { provide: AuthService, useValue: mockAuthService },
-        { provide: AppConfigService, useValue: appConfigService },
+        {
+          provide: AppConfigService,
+          useValue: { ...appConfigService, applyCssVars: jest.fn() },
+        },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();

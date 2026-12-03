@@ -10,12 +10,19 @@ import { ModuloApp } from './modulo-app.enum';
  * preferir el type generado. Mientras tanto, este modelo handcrafted es la
  * fuente de verdad en el frontend.
  */
-export interface AppConfig {
+export interface AppConfig extends CampusBrandColors {
   appName: string;
   logoUrl: string | null;
+  updatedAt: string;
+}
+
+export interface CampusBrandColors {
   primaryColor: string;
   secondaryColor: string;
-  updatedAt: string;
+  darkPrimaryColor?: string | null;
+  darkSecondaryColor?: string | null;
+  darkBackgroundColor?: string | null;
+  darkSurfaceColor?: string | null;
 }
 
 /**
@@ -30,11 +37,9 @@ export type EstadoModulos = Record<ModuloApp, boolean>;
  */
 export type AppConfigErrorCode = 'STALE_CONFIG';
 
-export interface UpdateAppConfigDto {
+export interface UpdateAppConfigDto extends Partial<CampusBrandColors> {
   appName?: string;
   logoUrl?: string | null;
-  primaryColor?: string;
-  secondaryColor?: string;
   updatedAt: string;
 }
 

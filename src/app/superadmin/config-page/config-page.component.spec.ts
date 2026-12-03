@@ -106,7 +106,7 @@ describe('ConfigPageComponent', () => {
   });
 
   it('saveBranding llama appConfigService.updateConfig', async () => {
-    component.brandingForm.setValue({
+    component.brandingForm.patchValue({
       appName: 'Otro',
       primaryColor: '#112233',
       secondaryColor: '#445566',
@@ -117,6 +117,42 @@ describe('ConfigPageComponent', () => {
       '2026-05-21T10:00:00Z',
     );
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('previsualiza la paleta oscura y solo guarda campos cambiados, incluidos null explícitos', async () => {
+    const inicial = appConfigService.appConfig();
+    appConfigService._setConfig({ ...inicial, darkSecondaryColor: '#114488' });
+    component.ngOnInit();
+    const brandCurrent =
+      document.documentElement.style.getPropertyValue('--primary-color');
+    component.chooseTab('dark');
+    component.brandingForm.patchValue({
+      darkPrimaryColor: '#ffffff',
+      darkSecondaryColor: '',
+      darkBackgroundColor: '#fafafa',
+      darkSurfaceColor: '#000000',
+    });
+    fixture.detectChanges();
+
+    const css = component.preview();
+    expect(css['--surface-ground']).toBe('#fafafa');
+    expect(css['--surface-card']).toBe('#000000');
+    expect(css['--primary-color-text']).toBe('#000000');
+    expect(css['--secondary-color']).toBe(inicial.secondaryColor);
+    expect(
+      document.documentElement.style.getPropertyValue('--primary-color'),
+    ).toBe(brandCurrent);
+
+    await component.onSaveBranding();
+    expect(appConfigService.updateConfig).toHaveBeenCalledWith(
+      {
+        darkPrimaryColor: '#ffffff',
+        darkSecondaryColor: null,
+        darkBackgroundColor: '#fafafa',
+        darkSurfaceColor: '#000000',
+      },
+      inicial.updatedAt,
+    );
   });
 
   it('toggleModulo llama appConfigService.toggleModulo', async () => {
@@ -138,7 +174,7 @@ describe('ConfigPageComponent', () => {
   });
 
   it('hex inválido bloquea save', async () => {
-    component.brandingForm.setValue({
+    component.brandingForm.patchValue({
       appName: 'Otro',
       primaryColor: 'INVALID',
       secondaryColor: '#445566',
@@ -162,7 +198,7 @@ describe('ConfigPageComponent', () => {
       secondaryColor: '#FFFFFF',
       updatedAt: '2026-05-21T11:00:00Z',
     });
-    component.brandingForm.setValue({
+    component.brandingForm.patchValue({
       appName: 'Otro',
       primaryColor: '#112233',
       secondaryColor: '#445566',

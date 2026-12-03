@@ -27,79 +27,193 @@
         }
       </div>
 
-      <!--
-        Bug WL-B: p-colorPicker formControlName="primaryColor" emite hex
-        SIN el `#` prefix, lo cual rompía el regex validator
-        `/^#[0-9A-Fa-f]{6}$/` y el FormControl quedaba INVALID en cuanto
-        movías el slider del picker — efectivamente "no funciona, siempre
-        muestra el mismo color".
-        Fix: usar `<input type="color">` nativo del browser que SIEMPRE
-        emite "#rrggbb" y mantiene perfecta sincronía con el FormControl.
-      -->
-      <div class="field mb-3">
-        <label for="primaryColor" class="block mb-1 font-medium"
-          >Color primario</label
-        >
-        <div class="flex align-items-center gap-2">
-          <input
-            type="color"
-            formControlName="primaryColor"
-            class="color-swatch"
-            data-testid="colorpicker-primary"
-          />
-          <input
-            pInputText
-            formControlName="primaryColor"
-            class="w-12rem"
-            placeholder="#FF6B35"
-            data-testid="input-primaryColor"
-          />
-        </div>
-        @if (
-          brandingForm.get("primaryColor")?.touched &&
-          brandingForm.get("primaryColor")?.invalid
-        ) {
-          <small class="p-error block mt-1"
-            >Formato hex inválido (ej: #FF6B35)</small
+      <div
+        class="palette-tabs"
+        role="tablist"
+        aria-label="Paleta de apariencia"
+      >
+        @for (theme of appearanceTabs; track theme) {
+          <button
+            type="button"
+            role="tab"
+            [id]="'paleta-tab-' + theme"
+            [attr.aria-selected]="appearanceTab() === theme"
+            [attr.aria-controls]="'paleta-panel-' + theme"
+            [tabIndex]="appearanceTab() === theme ? 0 : -1"
+            (click)="chooseTab(theme)"
+            (keydown)="chooseTab(theme, $event)"
           >
+            {{ theme === "light" ? "Claro" : "Oscuro" }}
+          </button>
         }
       </div>
 
-      <div class="field mb-3">
-        <label for="secondaryColor" class="block mb-1 font-medium"
-          >Color secundario</label
-        >
-        <div class="flex align-items-center gap-2">
-          <input
-            type="color"
-            formControlName="secondaryColor"
-            class="color-swatch"
-            data-testid="colorpicker-secondary"
-          />
-          <input
-            pInputText
-            formControlName="secondaryColor"
-            class="w-12rem"
-            placeholder="#004E89"
-            data-testid="input-secondaryColor"
-          />
-        </div>
-        @if (
-          brandingForm.get("secondaryColor")?.touched &&
-          brandingForm.get("secondaryColor")?.invalid
-        ) {
-          <small class="p-error block mt-1"
-            >Formato hex inválido (ej: #004E89)</small
+      <div
+        id="paleta-panel-light"
+        role="tabpanel"
+        aria-labelledby="paleta-tab-light"
+        [hidden]="appearanceTab() !== 'light'"
+      >
+        <div class="field mb-3">
+          <label for="primaryColor" class="block mb-1 font-medium"
+            >Color primario</label
           >
+          <div class="flex align-items-center gap-2">
+            <input
+              type="color"
+              formControlName="primaryColor"
+              class="color-swatch"
+              aria-label="Elegir color primario"
+              data-testid="colorpicker-primary"
+            />
+            <input
+              id="primaryColor"
+              pInputText
+              formControlName="primaryColor"
+              class="w-12rem"
+              placeholder="#FF6B35"
+              data-testid="input-primaryColor"
+            />
+          </div>
+          @if (
+            brandingForm.controls.primaryColor.touched &&
+            brandingForm.controls.primaryColor.invalid
+          ) {
+            <small class="p-error block mt-1"
+              >Introduce un color hex de seis dígitos.</small
+            >
+          }
+        </div>
+        <div class="field mb-3">
+          <label for="secondaryColor" class="block mb-1 font-medium"
+            >Color secundario</label
+          >
+          <div class="flex align-items-center gap-2">
+            <input
+              type="color"
+              formControlName="secondaryColor"
+              class="color-swatch"
+              aria-label="Elegir color secundario"
+              data-testid="colorpicker-secondary"
+            />
+            <input
+              id="secondaryColor"
+              pInputText
+              formControlName="secondaryColor"
+              class="w-12rem"
+              placeholder="#004E89"
+              data-testid="input-secondaryColor"
+            />
+          </div>
+          @if (
+            brandingForm.controls.secondaryColor.touched &&
+            brandingForm.controls.secondaryColor.invalid
+          ) {
+            <small class="p-error block mt-1"
+              >Introduce un color hex de seis dígitos.</small
+            >
+          }
+        </div>
+      </div>
+
+      <div
+        id="paleta-panel-dark"
+        role="tabpanel"
+        aria-labelledby="paleta-tab-dark"
+        [hidden]="appearanceTab() !== 'dark'"
+      >
+        @for (field of darkFields; track field.key) {
+          <div class="field mb-3">
+            <label [for]="field.key" class="block mb-1 font-medium">{{
+              field.label
+            }}</label>
+            <div class="flex align-items-center gap-2 flex-wrap">
+              <input
+                type="color"
+                class="color-swatch"
+                [attr.aria-label]="'Elegir ' + field.label.toLowerCase()"
+                [value]="
+                  (brandingForm.controls[field.key].valid &&
+                    brandingForm.controls[field.key].value) ||
+                  inherit()[field.key]
+                "
+                (input)="
+                  brandingForm.controls[field.key].setValue(
+                    $any($event.target).value
+                  )
+                "
+              />
+              <input
+                [id]="field.key"
+                pInputText
+                [formControlName]="field.key"
+                class="w-12rem"
+                [placeholder]="inherit()[field.key]"
+                [attr.data-testid]="'input-' + field.key"
+              />
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                [disabled]="!brandingForm.controls[field.key].value"
+                (click)="brandingForm.controls[field.key].setValue('')"
+              >
+                Heredar
+              </button>
+            </div>
+            @if (
+              brandingForm.controls[field.key].touched &&
+              brandingForm.controls[field.key].invalid
+            ) {
+              <small class="p-error block mt-1"
+                >Introduce un color hex de seis dígitos o deja el campo vacío
+                para heredar.</small
+              >
+            }
+          </div>
         }
       </div>
+
+      <section
+        class="palette-preview mb-3"
+        [ngStyle]="preview()"
+        aria-labelledby="palette-preview-heading"
+      >
+        <h3 id="palette-preview-heading">
+          Vista previa · {{ appearanceTab() === "dark" ? "Oscuro" : "Claro" }}
+        </h3>
+        <div class="campus-surface-card preview-card">
+          <strong>Tarjeta de ejemplo</strong>
+          <p>Texto secundario de ejemplo</p>
+          <label for="palette-preview-input">Campo de ejemplo</label>
+          <input
+            id="palette-preview-input"
+            pInputText
+            placeholder="Escribe aquí"
+          />
+          <div class="preview-actions">
+            <button type="button" pButton>Primario</button>
+            <button type="button" pButton class="dark-button">
+              Secundario
+            </button>
+          </div>
+        </div>
+        <dl class="preview-contrast" aria-label="Relación de contraste">
+          @for (pair of contrast(); track pair.label) {
+            <div>
+              <dt>{{ pair.label }}</dt>
+              <dd>{{ pair.value }}:1</dd>
+            </div>
+          }
+        </dl>
+      </section>
 
       <p-button
         type="submit"
         label="Guardar branding"
         icon="pi pi-save"
         [loading]="savingBranding()"
-        [disabled]="brandingForm.invalid"
+        [disabled]="brandingForm.invalid || uploadingLogo() || deletingLogo()"
         data-testid="btn-save-branding"
       ></p-button>
     </form>
@@ -137,7 +251,7 @@
           label="Subir"
           icon="pi pi-upload"
           [loading]="uploadingLogo()"
-          [disabled]="!logoPreview()"
+          [disabled]="!logoPreview() || savingBranding() || deletingLogo()"
           (onClick)="onUploadLogo()"
           data-testid="btn-upload-logo"
         ></p-button>
@@ -147,6 +261,7 @@
             icon="pi pi-trash"
             severity="danger"
             [loading]="deletingLogo()"
+            [disabled]="savingBranding() || uploadingLogo()"
             (onClick)="onDeleteLogo()"
             data-testid="btn-delete-logo"
           ></p-button>

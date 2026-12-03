@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { loginAsAdminMock } from './helpers/auth.helper';
+import { setupAppShellStubs } from './helpers/interceptors.helper';
+import perfil from './fixtures/user-alumno.json';
+
+test.use({ colorScheme: 'light' });
 
 const report = process.env['APPEARANCE_REPORT_DIR'] || 'test-results';
 
@@ -27,23 +31,31 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
       },
     }),
   );
+  let guardada: 'light' | 'dark' | 'system' | null = null;
+  await page.route('**/user/profile', (route) =>
+    route.fulfill({ json: { ...perfil, aparienciaCampus: guardada } }),
+  );
+  await page.route('**/user/profile/apariencia', (route) => {
+    expect(route.request().method()).toBe('PUT');
+    guardada = route.request().postDataJSON().aparienciaCampus;
+    return route.fulfill({ json: { aparienciaCampus: guardada } });
+  });
   await page.reload();
-  const select = page.getByLabel('Apariencia');
-  await expect(select).toBeVisible();
+  const toggle = page.getByRole('button', { name: 'Activar modo oscuro' });
+  await expect(toggle).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
     'light',
   );
   await page.screenshot({ path: `${report}/claro.png` });
-  await select.focus();
-  await expect(select).toBeFocused();
-  await select.press('ArrowDown');
-  await select.press('Enter');
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
+  await toggle.press('Enter');
+  await expect.poll(() => guardada).toBe('dark');
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
     'dark',
   );
-  await select.press('Escape');
   await page.screenshot({ path: `${report}/oscuro.png` });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute(
@@ -51,7 +63,9 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
     'dark',
   );
   await page.screenshot({ path: `${report}/recarga-oscuro.png` });
-  await page.getByLabel('Apariencia').selectOption('system');
+  await page.goto('/app/profile');
+  await page.getByRole('button', { name: 'Usar tema del sistema' }).click();
+  await expect.poll(() => guardada).toBe('system');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
@@ -98,8 +112,10 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
     JSON.stringify(colors),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.bar button').click();
-  await expect(page.getByLabel('Apariencia')).toBeVisible();
+  const mobileToggle = page.getByRole('button', { name: 'Activar modo claro' });
+  await expect(mobileToggle).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir menú del campus' })).toHaveCSS('color', 'rgb(0, 0, 0)');
+  expect(await mobileToggle.boundingBox()).toMatchObject({ width: 44, height: 44 });
   await page.screenshot({ path: `${report}/movil-oscuro.png` });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.route('**/preguntas**', (route) =>
@@ -121,4 +137,103 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
         .forEach((animation) => animation.finish()),
     );
   await page.screenshot({ path: `${report}/preguntas-dialogo-oscuro.png` });
+});
+
+
+test('separa auth y dos perfiles en un navegador compartido, y recupera un guardado sin red', async ({
+  page,
+}) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return url.port === (process.env['E2E_PORT'] || '4201')
+      ? route.continue()
+      : route.fulfill({ json: [] });
+  });
+  await setupAppShellStubs(page);
+
+  const cuentas = [
+    { ...perfil, id: 101, email: 'alumno-a@example.test', nombre: 'Cuenta A' },
+    { ...perfil, id: 202, email: 'alumno-b@example.test', nombre: 'Cuenta B' },
+  ];
+  const guardadas = new Map<number, string>();
+  let fallo = true;
+  let guardados = 0;
+  const jwt = (cuenta: typeof cuentas[number]) =>
+    `x.${Buffer.from(JSON.stringify({
+      sub: cuenta.id,
+      email: cuenta.email,
+      rol: 'ALUMNO',
+      exp: 9999999999,
+    })).toString('base64url')}.x`;
+  const cuentaDe = (authorization: string | undefined) =>
+    cuentas.find((cuenta) => authorization === `Bearer ${jwt(cuenta)}`)!;
+
+  await page.route('**/auth/login', (route) => {
+    if (route.request().isNavigationRequest()) return route.continue();
+    const cuenta = cuentas.find(({ email }) => email === route.request().postDataJSON().email)!;
+    return route.fulfill({ json: { access_token: jwt(cuenta), refresh_token: jwt(cuenta) } });
+  });
+  await page.route('**/user/get-by-email', (route) =>
+    route.fulfill({ json: cuentaDe(route.request().headers().authorization) }),
+  );
+  await page.route('**/user/profile', (route) => {
+    const cuenta = cuentaDe(route.request().headers().authorization);
+    return route.fulfill({ json: { ...cuenta, aparienciaCampus: guardadas.get(cuenta.id) ?? null } });
+  });
+  await page.route('**/user/profile/apariencia', (route) => {
+    const cuenta = cuentaDe(route.request().headers().authorization);
+    const { aparienciaCampus } = route.request().postDataJSON();
+    expect(cuenta.id).toBe(101);
+    expect(aparienciaCampus).toBe('dark');
+    guardados++;
+    if (fallo) return route.abort('internetdisconnected');
+    guardadas.set(cuenta.id, aparienciaCampus);
+    return route.fulfill({ json: { aparienciaCampus } });
+  });
+
+  async function login(cuenta: typeof cuentas[number]) {
+    await page.locator('input[formControlName="email"]').fill(cuenta.email);
+    await page.locator('app-password-input input').fill('prueba123');
+    await page.locator('app-async-button button').first().click();
+    await expect(page).toHaveURL(/\/app\//);
+  }
+
+  async function salir() {
+    await page.getByRole('menuitem', { name: 'Desconectarse' }).click();
+    await expect(page).toHaveURL(/\/auth\/login$/);
+  }
+
+  const root = page.locator('html');
+  await page.goto('/auth/login');
+  await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+  await expect(root).toHaveAttribute('data-campus-theme', 'dark');
+  await page.goto('/auth/recuperar-contrasenya');
+  await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
+  await page.route('**/examenes/simulacro/1', (route) => route.fulfill({ json: null }));
+  await page.goto('/simulacros/realizar-simulacro/1');
+  await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
+  await page.goto('/auth/login');
+
+  await login(cuentas[0]);
+  await expect(root).toHaveAttribute('data-campus-theme', 'light');
+  await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+  await expect(root).toHaveAttribute('data-campus-theme', 'dark');
+  const retry = page.getByRole('button', { name: 'Reintentar guardar la apariencia' });
+  await expect(retry).toBeVisible();
+  fallo = false;
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect.poll(() => guardadas.get(101)).toBe('dark');
+  expect(guardados).toBe(2);
+
+  await salir();
+  await expect(root).toHaveAttribute('data-campus-theme', 'dark');
+  await login(cuentas[1]);
+  await expect(root).toHaveAttribute('data-campus-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Activar modo oscuro' })).toBeVisible();
+  await salir();
+  await login(cuentas[0]);
+  await expect(root).toHaveAttribute('data-campus-theme', 'dark');
+  await page.reload();
+  await expect(root).toHaveAttribute('data-campus-theme', 'dark');
 });
