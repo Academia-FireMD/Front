@@ -56,6 +56,20 @@
   }
 }
 @media screen {
+  html[data-campus-embed="valencia"][data-campus-theme="dark"] #map {
+    background-color: var(--embed-fondo);
+  }
+  html[data-campus-embed="valencia"][data-campus-theme="dark"] #sidebar {
+    --ink: var(--embed-panelTexto);
+    --gris: var(--embed-panelSecundario);
+    --rojo: var(--embed-panelAcento);
+    --linea: var(--embed-panelBorde);
+    color: var(--ink);
+  }
+  html[data-campus-embed="valencia"][data-campus-theme="dark"] :is(.chip:not(.act), .btn.linea, .dif-sel button:not(.on), .aviso-kml) {
+    background-color: var(--embed-panel);
+    color: var(--embed-panelTexto);
+  }
   html[data-campus-embed="hidraulica"][data-campus-theme="dark"] {
     --surface: var(--embed-panel) !important;
     --surface-2: var(--embed-suave);

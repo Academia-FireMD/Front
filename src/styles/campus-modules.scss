@@ -165,6 +165,16 @@
       background: var(--primary-color);
       color: var(--primary-color-text);
     }
+    .pf-calendario__dias .pf-calendario__dia-progreso-fondo {
+      background-color: var(--campus-card-border);
+    }
+    app-realizar-simulacro .user-ready-info {
+      background-color: var(--cursos-callout-exito-fondo);
+      h3,
+      p {
+        color: var(--campus-card-text);
+      }
+    }
     .p-progressbar {
       background: var(--surface-hover);
     }
