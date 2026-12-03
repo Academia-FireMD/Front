@@ -237,6 +237,14 @@ app-layout .lateral-bar {
   }
 }
 
+html[data-campus-theme="light"] app-layout .lateral-bar .p-menuitem-link {
+  transition: background-color 0.2s;
+
+  &:hover:not(.locked-menu-item) {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
 html[data-campus-theme="dark"] app-layout .lateral-bar {
   --navigation-background: var(--surface-card);
   --navigation-text: var(--campus-card-text);

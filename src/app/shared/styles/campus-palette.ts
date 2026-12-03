@@ -100,7 +100,11 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
   const active = mix(primary, readableText(primary), 0.15);
   const navigation = dark ? card : primary;
   const group = mix(navigation, '#000000', 0.2);
-  const selected = mix(navigation, readableText(navigation), 0.3);
+  const selected = mix(
+    navigation,
+    dark ? readableText(navigation) : '#ffffff',
+    0.3,
+  );
   const css: Record<string, string> = {
     '--primary-color': primary,
     '--primary-color-text': readableText(primary),
@@ -126,7 +130,9 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
     '--campus-navigation-group': group,
     '--campus-navigation-group-text': readableText(group),
     '--campus-navigation-selected': selected,
-    '--campus-navigation-selected-text': readableText(selected),
+    '--campus-navigation-selected-text': dark
+      ? readableText(selected)
+      : readableText(primary),
     '--campus-navigation-hover-text': colorOn(
       mix(primary, '#000000', 0.2),
       hover,

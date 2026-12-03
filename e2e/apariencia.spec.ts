@@ -172,6 +172,11 @@ test('el hover del menú resalta la fila y conserva el foco, la ruta y el grupo'
 }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await loginAsAdminMock(page, { ...perfil, rol: 'ADMIN' });
+  await page.route('**/api/app-config', (route) =>
+    route.fulfill({
+      json: { primaryColor: '#bb292a', secondaryColor: '#2c2c2c' },
+    }),
+  );
   await page.goto('/app/profile');
   const sidebar = page.locator('.lateral-bar');
   const menu = sidebar.locator('.p-menu');
@@ -199,7 +204,7 @@ test('el hover del menú resalta la fila y conserva el foco, la ruta y el grupo'
     await expect(users).toHaveCSS('cursor', 'pointer');
     await expect(users).toHaveCSS(
       'background-color',
-      scheme === 'light' ? 'rgb(233, 236, 239)' : 'rgb(54, 64, 79)',
+      scheme === 'light' ? 'rgba(255, 255, 255, 0.1)' : 'rgb(54, 64, 79)',
     );
     await expect(
       users.locator('xpath=ancestor::li[1]').locator('.p-menuitem-content'),
@@ -212,6 +217,30 @@ test('el hover del menú resalta la fila y conserva el foco, la ruta y el grupo'
   await expect(users).toHaveCount(0);
   await group.click();
   await expect(users).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
+  const modulos = menu.locator('a[href="/app/test/modulos"]');
+  await modulos.click();
+  await expect(modulos).toHaveAttribute('aria-current', 'page');
+  const label = modulos.getByText('Modulos', { exact: true });
+  const icon = modulos.locator('.pi-book');
+  await users.hover();
+  await expect(modulos).toHaveCSS('background-color', 'rgb(207, 105, 106)');
+  for (const part of [icon, label]) {
+    await expect(part).toHaveCSS('color', 'rgb(255, 255, 255)');
+  }
+  await modulos.hover();
+  await expect(modulos).toHaveCSS(
+    'background-color',
+    'rgba(255, 255, 255, 0.1)',
+  );
+  await expect(
+    menu
+      .getByRole('menuitem', { name: 'Modulos', exact: true })
+      .locator('.p-menuitem-content'),
+  ).toHaveCSS('background-color', 'rgb(233, 236, 239)');
+  for (const part of [icon, label]) {
+    await expect(part).toHaveCSS('color', 'rgb(150, 33, 34)');
+  }
   await page.mouse.move(700, 40);
   await expect(sidebar).toHaveCSS('width', '70px');
 });
