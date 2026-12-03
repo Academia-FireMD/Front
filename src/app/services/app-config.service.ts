@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
-import { firstValueFrom, timer } from 'rxjs';
+import { firstValueFrom, timeout, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AppConfig,
@@ -14,6 +14,8 @@ import {
 import { ModuloApp } from '../shared/models/modulo-app.enum';
 import { Rol } from '../shared/models/user.model';
 import { AuthService } from './auth.service';
+import { CampusTheme } from '../shared/models/appearance.model';
+import { campusPalette } from '../shared/styles/campus-palette';
 
 const FALLBACK_CONFIG: AppConfig = {
   appName: 'TecnikaFire',
@@ -146,12 +148,14 @@ export class AppConfigService {
     factory: () => import('rxjs').Observable<T>,
   ): Promise<T | null> {
     try {
-      return await firstValueFrom(factory());
+      return await firstValueFrom(factory().pipe(timeout(REQUEST_TIMEOUT_MS)));
     } catch (err) {
       console.warn('[AppConfigService] primer intento falló, retry…', err);
       try {
         await firstValueFrom(timer(RETRY_DELAY_MS));
-        return await firstValueFrom(factory());
+        return await firstValueFrom(
+          factory().pipe(timeout(REQUEST_TIMEOUT_MS)),
+        );
       } catch (retryErr) {
         console.warn('[AppConfigService] retry también falló', retryErr);
         return null;
@@ -242,16 +246,21 @@ export class AppConfigService {
     fd.append('logo', file);
     try {
       const res = await firstValueFrom(
-        this.http.post<UploadLogoResponse>(
+        this.http.post<AppConfig | UploadLogoResponse>(
           `${environment.apiUrl}${APP_CONFIG_ENDPOINT}/logo`,
           fd,
         ),
       );
-      this._appConfig.update((c) => ({
-        ...c,
-        logoUrl: res.logoUrl,
-        updatedAt: res.updatedAt,
-      }));
+      if ('appName' in res) {
+        this._appConfig.set(res);
+        this.applyCssVars();
+      } else {
+        this._appConfig.update((c) => ({
+          ...c,
+          logoUrl: res.logoUrl,
+          updatedAt: res.updatedAt,
+        }));
+      }
       return res.logoUrl;
     } catch (err) {
       console.error('[AppConfigService] uploadLogo falló', err);
@@ -262,12 +271,17 @@ export class AppConfigService {
   /** DELETE /api/app-config/logo. Idempotente. */
   async deleteLogo(): Promise<boolean> {
     try {
-      await firstValueFrom(
-        this.http.delete<void>(
+      const config = await firstValueFrom(
+        this.http.delete<AppConfig>(
           `${environment.apiUrl}${APP_CONFIG_ENDPOINT}/logo`,
         ),
       );
-      this._appConfig.update((c) => ({ ...c, logoUrl: null }));
+      if (config?.updatedAt) {
+        this._appConfig.set(config);
+        this.applyCssVars();
+      } else {
+        this._appConfig.update((c) => ({ ...c, logoUrl: null }));
+      }
       return true;
     } catch (err) {
       console.error('[AppConfigService] deleteLogo falló', err);
@@ -275,89 +289,41 @@ export class AppConfigService {
     }
   }
 
-  /**
-   * Re-aplica CSS vars en `:root` y settea `document.title` con el appName
-   * saneado. Llamado tras `load()` y tras cada `updateConfig()` exitoso.
-   *
-   * Bug WL-A — el código previo solo seteaba `--primary-color` y
-   * `--secondary-color`, pero PrimeNG (Aura/Lara theme) consume sus propias
-   * vars (`--p-primary-color`, `--primary-500`, etc) y la app combina vars
-   * legacy (`--primary-100..900`) en botones, gradientes, etc. Sin
-   * propagación, el branding solo afectaba algunos degradados de marketing
-   * pero NO botones, chips ni inputs.
-   *
-   * Estrategia: del hex base derivamos 11 shades (50-950) con curva de
-   * luminosidad simple, y los aplicamos a TODOS los aliases que el bundle
-   * referencia. PrimeNG Aura usa `--p-primary-{shade}`; legacy CSS usa
-   * `--primary-{shade}`; aplicamos ambos para coverage total.
-   */
-  applyCssVars(): void {
+  /** Actualiza los tokens de pantalla antes de notificar a lectores embebidos. */
+  applyCssVars(theme?: CampusTheme): void {
     if (typeof document === 'undefined') return;
-    const cfg = this._appConfig();
     const root = document.documentElement;
+    const config = this._appConfig();
+    const effectiveTheme =
+      theme ?? (root.dataset['campusTheme'] === 'dark' ? 'dark' : 'light');
+    const { css, primary, secondary } = campusPalette(config, effectiveTheme);
 
-    // Legacy aliases (mantener para CSS existente que use --primary-color).
-    root.style.setProperty('--primary-color', cfg.primaryColor);
-    root.style.setProperty('--secondary-color', cfg.secondaryColor);
-    root.style.setProperty(
-      '--primary-color-text',
-      readableText(cfg.primaryColor),
-    );
+    for (const [name, value] of Object.entries(css)) {
+      root.style.setProperty(name, value);
+    }
+    if (effectiveTheme === 'light') {
+      // Recupera la rampa neutra del tema claro después de una paleta oscura.
+      for (const shade of [
+        0, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900,
+      ]) {
+        root.style.removeProperty(`--surface-${shade}`);
+      }
+    }
 
-    // PrimeNG + paleta full: 50..950 derivadas + alias single-color.
-    const primaryPalette = generateShades(cfg.primaryColor);
-    const secondaryPalette = generateShades(cfg.secondaryColor);
-    for (const [shade, value] of Object.entries(primaryPalette)) {
-      // PrimeNG Aura/Lara
+    for (const [shade, value] of Object.entries(generateShades(primary))) {
       root.style.setProperty(`--p-primary-${shade}`, value);
-      // legacy (PrimeFlex/PrimeNG v17 token style)
       root.style.setProperty(`--primary-${shade}`, value);
     }
-    for (const [shade, value] of Object.entries(secondaryPalette)) {
+    for (const [shade, value] of Object.entries(generateShades(secondary))) {
       root.style.setProperty(`--p-secondary-${shade}`, value);
       root.style.setProperty(`--secondary-${shade}`, value);
     }
 
-    // Single-color aliases. PrimeNG button "primary" + similar usan
-    // `--p-primary-color` (texto del shade más oscuro) y
-    // `--p-primary-contrast-color` (texto encima del bg primario).
-    root.style.setProperty('--p-primary-color', cfg.primaryColor);
-    root.style.setProperty(
-      '--p-primary-contrast-color',
-      readableText(cfg.primaryColor),
-    );
-    root.style.setProperty('--p-primary-hover-color', primaryPalette['600']);
-    root.style.setProperty('--p-primary-active-color', primaryPalette['700']);
-
-    // Defensa: si el `<style id="wl-prime-overrides">` quedó en el DOM
-    // de una versión anterior (cache, deploy parcial), lo retiramos.
-    // El refactor SCSS proper (theme-firemd + theme-base + styles.scss
-    // → CSS vars) lo hace redundante.
-    const legacyOverride = document.getElementById('wl-prime-overrides');
-    if (legacyOverride) {
-      legacyOverride.remove();
-    }
-
-    document.title = this.sanitizeAppName(cfg.appName);
+    document.getElementById('wl-prime-overrides')?.remove();
+    if (theme === undefined)
+      document.title = this.sanitizeAppName(config.appName);
     window.dispatchEvent(new Event('campus-appearance-change'));
   }
-
-  /**
-   * @deprecated Eliminado — placeholder mantenido por backward-compat con
-   * imports antiguos. El refactor SCSS proper (theme-firemd + theme-base
-   * + styles.scss usando `var(--primary-color)`) hace innecesario el
-   * override de PrimeNG quirúrgico. Si se reintroduce algún component
-   * con `\$primaryColor` SCSS hardcoded, migrarlo a CSS var en vez de
-   * resucitar este método.
-   *
-   * (Historic context — Bug WL-A round 2:
-   * el theme-firemd interpolaba `\$primaryColor` SCSS hardcoded en el
-   * CSS compilado. La solución temporal era inyectar `<style
-   * id="wl-prime-overrides">` con !important. El refactor proper a CSS
-   * vars hizo este override obsoleto. Si reaparece algún rojo
-   * hardcoded en el futuro, migrar ese archivo a CSS vars en vez de
-   * resucitar este método.)
-   */
 
   /**
    * Saneo de appName: trim, fallback "TecnikaFire" si empty/whitespace,
@@ -447,24 +413,6 @@ function generateShades(hex: string): Record<string, string> {
     out[k] = hslToHex(h, s, l);
   }
   return out;
-}
-
-/**
- * Devuelve `#000` o `#fff` según contraste con el color de fondo. Usado
- * para `--p-primary-contrast-color` (texto sobre botón primario).
- * Threshold YIQ (luma perceptual) en 128.
- */
-function readableText(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const channel = (v: number) => {
-    const x = v / 255;
-    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance =
-    0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-  return luminance > 0.179 ? '#000000' : '#ffffff';
 }
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {

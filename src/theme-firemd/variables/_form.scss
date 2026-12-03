@@ -192,7 +192,10 @@ $checkboxActiveHoverBg: var(--primary-color-darker);
 
 /// Icon color of a selected checkbox in hover state
 /// @group form
-$checkboxIconActiveHoverColor: var(--primary-color-text);
+$checkboxIconActiveHoverColor: var(
+  --campus-primary-active-text,
+  var(--primary-color-text)
+);
 
 /// Border color of a selected checkbox in hover state
 /// @group form
@@ -500,7 +503,7 @@ $inputSwitchSliderOnHoverBg: var(--secondary-color);
 
 /// Background color of an inputswitch handle when selected
 /// @group form
-$inputSwitchHandleOnBg: #ffffff;
+$inputSwitchHandleOnBg: var(--primary-color-text);
 
 /// Height for the progress bar of a fileupload
 /// @group input

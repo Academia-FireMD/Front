@@ -262,3 +262,22 @@
     padding: 14px 16px 0;
   }
 }
+
+.profile-appearance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-block-end: 1rem;
+  color: var(--text-color-secondary);
+
+  h2 {
+    margin: 0 0 0.15rem;
+    color: var(--text-color);
+    font-size: 1rem;
+  }
+
+  button {
+    min-block-size: 44px;
+  }
+}

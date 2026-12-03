@@ -1,6 +1,7 @@
 import type { NivelOposicion } from './pregunta.model';
 import type { Oposicion, Suscripcion } from './subscription.model';
 import type { Test } from './test.model';
+import type { AppearancePreference } from './appearance.model';
 
 export interface Usuario {
   id: number;
@@ -23,6 +24,7 @@ export interface Usuario {
   fechaAccesoClasesGrabadas?: string | null;
   avatarUrl: string;
   sub?: number;
+  aparienciaCampus?: AppearancePreference | null;
   tipoDePlanificacionDuracionDeseada: TipoDePlanificacionDeseada;
   metodoCalificacion: MetodoCalificacion;
   authSource?: AuthSource;

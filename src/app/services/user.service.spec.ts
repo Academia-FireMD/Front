@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Store } from '@ngrx/store';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { firstValueFrom } from 'rxjs';
@@ -30,6 +31,7 @@ describe('UserService — perfil single-flight', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         UserService,
+        { provide: Store, useValue: { dispatch: jest.fn() } },
         { provide: Router, useValue: { navigate: jest.fn() } },
         { provide: ToastrService, useValue: { error: jest.fn() } },
       ],

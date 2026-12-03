@@ -50,6 +50,12 @@ export function aparienciaEstudio(): AparienciaEstudio {
       '--primary-color': color('--primary-color', '#bb292a'),
       '--secondary-color': color('--secondary-color', '#a72122'),
       '--primary-color-text': color('--primary-color-text', '#fff'),
+      '--secondary-color-text': color('--secondary-color-text', '#fff'),
+      '--primary-color-darker': color('--primary-color-darker', '#a72122'),
+      '--campus-primary-active-text': color(
+        '--campus-primary-active-text',
+        '#fff',
+      ),
       '--campus-acento': color(
         '--campus-accent',
         oscuro

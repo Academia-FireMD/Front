@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { AppearanceToggleComponent } from '../shared/components/appearance-toggle/appearance-toggle.component';
 import { ButtonModule } from 'primeng/button';
 import { aparienciaEstudio, imagenesPerfilEstudio } from './estudio-tema';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -92,7 +93,7 @@ const TEXTO: Record<EstadoEstudio, string> = {
 @Component({
   selector: 'app-estudio-workspace',
   standalone: true,
-  imports: [ButtonModule],
+  imports: [ButtonModule, AppearanceToggleComponent],
   templateUrl: './estudio-workspace.component.html',
   styleUrl: './estudio-workspace.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

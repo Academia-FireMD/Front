@@ -251,6 +251,8 @@ async function irAlTema(page: Page, temaId: number) {
   await page.goto('/app/librillos?tema=' + temaId);
 }
 
+test.use({ colorScheme: 'light' });
+
 test('apariencia del campus mantiene zoom, posición, nota y respuesta en el visor PDF', async ({
   context,
 }) => {
@@ -316,12 +318,12 @@ test('apariencia del campus mantiene zoom, posición, nota y respuesta en el vis
   const descargas = sesiones.descargasPdf;
   await capturarApariencia(page, 'lector-pdf-claro');
   await cambiarApariencia(page, 'dark');
-  await expect(espacio).toHaveCSS('background-color', 'rgb(20, 23, 29)');
+  await expect(espacio).toHaveCSS('background-color', 'rgb(21, 30, 43)');
   await expect(lector.locator('.barra-pdf')).toHaveCSS(
     'background-color',
-    'rgb(28, 32, 40)',
+    'rgb(32, 43, 59)',
   );
-  await expect(nota).toHaveCSS('color', 'rgb(240, 242, 245)');
+  await expect(nota).toHaveCSS('color', 'rgb(241, 245, 249)');
   await expect(nota).toHaveValue('Nota sintética en el PDF');
   const canvas = papel.locator('canvas');
   const original = lector.getByRole('button', {
@@ -351,7 +353,7 @@ test('apariencia del campus mantiene zoom, posición, nota y respuesta en el vis
     .getByRole('button', { name: 'Anotaciones', exact: true })
     .click();
   const modo = panel.getByLabel('Modo', { exact: true });
-  await expect(modo).toHaveCSS('background-color', 'rgb(28, 32, 40)');
+  await expect(modo).toHaveCSS('background-color', 'rgb(32, 43, 59)');
   await modo.selectOption('simulacro');
   await panel.getByRole('button', { name: 'Hacer simulacro' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Simulacro', exact: true });
@@ -360,9 +362,9 @@ test('apariencia del campus mantiene zoom, posición, nota y respuesta en el vis
   await expect(opcion).toHaveAttribute('aria-pressed', 'true');
   await expect(dialogo.locator('.p-dialog-content')).toHaveCSS(
     'background-color',
-    'rgb(28, 32, 40)',
+    'rgb(32, 43, 59)',
   );
-  await expect(opcion).toHaveCSS('color', 'rgb(240, 242, 245)');
+  await expect(opcion).toHaveCSS('color', 'rgb(241, 245, 249)');
   await capturarApariencia(page, 'practica-oscuro');
   await cambiarApariencia(page, 'light');
   await expect(opcion).toHaveAttribute('aria-pressed', 'true');

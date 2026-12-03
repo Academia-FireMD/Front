@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize, shareReplay } from 'rxjs';
+import { Observable, defer, finalize, map, shareReplay } from 'rxjs';
 import {
   PaginatedResult,
   PaginationFilter,
@@ -9,8 +9,13 @@ import {
   CancelarMembresiaExternaPayload,
   CancelarMembresiaExternaResultado,
 } from '../shared/models/subscription.model';
+import {
+  AppearancePreference,
+  ProfileAppearance,
+} from '../shared/models/appearance.model';
 import { Usuario } from '../shared/models/user.model';
 import { OnboardingData } from '../shared/onboarding-form/onboarding-form.component';
+import { AppearanceService } from './appearance.service';
 import { ApiBaseService } from './api-base.service';
 import {
   AuthSessionService,
@@ -59,7 +64,19 @@ export class UserService extends ApiBaseService {
       observable: null as unknown as Observable<Usuario>,
     };
 
-    const request$ = (this.get('/profile') as Observable<Usuario>).pipe(
+    const request$ = defer(() => {
+      const reconcile = this.injector
+        .get(AppearanceService)
+        .reconcileProfile(session);
+      return (this.get('/profile') as Observable<Usuario>).pipe(
+        map((user) => {
+          const aparienciaCampus = reconcile(user.aparienciaCampus);
+          return aparienciaCampus === user.aparienciaCampus
+            ? user
+            : { ...user, aparienciaCampus };
+        }),
+      );
+    }).pipe(
       finalize(() => {
         if (this.profileInFlight$ === slot) {
           this.profileInFlight$ = null;
@@ -70,6 +87,12 @@ export class UserService extends ApiBaseService {
     slot.observable = request$;
     this.profileInFlight$ = slot;
     return request$;
+  }
+
+  public updateAppearance$(
+    aparienciaCampus: AppearancePreference,
+  ): Observable<ProfileAppearance> {
+    return this.put('/profile/apariencia', { aparienciaCampus }, true);
   }
 
   public uploadAvatar$(formData: FormData): Observable<Usuario> {

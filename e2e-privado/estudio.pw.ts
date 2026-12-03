@@ -8,6 +8,8 @@ import {
   capturarApariencia,
 } from './estudio-apariencia.fixture';
 
+test.use({ colorScheme: 'light' });
+
 const practica = '/app/psicotecnicos';
 const temario = '/app/documentacion/alumno';
 const estado = (page: Page) => page.getByTestId('estudio-workspace');
@@ -47,7 +49,7 @@ test('apariencia del campus actualiza Psicotécnicos sin reiniciar la práctica 
   await expect(html).toHaveCSS('--campus-acento', acentoCampus);
   await expect(f.locator('.qtop')).toHaveCSS(
     'background-color',
-    'rgb(28, 32, 40)',
+    'rgb(32, 43, 59)',
   );
   await expect(pregunta).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(opcion).toHaveAttribute('class', clase!);
@@ -101,7 +103,7 @@ test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML
   await expect(html).toHaveAttribute('data-campus-theme', 'dark');
   await expect(f.locator('.bar')).toHaveCSS(
     'background-color',
-    'rgb(28, 32, 40)',
+    'rgb(32, 43, 59)',
   );
   await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(paper).toHaveCSS('color', 'rgb(26, 26, 26)');
@@ -124,7 +126,7 @@ async function abrirPsico(page: Page) {
 }
 
 async function salirPorMenu(page: Page) {
-  const menuMovil = page.locator('.bar button');
+  const menuMovil = page.getByRole('button', { name: 'Abrir menú del campus' });
   if (await menuMovil.isVisible()) await menuMovil.click();
   await page.locator('.lateral-bar .perfil').click();
   await expect(page).toHaveURL(/\/app\/profile$/);
@@ -226,7 +228,7 @@ test('Psicotécnicos prioriza navegación, formato y aptitudes a 390 px con sesi
   try {
     const page = await backend.preparar(ctx);
     await abrirPsico(page);
-    await expect(page.locator('.bar button')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir menú del campus' })).toBeVisible();
     await expect(
       page.locator('.layout-content').getByTestId('estudio-workspace'),
     ).toHaveCSS('position', 'static');

@@ -65,6 +65,7 @@ import { AiAssistantWidgetComponent } from './shared/components/ai-assistant-wid
 import { AsyncButtonComponent } from './shared/components/async-button/async-button.component';
 import { DateNormalizationInterceptor } from './shared/interceptors/date-normalization.interceptor';
 import { ErrorInterceptor } from './shared/interceptors/error.interceptor';
+import { AppearanceToggleComponent } from './shared/components/appearance-toggle/appearance-toggle.component';
 import { LayoutComponent } from './shared/layout/layout.component';
 import { SharedModule } from './shared/shared.module';
 import { UserEffects } from './store/user/user.effects';
@@ -208,6 +209,7 @@ class CustomDateFormatter extends CalendarNativeDateFormatter {
     GestionarPlanComponent,
     StoreModule.forRoot({ user: userReducer }),
     EffectsModule.forRoot([UserEffects]),
+    AppearanceToggleComponent,
     StoreDevtoolsModule.instrument({
       maxAge: 25,
       logOnly: environment.production,

@@ -1,0 +1,36 @@
+<button
+  type="button"
+  class="appearance-icon"
+  [attr.aria-label]="label()"
+  [attr.title]="label()"
+  (click)="appearance.toggle()"
+>
+  <i
+    aria-hidden="true"
+    class="pi"
+    [class.pi-sun]="appearance.theme() === 'dark'"
+    [class.pi-moon]="appearance.theme() === 'light'"
+  ></i>
+</button>
+@if (appearance.sync() === "pending") {
+  <button
+    type="button"
+    class="appearance-icon"
+    aria-label="Reintentar guardar la apariencia"
+    title="Reintentar guardar la apariencia"
+    (click)="appearance.retry()"
+  >
+    <i class="pi pi-refresh" aria-hidden="true"></i>
+  </button>
+}
+<span class="p-sr-only" aria-live="polite" aria-atomic="true">
+  @switch (appearance.sync()) {
+    @case ("saving") {
+      Guardando apariencia.
+    }
+    @case ("pending") {
+      La apariencia se aplicó en este dispositivo. Pendiente de guardar en el
+      perfil.
+    }
+  }
+</span>

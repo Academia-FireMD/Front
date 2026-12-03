@@ -9,10 +9,13 @@
   >
     <button
       class="p-button p-button-text p-button-icon-only"
+      type="button"
+      aria-label="Abrir menú del campus"
       (click)="toggleMenu()"
     >
       <i class="pi pi-bars"></i>
     </button>
+    <app-appearance-toggle />
   </div>
 
   <div
@@ -109,33 +112,9 @@
             {{ user.nombre + " " + user.apellidos }}
           </span>
         </div>
-        <div
-          class="appearance-control"
-          [class.appearance-collapsed]="
-            !isMenuExpanded && viewportService.screenWidth !== 'xs'
-          "
-        >
-          <label
-            for="campus-appearance"
-            *ngIf="isMenuExpanded || viewportService.screenWidth === 'xs'"
-            >Apariencia</label
-          >
-          <i
-            *ngIf="!isMenuExpanded && viewportService.screenWidth !== 'xs'"
-            class="pi pi-palette appearance-icon"
-            aria-hidden="true"
-          ></i>
-          <select
-            id="campus-appearance"
-            aria-label="Apariencia"
-            [value]="appearance.preference()"
-            (change)="setAppearance($event)"
-          >
-            <option value="light">Claro</option>
-            <option value="dark">Oscuro</option>
-            <option value="system">Sistema</option>
-          </select>
-        </div>
+        @if (viewportService.screenWidth !== "xs") {
+          <app-appearance-toggle class="sidebar-appearance" />
+        }
       </ng-template>
       <ng-template pTemplate="submenuheader" let-item>
         <div

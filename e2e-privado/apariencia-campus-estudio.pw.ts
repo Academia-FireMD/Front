@@ -8,9 +8,7 @@ test('Sistema cambia la apariencia del librillo abierto y conserva la hoja y la 
   const page = await backend.preparar(context);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/app/profile');
-  await page
-    .getByRole('combobox', { name: 'Apariencia' })
-    .selectOption({ label: 'Sistema' });
+  await expect(page.getByRole('button', { name: 'Usar tema del sistema' })).toBeDisabled();
   await page.goto(
     `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`,
   );
@@ -54,4 +52,16 @@ test('Sistema cambia la apariencia del librillo abierto y conserva la hoja y la 
   await page.emulateMedia({ colorScheme: 'light' });
   await expect.poll(colorFondo).toBe(fondoClaro);
   await expect(hoja).toHaveValue('1');
+
+  await page.route('**/user/profile/apariencia', (route) =>
+    route.fulfill({ json: route.request().postDataJSON() }),
+  );
+  const cambio = page.waitForRequest(
+    (request) => request.url().endsWith('/user/profile/apariencia') && request.method() === 'PUT',
+  );
+  await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+  expect((await cambio).postDataJSON()).toEqual({ aparienciaCampus: 'dark' });
+  await expect.poll(colorFondo).not.toBe(fondoClaro);
+  await expect(hoja).toHaveValue('1');
+  await expect(nota).toHaveValue('Nota de prueba en la segunda hoja');
 });
