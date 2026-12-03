@@ -107,17 +107,18 @@ test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML
   );
   await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(paper).toHaveCSS('color', 'rgb(26, 26, 26)');
-  const coloresOriginales = f.getByRole('checkbox', { name: 'Ver colores originales' });
-  await expect(f.locator('#sheet')).toHaveCSS('filter', /invert/);
-  await coloresOriginales.check();
-  await expect(f.locator('#sheet')).toHaveCSS('filter', 'none');
-  await coloresOriginales.uncheck();
   await expect(iframe).toHaveAttribute('src', url!);
   await expect(f.locator('#hojaSel')).toHaveValue('1');
   await expect(nota).toHaveValue('Apunte sintético para QA');
   await expect(tinta).toHaveAttribute('d', trazado!);
   await expect(tinta).toHaveCSS('stroke', colorTinta);
   expect(await lectura.evaluate((el) => el.scrollTop)).toBe(posicion);
+
+  const coloresOriginales = f.getByRole('checkbox', { name: 'Ver colores originales' });
+  await expect(f.locator('#sheet')).toHaveCSS('filter', /invert/);
+  await coloresOriginales.check();
+  await expect(f.locator('#sheet')).toHaveCSS('filter', 'none');
+  await coloresOriginales.uncheck();
 
   await f.getByRole('button', { name: 'Progreso', exact: true }).click();
   await expect(f.getByText('Orden de las opciones')).toBeVisible();

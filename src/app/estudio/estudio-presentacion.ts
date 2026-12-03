@@ -227,12 +227,13 @@ export const LIBRILLO_PRESENTACION = `
   @media screen {
     :root[data-campus-theme="dark"] .colores-hoja {
       display: inline-flex; gap: .5rem; align-items: center; min-height: 44px;
-      cursor: pointer; color: var(--campus-texto);
+      cursor: pointer; justify-content: center; min-width: 44px; color: var(--bar-ink);
     }
-    :root[data-campus-theme="dark"] .colores-hoja:not(:has(input:checked)) ~ #sheet {
+    :root[data-campus-theme="dark"]:not(:has(.colores-hoja input:checked)) #sheet {
       filter: invert(1) hue-rotate(180deg) contrast(.8);
     }
   }
+  .colores-hoja span { font-size: .82rem; line-height: 1.15; }
   .paper {
     --panel: #f6f4f1; --card: #fff; --ink: #1a1a1a; --ink2: #5f5852;
     --line: #d8d1c9; --brand: #bc2626; --brand-ink: #fff;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AppearanceToggleComponent } from './appearance-toggle.component';
 
@@ -6,7 +6,6 @@ import { AppearanceToggleComponent } from './appearance-toggle.component';
   selector: 'app-public-appearance-layout',
   standalone: true,
   imports: [RouterOutlet, AppearanceToggleComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="public-header"><app-appearance-toggle /></header>
     <div class="public-content"><router-outlet /></div>

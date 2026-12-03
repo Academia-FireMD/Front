@@ -18,8 +18,8 @@
   html[data-campus-theme="dark"] body { background: var(--embed-fondo); color: var(--embed-texto); }
   html[data-campus-theme="dark"] :is(.leaflet-bar a, .leaflet-control-layers, .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip, input, select, textarea) {
     background-color: var(--embed-panel);
-    color: var(--embed-texto);
-    border-color: var(--embed-borde);
+    color: var(--embed-panelTexto);
+    border-color: var(--embed-panelBorde);
   }
   html[data-campus-theme="dark"] #brand { background: #191b20; color: white; }
   /* El simulador monta su formulario en Shadow DOM y también carga esta hoja allí. */
@@ -28,22 +28,22 @@
     --surface: var(--embed-panel);
     --surface2: var(--embed-suave);
     --plane: var(--embed-fondo);
-    --ink: var(--embed-texto);
-    --ink2: var(--embed-secundario);
-    --muted: var(--embed-secundario);
-    --line: var(--embed-borde);
-    --line2: var(--embed-borde);
+    --ink: var(--embed-panelTexto);
+    --ink2: var(--embed-panelSecundario);
+    --muted: var(--embed-panelSecundario);
+    --line: var(--embed-panelBorde);
+    --line2: var(--embed-panelBorde);
     --track: var(--embed-suave);
-    --red: var(--embed-acento);
-    --red-d: var(--embed-acento);
+    --red: var(--embed-panelAcento);
+    --red-d: var(--embed-panelAcento);
     --red-tint: var(--embed-suave);
     --red-tint2: var(--embed-suave);
     --ok-bg: color-mix(in srgb, #209756 12%, var(--embed-panel));
     --bad-bg: color-mix(in srgb, #c44a49 12%, var(--embed-panel));
     --warn-bg: color-mix(in srgb, #cfa629 12%, var(--embed-panel));
-    --ok-text: var(--embed-texto);
-    --bad-text: var(--embed-texto);
-    --warn-text: var(--embed-texto);
+    --ok-text: var(--embed-panelTexto);
+    --bad-text: var(--embed-panelTexto);
+    --warn-text: var(--embed-panelTexto);
   }
 }
 @media screen {

@@ -83,6 +83,8 @@ test.describe('AI assistant widget integration', () => {
 
     const boot = await page.evaluate(() => (window as any).__widgetBoot);
     const widgetApiUrl = new URL(boot.apiUrl);
+    const campusTheme = await page.locator('html').getAttribute('data-campus-theme');
+    await expect(page.locator('script[data-mode="floating"]')).toHaveAttribute('data-theme', campusTheme!);
     expect(widgetApiUrl.pathname).toBe('/api');
     expect([
       'localhost:3100',

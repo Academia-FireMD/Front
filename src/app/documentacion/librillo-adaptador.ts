@@ -24,8 +24,8 @@ export function adaptarLibrillo(html: string): string {
   const prefijo = html
     .slice(0, inicio)
     .replace(
-      '<div class="sheet" id="sheet">',
-      '<label class="colores-hoja"><input type="checkbox">Ver colores originales</label><div class="sheet" id="sheet">',
+      '</header>',
+      '<label class="colores-hoja" title="Ver colores originales"><input type="checkbox" aria-label="Ver colores originales"><span>Papel original</span></label></header>',
     )
     .replace(
       /class="side (test|cards)"/g,

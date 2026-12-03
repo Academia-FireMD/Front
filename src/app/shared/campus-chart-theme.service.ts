@@ -11,8 +11,8 @@ function leerPaleta() {
   if (root.dataset['campusTheme'] !== 'dark') return null;
   const css = getComputedStyle(root);
   return {
-    text: css.getPropertyValue('--text-color').trim(),
-    edge: css.getPropertyValue('--surface-border').trim(),
+    text: css.getPropertyValue('--campus-card-text').trim(),
+    edge: css.getPropertyValue('--campus-card-border').trim(),
     surface: css.getPropertyValue('--surface-card').trim(),
   };
 }

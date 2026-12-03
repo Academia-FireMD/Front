@@ -101,11 +101,16 @@ export class BloqueInteractivoComponent
 
   aplicarTemaDelCampus(iframe: HTMLIFrameElement): void {
     // Solo el blob privado que acaba de entregar Cursos comparte este adaptador.
-    // Una navegación dentro del contenido nunca recibe código del campus.
+    // La aplicación navega por secciones del mismo documento mediante el hash.
     let doc: Document | null;
     try {
       doc = iframe.contentDocument;
-      if (!doc || !this.objectUrl || doc.URL !== this.objectUrl) return;
+      if (
+        !doc ||
+        !this.objectUrl ||
+        doc.URL.split('#', 1)[0] !== this.objectUrl
+      )
+        return;
     } catch {
       return;
     }

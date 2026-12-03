@@ -205,3 +205,32 @@
     }
   }
 }
+
+// El widget admite un tema inicial por atributo. Su panel vive en el DOM del
+// campus: las superficies pueden cambiar en vivo sin desmontar la conversación.
+@media screen {
+  html[data-campus-theme] #ai-widget-panel {
+    color: var(--campus-card-text);
+    background-color: var(--surface-card);
+    border-color: var(--campus-card-border);
+    .w-msg.assistant .w-bubble,
+    .w-input,
+    .w-auth-input,
+    .w-suggested-chip {
+      background: var(--surface-hover);
+      color: var(--campus-hover-text);
+      border-color: var(--campus-hover-border);
+    }
+    .w-messages,
+    .w-input-area {
+      background: var(--surface-card);
+      color: var(--campus-card-text);
+      border-color: var(--campus-card-border);
+    }
+    .w-input::placeholder,
+    .w-welcome,
+    .w-auth-subtitle {
+      color: var(--campus-card-muted);
+    }
+  }
+}
