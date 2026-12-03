@@ -124,7 +124,9 @@ describe('GenericListComponent', () => {
     const screen = () => fixture.nativeElement as HTMLElement;
     const button = (text: string) =>
       Array.from(screen().querySelectorAll('button')).find(
-        (element) => element.textContent?.trim() === text,
+        (element) =>
+          (element.getAttribute('aria-label') ??
+            element.textContent?.trim()) === text,
       );
     const checkbox = (name: string) =>
       screen().querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;

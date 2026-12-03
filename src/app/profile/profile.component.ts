@@ -73,14 +73,11 @@ import {
 })
 export class ProfileComponent implements OnInit, OnDestroy {
   readonly appearance = inject(AppearanceService);
-  readonly appearanceLabel = computed(
-    () =>
-      ({
-        light: 'Claro',
-        dark: 'Oscuro',
-        system: 'Sistema',
-      })[this.appearance.preference()],
-  );
+  readonly appearanceOptions = [
+    { label: 'Claro', value: 'light', icon: 'pi pi-sun' },
+    { label: 'Oscuro', value: 'dark', icon: 'pi pi-moon' },
+    { label: 'Sistema', value: 'system', icon: 'pi pi-desktop' },
+  ];
   get initialesPerfil(): string {
     return (
       [this.user?.nombre, this.user?.apellidos]

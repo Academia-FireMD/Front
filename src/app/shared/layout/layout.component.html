@@ -15,7 +15,6 @@
     >
       <i class="pi pi-bars"></i>
     </button>
-    <app-appearance-toggle />
   </div>
 
   <div
@@ -112,9 +111,6 @@
             {{ user.nombre + " " + user.apellidos }}
           </span>
         </div>
-        @if (viewportService.screenWidth !== "xs") {
-          <app-appearance-toggle class="sidebar-appearance" />
-        }
       </ng-template>
       <ng-template pTemplate="submenuheader" let-item>
         <div

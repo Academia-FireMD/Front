@@ -9,6 +9,10 @@
     max-width: 160px;
     transition: all 0.3s ease;
 
+    &[src="/white_logo.png"] {
+      content: var(--campus-navigation-logo, url("/white_logo.png"));
+    }
+
     &.small-logo {
       max-width: 40px;
     }
@@ -18,9 +22,6 @@
 .bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-inline-end: 0.5rem;
-  --appearance-toggle-color: var(--primary-color-text);
   background-color: var(--primary-color);
   height: fit-content;
   position: fixed;
@@ -136,15 +137,6 @@
   display: flex;
   align-items: center;
   cursor: pointer;
-}
-
-.p-menuitem-link {
-  color: white;
-  transition: background-color 0.2s;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
 }
 
 .mobile-expanded {
@@ -400,18 +392,9 @@
 }
 
 .perfil-nombre {
-  color: white;
+  color: inherit;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.sidebar-appearance {
-  --appearance-toggle-color: white;
-  margin-inline: 0.5rem;
-}
-
-.menu-collapsed .sidebar-appearance {
-  flex-direction: column;
 }

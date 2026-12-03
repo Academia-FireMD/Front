@@ -98,7 +98,11 @@ async function setupAppConfigMocks(
 
   await page.route('**/api/app-config/logo', (route) => {
     if (route.request().method() === 'DELETE') {
-      state.config = { ...state.config, logoUrl: null, updatedAt: new Date().toISOString() };
+      state.config = {
+        ...state.config,
+        logoUrl: null,
+        updatedAt: new Date().toISOString(),
+      };
       return route.fulfill({ json: state.config });
     }
     state.config = {
@@ -237,7 +241,9 @@ test.describe('White-label superadmin panel', () => {
       .toContain('#FF0000');
   });
 
-  test('previsualiza y guarda la paleta oscura, hereda y recupera conflicto 409', async ({ page }) => {
+  test('previsualiza y guarda la paleta oscura, hereda y recupera conflicto 409', async ({
+    page,
+  }) => {
     await page.route('**/user/profile/apariencia', (route) =>
       route.fulfill({ json: route.request().postDataJSON() }),
     );
@@ -258,20 +264,40 @@ test.describe('White-label superadmin panel', () => {
     await page.getByTestId('input-darkSurfaceColor').fill('#111111');
     const preview = page.getByRole('region', { name: 'Vista previa · Oscuro' });
     await expect(preview).toHaveCSS('background-color', 'rgb(254, 254, 254)');
-    await expect(preview.getByRole('button', { name: 'Secundario' })).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expect(page.locator('html')).toHaveAttribute('data-campus-theme', 'light');
+    await expect(preview.getByRole('button', { name: 'Secundario' })).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-campus-theme',
+      'light',
+    );
     await page.getByTestId('btn-save-branding').click();
     await expect.poll(() => state.config.darkSurfaceColor).toBe('#111111');
 
-    await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+    await page.goto('/app/profile');
+    await page.getByRole('radio', { name: 'Oscuro' }).click();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-campus-theme',
+      'dark',
+    );
+    await page.goto('/app/superadmin/config');
+    await dark.click();
     await expect(page.locator('html')).toHaveCSS('--surface-card', '#111111');
     await expect(page.locator('html')).toHaveCSS('--primary-color', '#ffffff');
     await secondary.fill('');
     await page.getByTestId('btn-save-branding').click();
     await expect.poll(() => state.config.darkSecondaryColor).toBeNull();
-    await expect(page.locator('html')).toHaveCSS('--secondary-color', defaultConfig.secondaryColor);
+    await expect(page.locator('html')).toHaveCSS(
+      '--secondary-color',
+      defaultConfig.secondaryColor,
+    );
 
-    state.config = { ...state.config, darkPrimaryColor: '#aa2244', updatedAt: '2026-09-11T00:00:00Z' };
+    state.config = {
+      ...state.config,
+      darkPrimaryColor: '#aa2244',
+      updatedAt: '2026-09-11T00:00:00Z',
+    };
     await primary.fill('#abcdef');
     await page.getByTestId('btn-save-branding').click();
     await expect(primary).toHaveValue('#aa2244');

@@ -87,17 +87,41 @@ export interface BulkListAction {
     <div
       class="shared-grid grid"
       [class.bulk-selection-active]="isBulkSelection"
+      [class.bulk-selection-ready]="hasBulkActions"
     >
       <!-- Top Action Bar -->
       <div class="col-12">
         <div
           class="top-action-bar"
           [class.mobile-stack-actions]="stackActionsOnMobile"
-          [class.selection-mode]="displayMode === 'selection'"
+          [class.selection-mode]="mode === 'selection'"
         >
           <!-- Left Actions - Siempre visible -->
-          <div class="left-actions">
-            <ng-content select="[left-actions]"></ng-content>
+          <div
+            class="left-actions"
+            [class.with-bulk-activator]="hasBulkActions"
+          >
+            <button
+              *ngIf="hasBulkActions"
+              #bulkActivator
+              pButton
+              type="button"
+              class="p-button-icon-only bulk-activator"
+              [class.p-button-outlined]="!isBulkSelection"
+              icon="pi pi-check-square"
+              [attr.aria-label]="
+                isBulkSelection ? 'Salir de selección' : 'Seleccionar'
+              "
+              [pTooltip]="
+                isBulkSelection ? 'Salir de selección' : 'Seleccionar'
+              "
+              [attr.aria-pressed]="isBulkSelection"
+              [disabled]="bulkBusy"
+              (click)="toggleBulkSelection()"
+            ></button>
+            <div class="search-content">
+              <ng-content select="[left-actions]"></ng-content>
+            </div>
           </div>
           <div
             *ngIf="mode === 'selection' && !isBulkSelection && !singleSelection"
@@ -139,22 +163,6 @@ export interface BulkListAction {
               ></p-badge>
             </div>
             <ng-content select="[filter-actions]"></ng-content>
-            <button
-              *ngIf="hasBulkActions"
-              #bulkActivator
-              type="button"
-              class="bulk-activator"
-              [attr.aria-pressed]="isBulkSelection"
-              [disabled]="bulkBusy"
-              (click)="toggleBulkSelection()"
-            >
-              <i
-                class="pi"
-                [ngClass]="isBulkSelection ? 'pi-times' : 'pi-check-square'"
-                aria-hidden="true"
-              ></i>
-              {{ isBulkSelection ? 'Salir de selección' : 'Seleccionar' }}
-            </button>
           </div>
         </div>
       </div>

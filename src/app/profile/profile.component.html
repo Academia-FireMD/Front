@@ -56,19 +56,16 @@
       class="profile-appearance"
       aria-labelledby="profile-appearance-title"
     >
-      <div>
-        <h2 id="profile-appearance-title">Apariencia del campus</h2>
-        <span>{{ appearanceLabel() }}</span>
-      </div>
-      <button
-        pButton
-        type="button"
-        class="p-button-text"
-        (click)="appearance.setPreference('system')"
-        [disabled]="appearance.preference() === 'system'"
-      >
-        Usar tema del sistema
-      </button>
+      <h2 id="profile-appearance-title">Apariencia del campus</h2>
+      <p-selectButton
+        [options]="appearanceOptions"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="appearance.preference()"
+        (ngModelChange)="appearance.setPreference($event)"
+        ariaLabelledBy="profile-appearance-title"
+      />
       @if (appearance.sync() === "pending") {
         <span role="status">Pendiente de guardar en el perfil.</span>
         <button
@@ -76,6 +73,7 @@
           type="button"
           class="p-button-text"
           (click)="appearance.retry()"
+          aria-label="Reintentar guardar la apariencia"
         >
           Reintentar
         </button>

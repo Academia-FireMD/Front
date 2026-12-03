@@ -120,6 +120,10 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
       readableText(card) === '#ffffff'
         ? 'url("/white_logo.png")'
         : 'url("/black_logo.png")',
+    '--campus-navigation-logo':
+      readableText(dark ? card : primary) === '#ffffff'
+        ? 'url("/white_logo.png")'
+        : 'url("/black_logo.png")',
     '--p-primary-color': primary,
     '--p-primary-contrast-color': readableText(primary),
     '--p-primary-hover-color': secondary,

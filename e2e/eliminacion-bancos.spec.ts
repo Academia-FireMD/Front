@@ -304,8 +304,21 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
       exact: true,
     });
     const pie = page.getByLabel('Acciones de la selección', { exact: true });
+    const buscador = lista.getByPlaceholder(`Buscar ${banco}`);
+    const posicionBuscador = (await buscador.boundingBox())!;
+    const posicionBoton = (await entrada.boundingBox())!;
+    const pathname = new URL(page.url()).pathname;
+    expect(posicionBoton).toMatchObject({ width: 44, height: 44 });
+    expect(posicionBoton.x + posicionBoton.width).toBeLessThan(
+      posicionBuscador.x,
+    );
     await expect(lista.getByRole('checkbox')).toHaveCount(0);
     await entrada.click();
+    await expect(
+      lista.getByRole('button', { name: 'Salir de selección' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(new URL(page.url()).pathname).toBe(pathname);
+    expect(await buscador.boundingBox()).toEqual(posicionBuscador);
     await expect(pie).toBeHidden();
     const primera = lista.getByRole('checkbox', {
       name: 'Seleccionar ' + datos.academia[0].identificador,

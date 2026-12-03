@@ -17,15 +17,23 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, PrimengModule],
   styleUrls: ['./alumno-cards.scss', './gestion-externa.component.scss'],
+  styles: `
+    .alumno-btn {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+  `,
   template: ` <button
       pButton
       type="button"
       class="alumno-btn"
-      icon="pi pi-user-plus"
+      aria-label="Nuevo alumno externo"
+      pTooltip="Nuevo alumno externo"
       (click)="abrir()"
       data-testid="nuevo-alumno-externo"
     >
-      Nuevo alumno externo
+      <i class="pi pi-user-plus" aria-hidden="true"></i>
+      <span class="p-button-label hidden sm:inline">Nuevo alumno externo</span>
     </button>
     <p-dialog
       header="Nuevo alumno externo"

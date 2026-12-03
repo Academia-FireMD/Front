@@ -64,6 +64,46 @@ test.describe('Admin — tabs de la expansión de usuarios', () => {
     );
   });
 
+  test('el alta externa queda junto al buscador en tablet y móvil', async ({
+    page,
+  }) => {
+    await page.goto('/app/test/user-dashboard');
+    const buscador = page.getByPlaceholder('Buscar por email');
+    const crear = page.getByRole('button', {
+      name: 'Nuevo alumno externo',
+      exact: true,
+    });
+    for (const [width, height] of [
+      [820, 1180],
+      [1180, 820],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () => {
+          const [busqueda, alta] = await Promise.all([
+            buscador.boundingBox(),
+            crear.boundingBox(),
+          ]);
+          if (!busqueda || !alta) return false;
+          return (
+            busqueda.y >= (width < 576 ? 44 : 0) &&
+            busqueda.width > 150 &&
+            alta.x >= busqueda.x + busqueda.width &&
+            alta.x + alta.width <= width &&
+            Math.abs(
+              alta.y + alta.height / 2 - busqueda.y - busqueda.height / 2,
+            ) < 2
+          );
+        })
+        .toBe(true);
+    }
+    await crear.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Nuevo alumno externo' }),
+    ).toBeVisible();
+  });
+
   test('cambiar una pestaña expandida no abre Editar usuario', async ({
     page,
   }) => {

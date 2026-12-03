@@ -277,7 +277,8 @@
     font-size: 1rem;
   }
 
-  button {
+  button,
+  ::ng-deep .p-selectbutton .p-button {
     min-block-size: 44px;
   }
 }

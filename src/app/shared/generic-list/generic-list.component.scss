@@ -11,6 +11,23 @@
   min-width: 0; // Permite que el flex item se encoja
 }
 
+.with-bulk-activator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .search-content {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+.bulk-activator.p-button {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+}
+
 .right-actions {
   display: flex;
   align-items: center;
@@ -103,6 +120,7 @@
 
     .left-actions {
       flex: 1;
+      align-self: center;
     }
 
     .right-actions {
@@ -118,6 +136,24 @@
     .right-actions {
       flex: none;
       width: 100%;
+    }
+  }
+
+  .bulk-selection-ready .top-action-bar.mobile-stack-actions {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+
+    .left-actions {
+      flex-basis: 100%;
+    }
+
+    .right-actions {
+      width: auto;
+    }
+
+    .filter-actions {
+      margin-inline-start: auto;
     }
   }
 
@@ -396,23 +432,22 @@
   block-size: 100%;
 }
 
+.bulk-selection-ready {
+  margin: 0;
+
+  .top-action-bar {
+    margin-bottom: 0;
+  }
+}
+
 .bulk-selection-active {
   --bulk-row-gutter: 0.5rem;
   display: flex;
   flex-flow: column nowrap;
   block-size: 100%;
-  margin: 0;
 
   > .col-12 {
     flex: 0 0 auto;
-  }
-
-  .top-action-bar {
-    margin-bottom: 0;
-  }
-
-  .right-actions {
-    display: none;
   }
 
   > .list-generic {
@@ -604,7 +639,6 @@
   margin-inline-start: auto;
 }
 
-.bulk-activator,
 .bulk-buttons button {
   display: inline-flex;
   align-items: center;
@@ -632,22 +666,6 @@
   &:disabled {
     opacity: 0.55;
     cursor: default;
-  }
-}
-
-.bulk-activator {
-  background: var(--secondary-color);
-  color: var(--secondary-color-text);
-  border-color: var(--campus-secondary-border, var(--secondary-color));
-
-  &:focus-visible {
-    outline-color: var(--campus-ground-text, var(--text-color));
-  }
-
-  &[aria-pressed="true"] {
-    background: transparent;
-    color: var(--campus-ground-accent, var(--text-color));
-    border-color: currentColor;
   }
 }
 

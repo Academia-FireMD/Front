@@ -40,31 +40,55 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
     guardada = route.request().postDataJSON().aparienciaCampus;
     return route.fulfill({ json: { aparienciaCampus: guardada } });
   });
-  await page.reload();
-  const toggle = page.getByRole('button', { name: 'Activar modo oscuro' });
-  await expect(toggle).toBeVisible();
+  await page.goto('/app/profile');
+  const selector = page.getByRole('group', { name: 'Apariencia del campus' });
+  const claro = selector.getByRole('radio', { name: 'Claro' });
+  const oscuro = selector.getByRole('radio', { name: 'Oscuro' });
+  const sistema = selector.getByRole('radio', { name: 'Sistema' });
+  await expect(sistema).toBeChecked();
+  await expect(
+    page.getByRole('button', { name: 'Activar modo oscuro' }),
+  ).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
     'light',
   );
+  const menu = page.locator('.lateral-bar .p-menu');
+  await expect(menu).toHaveCSS('background-color', 'rgb(245, 220, 20)');
+  await expect(menu.locator('.p-menuitem-link').first()).toHaveCSS(
+    'color',
+    'rgb(0, 0, 0)',
+  );
   await page.screenshot({ path: `${report}/claro.png` });
-  await toggle.focus();
-  await expect(toggle).toBeFocused();
-  await toggle.press('Enter');
+
+  await oscuro.focus();
+  await expect(oscuro).toBeFocused();
+  await oscuro.press('Space');
   await expect.poll(() => guardada).toBe('dark');
+  await expect(oscuro).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
     'dark',
   );
+  await expect(menu).toHaveCSS('background-color', 'rgb(32, 43, 59)');
   await page.screenshot({ path: `${report}/oscuro.png` });
+
   await page.reload();
+  await expect(oscuro).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute(
     'data-campus-theme',
     'dark',
   );
   await page.screenshot({ path: `${report}/recarga-oscuro.png` });
-  await page.goto('/app/profile');
-  await page.getByRole('button', { name: 'Usar tema del sistema' }).click();
+
+  await claro.click();
+  await expect.poll(() => guardada).toBe('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-campus-theme',
+    'light',
+  );
+  await sistema.click();
   await expect.poll(() => guardada).toBe('system');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute(
@@ -112,10 +136,14 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
     JSON.stringify(colors),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileToggle = page.getByRole('button', { name: 'Activar modo claro' });
-  await expect(mobileToggle).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abrir menú del campus' })).toHaveCSS('color', 'rgb(0, 0, 0)');
-  expect(await mobileToggle.boundingBox()).toMatchObject({ width: 44, height: 44 });
+  await expect(sistema).toBeVisible();
+  expect((await sistema.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(
+    page.getByRole('button', { name: 'Activar modo claro' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Abrir menú del campus' }),
+  ).toHaveCSS('color', 'rgb(0, 0, 0)');
   await page.screenshot({ path: `${report}/movil-oscuro.png` });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.route('**/preguntas**', (route) =>
@@ -139,7 +167,6 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
   await page.screenshot({ path: `${report}/preguntas-dialogo-oscuro.png` });
 });
 
-
 test('separa auth y dos perfiles en un navegador compartido, y recupera un guardado sin red', async ({
   page,
 }) => {
@@ -158,27 +185,35 @@ test('separa auth y dos perfiles en un navegador compartido, y recupera un guard
   const guardadas = new Map<number, string>();
   let fallo = true;
   let guardados = 0;
-  const jwt = (cuenta: typeof cuentas[number]) =>
-    `x.${Buffer.from(JSON.stringify({
-      sub: cuenta.id,
-      email: cuenta.email,
-      rol: 'ALUMNO',
-      exp: 9999999999,
-    })).toString('base64url')}.x`;
+  const jwt = (cuenta: (typeof cuentas)[number]) =>
+    `x.${Buffer.from(
+      JSON.stringify({
+        sub: cuenta.id,
+        email: cuenta.email,
+        rol: 'ALUMNO',
+        exp: 9999999999,
+      }),
+    ).toString('base64url')}.x`;
   const cuentaDe = (authorization: string | undefined) =>
     cuentas.find((cuenta) => authorization === `Bearer ${jwt(cuenta)}`)!;
 
   await page.route('**/auth/login', (route) => {
     if (route.request().isNavigationRequest()) return route.continue();
-    const cuenta = cuentas.find(({ email }) => email === route.request().postDataJSON().email)!;
-    return route.fulfill({ json: { access_token: jwt(cuenta), refresh_token: jwt(cuenta) } });
+    const cuenta = cuentas.find(
+      ({ email }) => email === route.request().postDataJSON().email,
+    )!;
+    return route.fulfill({
+      json: { access_token: jwt(cuenta), refresh_token: jwt(cuenta) },
+    });
   });
   await page.route('**/user/get-by-email', (route) =>
     route.fulfill({ json: cuentaDe(route.request().headers().authorization) }),
   );
   await page.route('**/user/profile', (route) => {
     const cuenta = cuentaDe(route.request().headers().authorization);
-    return route.fulfill({ json: { ...cuenta, aparienciaCampus: guardadas.get(cuenta.id) ?? null } });
+    return route.fulfill({
+      json: { ...cuenta, aparienciaCampus: guardadas.get(cuenta.id) ?? null },
+    });
   });
   await page.route('**/user/profile/apariencia', (route) => {
     const cuenta = cuentaDe(route.request().headers().authorization);
@@ -191,7 +226,7 @@ test('separa auth y dos perfiles en un navegador compartido, y recupera un guard
     return route.fulfill({ json: { aparienciaCampus } });
   });
 
-  async function login(cuenta: typeof cuentas[number]) {
+  async function login(cuenta: (typeof cuentas)[number]) {
     await page.locator('input[formControlName="email"]').fill(cuenta.email);
     await page.locator('app-password-input input').fill('prueba123');
     await page.locator('app-async-button button').first().click();
@@ -208,17 +243,26 @@ test('separa auth y dos perfiles en un navegador compartido, y recupera un guard
   await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
   await expect(root).toHaveAttribute('data-campus-theme', 'dark');
   await page.goto('/auth/recuperar-contrasenya');
-  await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
-  await page.route('**/examenes/simulacro/1', (route) => route.fulfill({ json: null }));
+  await expect(
+    page.getByRole('button', { name: 'Activar modo claro' }),
+  ).toBeVisible();
+  await page.route('**/examenes/simulacro/1', (route) =>
+    route.fulfill({ json: null }),
+  );
   await page.goto('/simulacros/realizar-simulacro/1');
-  await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Activar modo claro' }),
+  ).toBeVisible();
   await page.goto('/auth/login');
 
   await login(cuentas[0]);
+  await page.goto('/app/profile');
   await expect(root).toHaveAttribute('data-campus-theme', 'light');
-  await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+  await page.getByRole('radio', { name: 'Oscuro' }).click();
   await expect(root).toHaveAttribute('data-campus-theme', 'dark');
-  const retry = page.getByRole('button', { name: 'Reintentar guardar la apariencia' });
+  const retry = page.getByRole('button', {
+    name: 'Reintentar guardar la apariencia',
+  });
   await expect(retry).toBeVisible();
   fallo = false;
   await retry.click();
@@ -230,7 +274,8 @@ test('separa auth y dos perfiles en un navegador compartido, y recupera un guard
   await expect(root).toHaveAttribute('data-campus-theme', 'dark');
   await login(cuentas[1]);
   await expect(root).toHaveAttribute('data-campus-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Activar modo oscuro' })).toBeVisible();
+  await page.goto('/app/profile');
+  await expect(page.getByRole('radio', { name: 'Sistema' })).toBeChecked();
   await salir();
   await login(cuentas[0]);
   await expect(root).toHaveAttribute('data-campus-theme', 'dark');

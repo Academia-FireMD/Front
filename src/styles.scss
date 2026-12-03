@@ -198,39 +198,47 @@ button:disabled {
   opacity: 0.8;
 }
 
-app-layout {
-  // WL refactor: var(--primary-color) en lugar de SCSS hardcoded. Las
-  // funciones darken/lighten no aceptan CSS vars → reemplazadas por
-  // color-mix(in srgb, ...) que es la sintaxis CSS native equivalente.
+app-layout .lateral-bar {
+  --navigation-background: var(--primary-color);
+  --navigation-text: var(--primary-color-text);
+  --text-color: var(--navigation-text);
+
+  .p-menu,
+  .p-submenu-header {
+    background-color: var(--navigation-background);
+    color: var(--navigation-text);
+  }
+
   .p-menu {
-    background-color: color-mix(in srgb, var(--primary-color) 25%, #101827);
-    color: white;
     overflow: auto;
   }
-  .p-menuitem {
-    span {
-      color: white;
-    }
-    &:hover {
-      span {
-        // darken($primaryColor, 20%) ≈ mezclar 80% color + 20% black.
-        color: white;
-      }
-    }
+
+  :is(
+    .p-menuitem-content,
+    .p-menuitem-link,
+    .p-menuitem-text,
+    .p-menuitem-icon
+  ) {
+    color: var(--navigation-text);
   }
-  .p-focus {
-    .p-menuitem-content {
-      // lighten($primaryDarkColor, 30%) ≈ mezclar 70% color + 30% white.
-      background-color: #39495e;
-    }
+
+  :is(
+    .p-menuitem:is(.p-focus, :hover) > .p-menuitem-content,
+    .router-link-active,
+    .menu-header:hover
+  ) {
+    background-color: var(--navigation-background);
+    box-shadow: inset 3px 0 var(--navigation-text);
   }
-  .router-link-active {
-    background-color: #39495e;
+
+  :focus-visible {
+    outline-color: var(--navigation-text);
   }
-  .p-submenu-header {
-    background-color: color-mix(in srgb, var(--primary-color) 20%, #101827);
-    color: white;
-  }
+}
+
+html[data-campus-theme="dark"] app-layout .lateral-bar {
+  --navigation-background: var(--surface-card);
+  --navigation-text: var(--campus-card-text);
 }
 
 .item-container {
@@ -845,15 +853,6 @@ p-chip {
     background-color: var(--surface-100);
     color: var(--text-color);
   }
-  app-layout .lateral-bar .p-menuitem-link,
-  app-layout .lateral-bar .p-menuitem-text {
-    color: white;
-  }
-
-  app-layout .lateral-bar :focus-visible {
-    outline-color: white;
-  }
-
   :is(app-login, app-registro, app-change-password, app-recuperar-contrasenya)
     .imagen
     img[src="black_logo.png"] {
