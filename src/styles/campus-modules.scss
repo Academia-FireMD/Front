@@ -129,3 +129,79 @@
     }
   }
 }
+
+@media screen {
+  html[data-campus-theme="dark"] {
+    .p-tabview .p-tabview-nav,
+    .p-tabview .p-tabview-panels,
+    .p-tabview .p-tabview-nav li .p-tabview-nav-link,
+    .p-datepicker,
+    .p-datepicker .p-datepicker-header,
+    .p-accordion .p-accordion-content,
+    .p-accordion .p-accordion-header-link,
+    .p-panel .p-panel-header,
+    .p-panel .p-panel-content,
+    .p-datatable .p-datatable-thead > tr > th,
+    .p-paginator,
+    .p-toolbar {
+      background: var(--surface-card);
+      color: var(--campus-card-text);
+      border-color: var(--campus-card-border);
+    }
+    .p-datepicker :is(.p-datepicker-month, .p-datepicker-year, .p-link),
+    .p-datepicker table :is(th, td > span) {
+      color: var(--campus-card-text);
+    }
+    .p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+      color: var(--campus-card-accent);
+      border-color: var(--campus-card-accent);
+    }
+    .p-datepicker table td.p-datepicker-today > span,
+    .p-datepicker table td > span:not(.p-highlight):not(.p-disabled):hover {
+      background: var(--surface-hover);
+      color: var(--campus-hover-text);
+    }
+    .p-datepicker table td > span.p-highlight {
+      background: var(--primary-color);
+      color: var(--primary-color-text);
+    }
+    .p-progressbar {
+      background: var(--surface-hover);
+    }
+    .p-message,
+    .p-inline-message {
+      background: var(--surface-card);
+      color: var(--campus-card-text);
+      .p-message-text,
+      .p-inline-message-text {
+        color: inherit;
+      }
+    }
+    .horarios-alumno-container .stat-item {
+      color: var(--campus-card-text);
+    }
+    .horarios-alumno-container .stat-item.active {
+      color: var(--primary-color-text);
+    }
+
+    .cal-week-view,
+    .cal-day-headers,
+    .cal-month-view,
+    .pf-calendario__dias .pf-calendario__dia {
+      --text-color: var(--campus-card-text);
+      --text-color-secondary: var(--campus-card-muted);
+    }
+    .pf-calendario__dias
+      .pf-calendario__dia:is(:hover, :focus-visible, .pf-calendario__dia--hoy) {
+      --text-color: var(--campus-hover-text);
+      --text-color-secondary: var(--campus-hover-muted);
+    }
+    .curso-card,
+    .doc-card,
+    .cursos-prose {
+      --cursos-text: var(--campus-card-text);
+      --cursos-text-soft: var(--campus-card-muted);
+      --cursos-brand: var(--campus-card-accent);
+    }
+  }
+}

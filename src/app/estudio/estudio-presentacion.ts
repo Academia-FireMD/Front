@@ -10,6 +10,11 @@ export const PSICO_PRESENTACION = `
     --red: var(--campus-accion);
   }
   body { font-size: 15px; }
+  :root[data-campus-theme="dark"] :is(header.top, nav.tabs, .hero, .card, .cat, .opoT, .tile, .kpis div, .p-inputtext, .qtop, #qgrid) {
+    --ink: var(--campus-tarjeta-texto); --mut: var(--campus-tarjeta-secundario);
+    --line: var(--campus-tarjeta-borde); --campus-acento: var(--campus-tarjeta-acento);
+    color: var(--ink);
+  }
   header.top { background: var(--card); border-bottom: 1px solid var(--line); }
   header.top .in { justify-content: flex-start; gap: .4rem; padding-block: .25rem; }
   nav.tabs { display: block; flex: 1; min-width: 0; margin: 0; }
@@ -211,6 +216,22 @@ export const LIBRILLO_PRESENTACION = `
   }
   :root[data-theme="light"] {
     --brand: var(--campus-accion); --brand-ink: var(--primary-color-text);
+  }
+  :root[data-campus-theme="dark"] :is(.app > .bar, .app > .tabs, .side, .dlg, .dh, .bar .step select) {
+    --ink: var(--campus-tarjeta-texto); --ink2: var(--campus-tarjeta-secundario);
+    --line: var(--campus-tarjeta-borde); --campus-acento: var(--campus-tarjeta-acento);
+    --bar-ink: var(--ink); --bar-mute: var(--ink2); --bar-line: var(--line);
+    color: var(--ink);
+  }
+  .colores-hoja { display: none; }
+  @media screen {
+    :root[data-campus-theme="dark"] .colores-hoja {
+      display: inline-flex; gap: .5rem; align-items: center; min-height: 44px;
+      cursor: pointer; color: var(--campus-texto);
+    }
+    :root[data-campus-theme="dark"] .colores-hoja:not(:has(input:checked)) ~ #sheet {
+      filter: invert(1) hue-rotate(180deg) contrast(.8);
+    }
   }
   .paper {
     --panel: #f6f4f1; --card: #fff; --ink: #1a1a1a; --ink2: #5f5852;

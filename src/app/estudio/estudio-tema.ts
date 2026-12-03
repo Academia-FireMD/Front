@@ -62,6 +62,22 @@ export function aparienciaEstudio(): AparienciaEstudio {
           ? 'color-mix(in srgb, var(--primary-color) 48%, var(--campus-texto))'
           : 'var(--primary-color)',
       ),
+      '--campus-tarjeta-texto': color(
+        '--campus-card-text',
+        oscuro ? '#f1f5f9' : '#2c2c2c',
+      ),
+      '--campus-tarjeta-secundario': color(
+        '--campus-card-muted',
+        oscuro ? '#c1ccda' : '#555f6e',
+      ),
+      '--campus-tarjeta-acento': color(
+        '--campus-card-accent',
+        oscuro ? '#f1f5f9' : '#2c2c2c',
+      ),
+      '--campus-tarjeta-borde': color(
+        '--campus-card-border',
+        oscuro ? '#778290' : '#868e96',
+      ),
       '--campus-fondo': color(
         '--surface-ground',
         oscuro ? '#14171d' : '#f4f6f8',

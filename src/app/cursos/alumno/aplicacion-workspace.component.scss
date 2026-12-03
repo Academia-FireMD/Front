@@ -79,7 +79,7 @@
 
     &[data-estado="loading"],
     &[data-estado="saving"] {
-      background: var(--cursos-brand, #bb292a);
+      background: var(--primary-color, var(--cursos-brand));
       animation: aw-pulse 1s ease-in-out infinite;
     }
 
@@ -202,7 +202,7 @@
   min-height: 44px;
   justify-content: center;
   gap: 0.45rem;
-  background: var(--cursos-brand, #bb292a);
+  background: var(--primary-color, var(--cursos-brand));
   border-color: var(--cursos-brand, #bb292a);
 
   &.is-done {

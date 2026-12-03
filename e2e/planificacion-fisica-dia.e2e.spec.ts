@@ -227,7 +227,7 @@ test('bloque B se conserva de calendario a día, progreso y vuelta', async ({
     'BLOQUE-A-VALENCIA',
   );
   await expect(page.getByTestId(`pf-dia-${FECHA}`)).toBeVisible();
-  await comprobarSuperficieNocturna(page, page.locator('.pf-calendario__semana.p-card').first());
+  await comprobarSuperficieNocturna(page, page.getByTestId(`pf-dia-${FECHA}`).first(), '--surface-hover');
   await page.getByTestId('pf-switcher-bloques').click();
   await page
     .getByRole('listbox')

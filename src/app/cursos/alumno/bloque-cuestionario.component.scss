@@ -32,7 +32,7 @@
   }
 
   &__cta {
-    background: var(--cursos-brand, #bb292a);
+    background: var(--primary-color, var(--cursos-brand));
     border-color: var(--cursos-brand, #bb292a);
   }
 }
