@@ -17,7 +17,9 @@
   }
 
   .stats-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
 
     &:hover {
       transform: translateY(-2px);
@@ -28,34 +30,34 @@
       .stats-icon {
         background: linear-gradient(135deg, #4caf50, #45a049);
       }
-      background: #d5ffd7;
+      background: var(--campus-module-success, #d5ffd7);
     }
 
     &.incorrectas {
       .stats-icon {
         background: linear-gradient(135deg, #f44336, #d32f2f);
       }
-      background: #ffd7d7;
+      background: var(--campus-module-error, #ffd7d7);
     }
 
     &.repasar {
       .stats-icon {
         background: linear-gradient(135deg, #ff9800, #f57c00);
       }
-      background: #fff3e0;
+      background: var(--campus-module-warning, #fff3e0);
     }
 
     &.no-contestadas {
       .stats-icon {
         background: linear-gradient(135deg, #9e9e9e, #757575);
       }
-      background: #f0f0f0;
+      background: var(--campus-module-subtle, #f0f0f0);
     }
   }
 }
 
 .topbar {
-  background: white;
+  background: var(--campus-module-surface, white);
   padding: 1rem;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -65,11 +67,11 @@
   }
 
   .period-badge {
-    background: #edf2f7;
+    background: var(--campus-module-subtle, #edf2f7);
     padding: 0.5rem 1rem;
     border-radius: 2rem;
     font-size: 0.9rem;
-    color: #4a5568;
+    color: var(--campus-module-muted, #4a5568);
   }
 }
 
@@ -113,18 +115,18 @@
 
     .legend-label {
       flex: 1;
-      color: #2c3e50;
+      color: var(--campus-module-text, #2c3e50);
       font-size: 0.9rem;
     }
 
     .legend-value {
       font-weight: 600;
-      color: #2c3e50;
+      color: var(--campus-module-text, #2c3e50);
       margin-right: 0.5rem;
     }
 
     .legend-percentage {
-      color: #7f8c8d;
+      color: var(--campus-module-muted, #7f8c8d);
       font-size: 0.85rem;
     }
   }
@@ -149,18 +151,18 @@
 .stats-number {
   font-size: 2.5rem;
   font-weight: bold;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 }
 
 .stats-label {
   font-size: 0.9rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
 }
 
 .stats-percentage {
   font-size: 0.85rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   margin-top: 0.25rem;
 }
 

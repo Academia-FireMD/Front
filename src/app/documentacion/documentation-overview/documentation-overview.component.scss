@@ -20,7 +20,7 @@
 
   h2 {
     margin-bottom: 2rem;
-    color: #333;
+    color: var(--campus-module-text, #333);
   }
 
   .loading-message,
@@ -31,7 +31,7 @@
     justify-content: center;
     padding: 3rem;
     text-align: center;
-    color: #666;
+    color: var(--campus-module-muted, #666);
 
     p {
       margin-top: 1rem;

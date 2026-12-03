@@ -99,6 +99,25 @@ export class BloqueInteractivoComponent
     }
   }
 
+  aplicarTemaDelCampus(iframe: HTMLIFrameElement): void {
+    // Solo el blob privado que acaba de entregar Cursos comparte este adaptador.
+    // Una navegación dentro del contenido nunca recibe código del campus.
+    let doc: Document | null;
+    try {
+      doc = iframe.contentDocument;
+      if (!doc || !this.objectUrl || doc.URL !== this.objectUrl) return;
+    } catch {
+      return;
+    }
+    doc.documentElement.dataset['campusEmbed'] = 'hidraulica';
+    const css = doc.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('/campus-embed.css', location.origin).href;
+    const script = doc.createElement('script');
+    script.src = new URL('/campus-embed.js', location.origin).href;
+    doc.head.append(css, script);
+  }
+
   ngOnDestroy(): void {
     this.cargaId += 1;
     this.cargaSub?.unsubscribe();

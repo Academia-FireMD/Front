@@ -1,4 +1,3 @@
-
 :host ::ng-deep {
   .confidence-card,
   .nota-final {
@@ -10,7 +9,9 @@
     }
   }
   .stats-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
 
     &:hover {
       transform: translateY(-2px);
@@ -21,31 +22,31 @@
       .stats-icon {
         background: linear-gradient(135deg, #4caf50, #45a049);
       }
-      background: #d5ffd7;
+      background: var(--campus-module-success, #d5ffd7);
     }
 
     &.repasar {
       .stats-icon {
         background: linear-gradient(135deg, #ff9800, #f57c00);
       }
-      background: #fff3e0;
+      background: var(--campus-module-warning, #fff3e0);
     }
 
     &.incorrectas {
       .stats-icon {
         background: linear-gradient(135deg, #f44336, #d32f2f);
       }
-      background: #ffd7d7;
+      background: var(--campus-module-error, #ffd7d7);
     }
   }
 }
 
 .topbar {
-  background: white;
+  background: var(--campus-module-surface, white);
   padding: 1rem;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  
+
   @media (max-width: 576px) {
     font-size: 12px;
   }
@@ -91,12 +92,12 @@
 .stats-number {
   font-size: 3rem;
   font-weight: bold;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 }
 
 .stats-label {
   font-size: 0.9rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
 }
 
@@ -137,18 +138,18 @@
 
     .legend-label {
       flex: 1;
-      color: #2c3e50;
+      color: var(--campus-module-text, #2c3e50);
       font-size: 0.9rem;
     }
 
     .legend-value {
       font-weight: 600;
-      color: #2c3e50;
+      color: var(--campus-module-text, #2c3e50);
       margin-right: 0.5rem;
     }
 
     .legend-percentage {
-      color: #7f8c8d;
+      color: var(--campus-module-muted, #7f8c8d);
       font-size: 0.85rem;
     }
 
@@ -169,7 +170,7 @@
 .divider {
   width: 100%;
   height: 1px;
-  background: #eee;
+  background: var(--campus-module-subtle, #eee);
 }
 
 .stats-summary {
@@ -187,13 +188,13 @@
     }
 
     .stat-label {
-      color: #7f8c8d;
+      color: var(--campus-module-muted, #7f8c8d);
       font-size: 0.9rem;
     }
 
     .stat-value {
       font-weight: 600;
-      color: #2c3e50;
+      color: var(--campus-module-text, #2c3e50);
     }
   }
 }

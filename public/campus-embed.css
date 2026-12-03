@@ -1,0 +1,79 @@
+@media screen {
+  html[data-campus-theme="dark"] {
+    color-scheme: dark;
+    --ink: var(--embed-texto);
+    --panel: var(--embed-panel);
+    --bg: var(--embed-fondo);
+    --bg2: var(--embed-panel);
+    --line: var(--embed-borde);
+    --linea: var(--embed-borde);
+    --txt: var(--embed-texto);
+    --txt2: var(--embed-secundario);
+    --gris: var(--embed-secundario);
+    --rojo: var(--embed-acento);
+    --marca: var(--embed-marca);
+    --fuego: var(--embed-acento);
+    --fuego2: var(--embed-acento);
+  }
+  html[data-campus-theme="dark"] body { background: var(--embed-fondo); color: var(--embed-texto); }
+  html[data-campus-theme="dark"] :is(.leaflet-bar a, .leaflet-control-layers, .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip, input, select, textarea) {
+    background-color: var(--embed-panel);
+    color: var(--embed-texto);
+    border-color: var(--embed-borde);
+  }
+  html[data-campus-theme="dark"] #brand { background: #191b20; color: white; }
+  /* El simulador monta su formulario en Shadow DOM y también carga esta hoja allí. */
+  :host([data-campus-theme="dark"]) .tkf {
+    color-scheme: dark;
+    --surface: var(--embed-panel);
+    --surface2: var(--embed-suave);
+    --plane: var(--embed-fondo);
+    --ink: var(--embed-texto);
+    --ink2: var(--embed-secundario);
+    --muted: var(--embed-secundario);
+    --line: var(--embed-borde);
+    --line2: var(--embed-borde);
+    --track: var(--embed-suave);
+    --red: var(--embed-acento);
+    --red-d: var(--embed-acento);
+    --red-tint: var(--embed-suave);
+    --red-tint2: var(--embed-suave);
+    --ok-bg: color-mix(in srgb, #209756 12%, var(--embed-panel));
+    --bad-bg: color-mix(in srgb, #c44a49 12%, var(--embed-panel));
+    --warn-bg: color-mix(in srgb, #cfa629 12%, var(--embed-panel));
+    --ok-text: var(--embed-texto);
+    --bad-text: var(--embed-texto);
+    --warn-text: var(--embed-texto);
+  }
+}
+@media screen {
+  html[data-campus-embed="alicante"][data-campus-theme="light"] {
+    --bg: var(--embed-fondo);
+    --bg2: var(--embed-panel);
+    --line: var(--embed-borde);
+    --txt: var(--embed-texto);
+    --txt2: var(--embed-secundario);
+  }
+}
+@media screen {
+  html[data-campus-embed="hidraulica"][data-campus-theme="dark"] {
+    --surface: var(--embed-panel) !important;
+    --surface-2: var(--embed-suave);
+    --ink: var(--embed-texto) !important;
+    --muted: var(--embed-secundario) !important;
+    --line: var(--embed-borde) !important;
+    --red: var(--embed-acento) !important;
+    --red-ink: var(--embed-acento);
+    --red-tint: var(--embed-suave);
+    --focus: var(--embed-acento);
+    --ok-tint: color-mix(in srgb, #209756 12%, var(--embed-panel));
+    --bad-tint: color-mix(in srgb, #c44a49 12%, var(--embed-panel));
+    --warn-tint: color-mix(in srgb, #cfa629 12%, var(--embed-panel));
+  }
+  html[data-campus-embed="hidraulica"][data-campus-theme="light"] {
+    --ink: var(--embed-texto) !important;
+    --muted: var(--embed-secundario) !important;
+    --red: var(--embed-marca) !important;
+    --line: var(--embed-borde) !important;
+  }
+}

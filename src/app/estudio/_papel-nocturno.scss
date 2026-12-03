@@ -1,0 +1,4 @@
+// Transformación de pantalla compartida por PDF.js y el visor PDF nativo de Cursos.
+@mixin tinta-nocturna {
+  filter: invert(1) hue-rotate(180deg) contrast(0.8);
+}

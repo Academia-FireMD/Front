@@ -51,8 +51,8 @@
     margin-top: 0.45rem;
     padding: 0.18rem 0.55rem;
     border-radius: 999px;
-    background: #eaf7ee;
-    color: #1a6f33;
+    background: var(--campus-module-success, #eaf7ee);
+    color: var(--campus-module-text, #1a6f33);
     font-size: 0.8rem;
     font-weight: 600;
   }
@@ -111,7 +111,7 @@
   color: var(--text-color);
 
   > .pi {
-    color: #b42318;
+    color: var(--campus-module-text, #b42318);
   }
 
   strong {
@@ -415,7 +415,7 @@
       position: sticky;
       top: 0;
       z-index: 10;
-      background-color: white;
+      background-color: var(--campus-module-surface, white);
     }
 
     .calendar-content {
@@ -484,7 +484,7 @@
 .custom-cell {
   padding: 5px;
   text-align: center;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--campus-module-edge, #e0e0e0);
 }
 
 .date-header {
@@ -509,7 +509,7 @@
 }
 
 .progress-bar-background {
-  background-color: #e0e0e0; /* Fondo gris */
+  background-color: var(--campus-module-subtle, #e0e0e0); /* Fondo gris */
   border-radius: 5px;
   overflow: hidden;
   height: 10px;
@@ -524,7 +524,7 @@
 .custom-cell {
   padding: 5px;
   text-align: center;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--campus-module-edge, #e0e0e0);
   height: 120px;
 }
 
@@ -538,7 +538,7 @@
 }
 
 .progress-bar-background {
-  background-color: #e0e0e0;
+  background-color: var(--campus-module-subtle, #e0e0e0);
   border-radius: 5px;
   overflow: hidden;
   height: 10px;
@@ -588,8 +588,8 @@
   border: 1px solid #c4841c;
   border-left-width: 4px;
   border-radius: 0.5rem;
-  background: #fff8e9;
-  color: #49310b;
+  background: var(--campus-module-warning, #fff8e9);
+  color: var(--campus-module-text, #49310b);
 }
 .borrador-aviso p {
   margin: 0.35rem 0 0;

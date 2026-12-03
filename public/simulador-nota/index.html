@@ -8,6 +8,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#BC2626">
 <style>html,body{margin:0;padding:0;background:#F5F2F0}</style>
+<link rel="stylesheet" href="/campus-embed.css">
+<script src="/campus-embed.js" defer></script>
 </head>
 <body>
 <div data-tkf-simulador="pagina"></div>
@@ -1591,7 +1593,7 @@ var TKFApp = (function () {
     }
     var raiz = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     var TKF_EXTRA_CSS = '@container tkf (max-width:390px){.hdr{align-items:flex-start;flex-wrap:wrap;gap:8px 12px}.hdr__logo{flex:0 1 auto}.hdr__logo svg{max-width:100%;height:40px}.hdr__title{flex:1 1 100%;width:100%;margin-left:0;text-align:left}.hdr__acts{justify-content:flex-start}.hdr__amb,.hdr__amb b,.hdr__amb-go{white-space:normal}.wrap{padding-left:12px;padding-right:12px}}.privacy-note{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;line-height:1.5;color:var(--ink2)}.privacy-note a{font-weight:600;text-underline-offset:2px}';
-    raiz.innerHTML = '<style>' + TKF_CSS + TKF_EXTRA_CSS + '</style>' + TKF_PLANTILLA;
+    raiz.innerHTML = '<style>' + TKF_CSS + TKF_EXTRA_CSS + '</style><link rel="stylesheet" href="/campus-embed.css">' + TKF_PLANTILLA;
     var app = raiz.querySelector('.tkf');
     if (!opciones.paginaCompleta) app.classList.add('is-embedded');
 

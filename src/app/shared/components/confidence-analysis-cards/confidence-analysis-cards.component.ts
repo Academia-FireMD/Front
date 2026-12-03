@@ -1,4 +1,12 @@
-import { Component, ElementRef, Input, OnDestroy, OnInit } from '@angular/core';
+import { CampusChartThemeService } from '../../campus-chart-theme.service';
+import {
+  inject,
+  Component,
+  ElementRef,
+  Input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { EChartsOption } from 'echarts';
 import { Memoize } from 'lodash-decorators';
 
@@ -23,6 +31,7 @@ export interface ConfidenceAnalysis {
   styleUrl: './confidence-analysis-cards.component.scss',
 })
 export class ConfidenceAnalysisCardsComponent implements OnInit, OnDestroy {
+  readonly chartTheme = inject(CampusChartThemeService).echarts;
   @Input() analyses: ConfidenceAnalysis[] = [];
   @Input() cardCol: string = 'md:col-3';
   // Cache de IDs para evitar regeneración en cada detección de cambios

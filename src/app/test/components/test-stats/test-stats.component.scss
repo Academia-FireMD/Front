@@ -22,21 +22,21 @@
       .stats-icon {
         background: linear-gradient(135deg, #4caf50, #45a049);
       }
-      background: #d5ffd7;
+      background: var(--campus-module-success, #d5ffd7);
     }
 
     &.incorrectas {
       .stats-icon {
         background: linear-gradient(135deg, #f44336, #d32f2f);
       }
-      background: #ffd7d7;
+      background: var(--campus-module-error, #ffd7d7);
     }
 
     &.no-contestadas {
       .stats-icon {
         background: linear-gradient(135deg, #9e9e9e, #757575);
       }
-      background: #f0f0f0;
+      background: var(--campus-module-subtle, #f0f0f0);
     }
   }
 }
@@ -102,12 +102,12 @@
 .stats-number {
   font-size: 3rem;
   font-weight: bold;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 }
 
 .stats-label {
   font-size: 0.9rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
 }
 
@@ -130,7 +130,7 @@
 .confidence-title {
   font-size: 1.1rem;
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 }
 
 // Estilos para los gráficos de puntuación
@@ -157,7 +157,7 @@
 
 .score-label {
   font-size: 0.8rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
 }
 
@@ -180,7 +180,7 @@
 
 .stat-label {
   font-size: 0.9rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -193,7 +193,7 @@
 
 .stat-value {
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 
   &.correct {
     color: #4caf50;
@@ -217,13 +217,13 @@
 
   span {
     font-size: 0.9rem;
-    color: #7f8c8d;
+    color: var(--campus-module-muted, #7f8c8d);
     font-weight: 500;
   }
 
   .accuracy-percentage {
     font-weight: 600;
-    color: #2c3e50;
+    color: var(--campus-module-text, #2c3e50);
   }
 }
 
@@ -231,7 +231,7 @@
   ::ng-deep .p-progressbar {
     height: 8px;
     border-radius: 4px;
-    background-color: #ecf0f1;
+    background-color: var(--campus-module-subtle, #ecf0f1);
 
     .p-progressbar-value {
       background: linear-gradient(90deg, #4caf50, #45a049);
@@ -269,7 +269,7 @@
 
 // Estilos generales y responsive
 .topbar {
-  background: white;
+  background: var(--campus-module-surface, white);
   padding: 1rem;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);

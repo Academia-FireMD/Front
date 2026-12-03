@@ -1,3 +1,4 @@
+import { comprobarSuperficieNocturna } from './helpers/superficie-tema.helper';
 import { expect, test } from '@playwright/test';
 import { loginAsRoleMock } from './helpers/auth.helper';
 
@@ -127,6 +128,7 @@ for (const viewport of [
       .first();
     await expect(tarjeta).toBeVisible();
 
+    await comprobarSuperficieNocturna(page, page.locator('.cal-week-view').first());
     // Consulta: abrir el detalle no escribe ni cambia la marca.
     await tarjeta.locator('.event-text').click();
     const ficha = page.getByTestId('event-sheet-content');

@@ -21,7 +21,7 @@
     }
 
     &.score--aprobado {
-      background: #e6f6ed;
+      background: var(--campus-module-success, #e6f6ed);
       color: var(--cursos-ok, #1f9d55);
     }
   }
@@ -117,7 +117,7 @@
   // Tras corregir.
   &--correcta {
     border-color: var(--cursos-ok, #1f9d55);
-    background: #e6f6ed;
+    background: var(--campus-module-success, #e6f6ed);
 
     .opcion__marca {
       color: var(--cursos-ok, #1f9d55);
@@ -126,7 +126,7 @@
 
   &--fallada {
     border-color: #d64545;
-    background: #fbe9e9;
+    background: var(--campus-module-error, #fbe9e9);
 
     .opcion__marca {
       color: #d64545;

@@ -1,16 +1,25 @@
-import { Component, ElementRef, Input, OnDestroy, OnInit } from '@angular/core';
+import { CampusChartThemeService } from '../../campus-chart-theme.service';
+import {
+  inject,
+  Component,
+  ElementRef,
+  Input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { EChartsOption } from 'echarts';
 
 @Component({
   selector: 'app-score-chart-card',
   templateUrl: './score-chart-card.component.html',
-  styleUrl: './score-chart-card.component.scss'
+  styleUrl: './score-chart-card.component.scss',
 })
 export class ScoreChartCardComponent implements OnInit, OnDestroy {
+  readonly chartTheme = inject(CampusChartThemeService).echarts;
   @Input() title: string = 'Nota';
   @Input() score: number = 0;
   @Input() description: string = '';
-  
+
   // ID único para evitar conflictos de ECharts
   public chartId: string = '';
 
@@ -22,7 +31,7 @@ export class ScoreChartCardComponent implements OnInit, OnDestroy {
     const random = Math.random().toString(36).substr(2, 9);
     this.chartId = `score-chart-${timestamp}-${random}`;
   }
-  
+
   get chartOptions(): EChartsOption {
     const nota = this.score > 0 ? this.score : 0;
     return {
@@ -40,29 +49,29 @@ export class ScoreChartCardComponent implements OnInit, OnDestroy {
               show: true,
               fontSize: '16',
               fontWeight: 'bold',
-              formatter: '{c}/10'
-            }
+              formatter: '{c}/10',
+            },
           },
           labelLine: {
-            show: false
+            show: false,
           },
           data: [
             {
               value: nota,
               name: 'Nota',
               itemStyle: {
-                color: this.getScoreColor(nota)
-              }
+                color: this.getScoreColor(nota),
+              },
             },
             {
               value: 10 - nota,
               name: 'Restante',
               itemStyle: {
-                color: '#E6E6E6'
-              }
-            }
-          ]
-        }
+                color: '#E6E6E6',
+              },
+            },
+          ],
+        },
       ],
       graphic: {
         type: 'text',
@@ -72,9 +81,9 @@ export class ScoreChartCardComponent implements OnInit, OnDestroy {
           text: `${nota.toFixed(1)}/10`,
           fontSize: 20,
           fontWeight: 'bold',
-          fill: '#2c3e50'
-        }
-      }
+          fill: '#2c3e50',
+        },
+      },
     };
   }
 

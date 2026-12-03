@@ -6,7 +6,7 @@
   pointer-events: auto;
 }
 .drag-over {
-  background-color: #eee;
+  background-color: var(--campus-module-subtle, #eee);
 }
 
 .list-bloques {
@@ -127,12 +127,12 @@
   &--active {
     border-color: var(--secondary-color);
     background: var(--secondary-color);
-    color: var(--primary-color-text, #fff);
+    color: var(--secondary-color-text, #fff);
 
     &:hover {
       border-color: var(--secondary-color);
       background: var(--secondary-color);
-      color: var(--primary-color-text, #fff);
+      color: var(--secondary-color-text, #fff);
       filter: brightness(1.15);
     }
   }
@@ -297,7 +297,7 @@
   margin-top: 0;
   border: 2px solid currentColor;
   border-radius: 4px;
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   font-size: 11px;
   line-height: 1;
 }
@@ -405,7 +405,7 @@
     height: 44px;
     border: 1px solid var(--surface-border, #ddd);
     border-radius: 8px;
-    background: #fff;
+    background: var(--campus-module-surface, #fff);
     color: var(--primary-color);
     font-size: 1.1rem;
     cursor: pointer;
@@ -452,8 +452,8 @@
   padding: 0.25rem 0.6rem;
   border: 1px solid #e0a800;
   border-radius: 8px;
-  background: #fff8e1;
-  color: #6b4a00;
+  background: var(--campus-module-warning, #fff8e1);
+  color: var(--campus-module-text, #6b4a00);
   font-size: 0.82rem;
   font-weight: 600;
   overflow: hidden;
@@ -483,8 +483,8 @@
   padding: 0.15rem 0.4rem;
   border: 1px solid #e0a800;
   border-radius: 6px;
-  background: #fff8e1;
-  color: #6b4a00;
+  background: var(--campus-module-warning, #fff8e1);
+  color: var(--campus-module-text, #6b4a00);
   font-size: 0.72rem;
   font-weight: 600;
   overflow: hidden;
@@ -595,8 +595,8 @@
 
   &--done {
     border-color: #28a745;
-    background: #eaf7ee;
-    color: #1a6f33;
+    background: var(--campus-module-success, #eaf7ee);
+    color: var(--campus-module-text, #1a6f33);
   }
 }
 
@@ -705,12 +705,12 @@
   font-size: 0.82rem;
 
   &--error {
-    color: #b42318;
+    color: var(--campus-module-text, #b42318);
   }
 }
 
 .event-sheet__ok {
-  color: #1a6f33;
+  color: var(--campus-module-text, #1a6f33);
 }
 
 .event-sheet__confirm {
@@ -718,8 +718,8 @@
   padding: 0.6rem 0.75rem;
   border: 1px solid #f0b4ae;
   border-radius: 8px;
-  background: #fdf2f1;
-  color: #8a1c12;
+  background: var(--campus-module-error, #fdf2f1);
+  color: var(--campus-module-text, #8a1c12);
   font-size: 0.85rem;
 }
 
@@ -731,12 +731,12 @@
 
 small {
   font-size: 12px;
-  color: #555;
+  color: var(--campus-module-muted, #555);
 }
 
 /* Contenedor con fondo gris */
 .progress-bar-background {
-  background-color: #e0e0e0;
+  background-color: var(--campus-module-subtle, #e0e0e0);
   border-radius: 5px;
   overflow: hidden;
   height: 10px;
@@ -756,7 +756,7 @@ small {
   gap: 2px;
   font-size: 11px;
   font-weight: 700;
-  color: #555;
+  color: var(--campus-module-muted, #555);
 }
 
 /* Fase 5 polish bridge: borde fino con opacidad, sin badge textual denso. */

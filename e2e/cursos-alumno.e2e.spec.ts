@@ -1,3 +1,4 @@
+import { comprobarSuperficieNocturna } from './helpers/superficie-tema.helper';
 /**
  * E2E — Módulo Cursos (alumno) — QA 2026-05-21.
  *
@@ -319,6 +320,7 @@ test.describe('Cursos alumno — flujo completo', () => {
     await expect(page.getByText('Curso QA Test')).toBeVisible();
     const comprarBtn = page.getByRole('button', { name: /Comprar/i }).first();
     await expect(comprarBtn).toBeEnabled();
+    await comprobarSuperficieNocturna(page, page.locator('article.curso-card').first());
     expect(state.catalogoCount).toBeGreaterThan(0);
   });
 

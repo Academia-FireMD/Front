@@ -6,15 +6,15 @@
 
 .subbloque-item {
   padding: 15px;
-  background-color: #f7f7f7;
-  border: 1px solid #ddd;
+  background-color: var(--campus-module-subtle, #f7f7f7);
+  border: 1px solid var(--campus-module-edge, #ddd);
   border-radius: 4px;
   cursor: move;
   transition: background-color 0.2s ease;
 }
 
 .subbloque-item.dragging {
-  background-color: #e0e0e0;
+  background-color: var(--campus-module-subtle, #e0e0e0);
 }
 
 .drop-zone {

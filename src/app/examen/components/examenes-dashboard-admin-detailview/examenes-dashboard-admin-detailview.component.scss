@@ -20,14 +20,14 @@
 
 :host ::ng-deep {
   .toastui-editor-defaultUI {
-    border: 1px solid #ddd;
+    border: 1px solid var(--campus-module-edge, #ddd);
     border-radius: 4px;
   }
 }
 
 .metodo-card {
-  background-color: #f8f9fa;
-  border: 1px solid #dee2e6;
+  background-color: var(--campus-module-subtle, #f8f9fa);
+  border: 1px solid var(--campus-module-edge, #dee2e6);
   border-radius: 8px;
   padding: 1.5rem;
   height: 100%;
@@ -89,7 +89,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: white;
+    background-color: var(--campus-module-surface, white);
     margin-bottom: 1rem;
 
     img {

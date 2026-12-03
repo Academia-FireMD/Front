@@ -15,6 +15,7 @@
           <div class="confidence-score mb-3">
             <div class="score-chart">
               <echarts
+                [theme]="chartTheme()"
                 [options]="getNotaChartOptions(analysis.score)"
                 [autoResize]="true"
                 [id]="getChartId(analysis.id)"
@@ -66,7 +67,7 @@
               [value]="analysis.accuracyPercentage"
               [showValue]="false"
               [style]="{
-                '--progress-color': getProgressBarColor(analysis.score)
+                '--progress-color': getProgressBarColor(analysis.score),
               }"
               class="accuracy-progress"
             >

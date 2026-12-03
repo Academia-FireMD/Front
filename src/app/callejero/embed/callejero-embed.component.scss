@@ -14,8 +14,8 @@
   box-sizing: border-box;
   min-height: 38px;
   padding: 5px 12px;
-  color: #263746;
-  background: #f4f7f9;
+  color: var(--campus-module-text, #263746);
+  background: var(--campus-module-subtle, #f4f7f9);
   border-bottom: 1px solid #dce4e9;
   font-size: 13px;
 }
@@ -28,7 +28,7 @@
   border-radius: 4px;
   padding: 4px 8px;
   color: #8b2635;
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   font: inherit;
   cursor: pointer;
 }

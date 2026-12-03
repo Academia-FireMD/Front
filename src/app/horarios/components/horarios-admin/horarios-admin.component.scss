@@ -20,7 +20,7 @@
       margin-bottom: 1rem;
       font-size: 1.1rem;
       font-weight: 600;
-      color: #495057;
+      color: var(--campus-module-muted, #495057);
     }
   }
 
@@ -397,7 +397,7 @@
   .no-fecha-seleccionada {
     padding: 2rem;
     text-align: center;
-    color: #6c757d;
+    color: var(--campus-module-muted, #6c757d);
   }
 
   // Mixin para badges
@@ -434,7 +434,7 @@
 
   .horario-pasado {
     opacity: 0.6;
-    background-color: #f8f9fa;
+    background-color: var(--campus-module-subtle, #f8f9fa);
   }
 
   .badge-pasado {
@@ -750,7 +750,6 @@
       }
     }
 
-
     // Grid responsive
     .grid {
       margin: 0;
@@ -832,7 +831,6 @@
     }
 
     // Ajustes específicos para secciones
-
 
     // Mejoras de espaciado general
     .mt-3 {

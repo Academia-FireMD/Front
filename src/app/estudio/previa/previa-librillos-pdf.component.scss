@@ -1,3 +1,5 @@
+@use "../papel-nocturno" as papel;
+
 app-previa-librillos-pdf {
   display: block;
   flex: 1;
@@ -35,7 +37,7 @@ app-previa-librillos-pdf {
 
         > canvas,
         > .tinta-hoja-pdf {
-          filter: invert(1) hue-rotate(180deg) contrast(0.8);
+          @include papel.tinta-nocturna;
         }
       }
     }

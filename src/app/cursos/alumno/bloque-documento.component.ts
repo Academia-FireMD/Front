@@ -42,6 +42,8 @@ export class BloqueDocumentoComponent implements OnDestroy {
   /** objectURL del blob para el visor inline de PDF (se revoca al destruir). */
   private readonly pdfObjectUrl = signal<string | null>(null);
   readonly cargandoVisor = signal(false);
+  readonly coloresOriginales = signal(false);
+  private destruido = false;
 
   readonly esPdf = computed(
     () => this.bloque().documentoMime === 'application/pdf',
@@ -99,7 +101,7 @@ export class BloqueDocumentoComponent implements OnDestroy {
       const blob = await firstValueFrom(
         this.service.descargarDocumento(this.bloque().id),
       );
-      this.pdfObjectUrl.set(URL.createObjectURL(blob));
+      if (!this.destruido) this.pdfObjectUrl.set(URL.createObjectURL(blob));
     } catch {
       this.toast.error('No se pudo cargar el visor del PDF.');
     } finally {
@@ -108,6 +110,7 @@ export class BloqueDocumentoComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destruido = true;
     const url = this.pdfObjectUrl();
     if (url) URL.revokeObjectURL(url);
   }

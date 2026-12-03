@@ -248,11 +248,11 @@
           align-items: center;
           gap: 0.5rem;
           padding: 0.5rem 0.75rem;
-          background-color: #e3f2fd;
+          background-color: var(--campus-module-info, #e3f2fd);
           border-radius: 6px;
           font-weight: 600;
           font-size: 0.9rem;
-          color: #1976d2;
+          color: var(--campus-module-text, #1976d2);
           position: sticky;
           top: 0;
           z-index: 5;
@@ -405,7 +405,7 @@
   .no-fecha-seleccionada {
     padding: 3rem;
     text-align: center;
-    color: #6c757d;
+    color: var(--campus-module-muted, #6c757d);
     font-size: 1.1rem;
   }
 
@@ -455,14 +455,14 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 0.9rem;
-      background-color: #fff;
+      background-color: var(--campus-module-surface, #fff);
       display: table !important;
       table-layout: fixed;
       min-width: 100%;
 
       thead {
-        background-color: #fff;
-        color: #212529;
+        background-color: var(--campus-module-surface, #fff);
+        color: var(--campus-module-text, #212529);
         position: sticky;
         top: 0;
         z-index: 10;
@@ -471,15 +471,15 @@
         th {
           padding: 1rem;
           text-align: center;
-          border: 1px solid #dee2e6;
+          border: 1px solid var(--campus-module-edge, #dee2e6);
           font-weight: 600;
           vertical-align: middle;
-          background-color: #fff;
+          background-color: var(--campus-module-surface, #fff);
 
           &.col-profesor {
             min-width: 200px;
             width: 20%;
-            background-color: #fff;
+            background-color: var(--campus-module-surface, #fff);
 
             @media (max-width: 992px) {
               min-width: 180px;
@@ -504,13 +504,13 @@
                 font-weight: 600;
                 font-size: 1rem;
                 text-transform: uppercase;
-                color: #1976d2;
+                color: var(--campus-module-text, #1976d2);
                 overflow-wrap: anywhere;
               }
 
               .profesor-email {
                 font-size: 0.85rem;
-                color: #6c757d;
+                color: var(--campus-module-muted, #6c757d);
                 overflow-wrap: anywhere;
               }
             }
@@ -527,17 +527,17 @@
           @media (max-width: 768px) {
             display: block;
             margin-bottom: 1.5rem;
-            border: 1px solid #dee2e6;
+            border: 1px solid var(--campus-module-edge, #dee2e6);
             border-radius: 8px;
-            background-color: #fff;
+            background-color: var(--campus-module-surface, #fff);
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
           }
 
           td {
             padding: 1rem;
-            border: 1px solid #dee2e6;
+            border: 1px solid var(--campus-module-edge, #dee2e6);
             vertical-align: top;
-            background-color: #fff;
+            background-color: var(--campus-module-surface, #fff);
             width: 20%;
 
             @media (max-width: 992px) {
@@ -564,18 +564,18 @@
                   align-items: flex-start;
                   gap: 0.75rem;
                   padding: 0.75rem;
-                  border: 1px solid #e0e0e0;
+                  border: 1px solid var(--campus-module-edge, #e0e0e0);
                   border-radius: 4px;
-                  background-color: #f9f9f9;
+                  background-color: var(--campus-module-subtle, #f9f9f9);
                   transition: background-color 0.2s;
                   overflow-wrap: anywhere;
 
                   &:hover {
-                    background-color: #f0f0f0;
+                    background-color: var(--campus-module-subtle, #f0f0f0);
                   }
 
                   &.horario-reservado {
-                    background-color: #e8f5e9;
+                    background-color: var(--campus-module-success, #e8f5e9);
                     border-color: #4caf50;
                     opacity: 0.8;
 
@@ -595,7 +595,7 @@
                     .horario-time {
                       font-weight: 500;
                       font-size: 0.9rem;
-                      color: #212529;
+                      color: var(--campus-module-text, #212529);
                     }
 
                     .badge-disponible,
@@ -630,7 +630,7 @@
                   text-align: center;
 
                   .text-muted {
-                    color: #6c757d;
+                    color: var(--campus-module-muted, #6c757d);
                     font-style: italic;
                     margin: 0;
                   }
@@ -742,7 +742,7 @@
         }
 
         &.horario-reservado {
-          background-color: #e8f5e9;
+          background-color: var(--campus-module-success, #e8f5e9);
           border-color: #4caf50;
           opacity: 0.8;
         }
@@ -816,7 +816,7 @@
   .no-horarios {
     padding: 2rem;
     text-align: center;
-    color: #6c757d;
+    color: var(--campus-module-muted, #6c757d);
   }
 
   .no-horarios-disponibles {
