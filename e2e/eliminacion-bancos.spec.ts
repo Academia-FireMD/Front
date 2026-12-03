@@ -249,8 +249,8 @@ async function filtrosBanco(page: Page) {
 
 const pantallas = [
   { nombre: 'móvil', width: 390, height: 844 },
-  { nombre: 'tablet-vertical', width: 768, height: 1024 },
-  { nombre: 'tablet-horizontal', width: 1024, height: 768 },
+  { nombre: 'tablet-vertical', width: 820, height: 1180 },
+  { nombre: 'tablet-horizontal', width: 1180, height: 820 },
   { nombre: 'escritorio', width: 1440, height: 900 },
 ];
 const capturas = process.env['E2E_BANCOS_CAPTURAS'];
@@ -263,6 +263,101 @@ test.use({
 
 for (const banco of ['preguntas', 'flashcards'] as const) {
   const singular = banco === 'preguntas' ? 'pregunta' : 'flashcard';
+  test(`${banco}: dos marcas consecutivas se acumulan aunque la vista aún no se haya repintado`, async ({
+    page,
+    baseURL,
+  }) => {
+    const datos = await simularBanco(page, banco, 'ADMIN', baseURL!);
+    await page.goto('/app/test/' + banco);
+    await page
+      .getByRole('button', { name: 'Seleccionar', exact: true })
+      .click();
+    const filas = page.locator(
+      'app-generic-list .item-container input[type=checkbox]',
+    );
+    await expect(filas.first()).toBeEnabled();
+    await expect
+      .poll(() => datos.filtros.at(-1)?.where?.origen)
+      .toBe('ACADEMIA');
+    await filas.evaluateAll((inputs) => {
+      // Simula dos cambios antes del siguiente ciclo de renderizado de Angular.
+      (inputs[0] as HTMLInputElement).click();
+      (inputs[1] as HTMLInputElement).click();
+    });
+    await expect(filas.nth(0)).toBeChecked();
+    await expect(filas.nth(1)).toBeChecked();
+    await expect(page.getByLabel('Acciones de la selección')).toContainText(
+      '2 seleccionadas',
+    );
+  });
+
+  test(`${banco}: la selección de página conserva las marcas de otras páginas y filtros`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const datos = await simularBanco(page, banco, 'ADMIN', baseURL!);
+    await page.goto(`/app/test/${banco}`);
+    const lista = page.locator('app-generic-list');
+    const entrada = page.getByRole('button', {
+      name: 'Seleccionar',
+      exact: true,
+    });
+    const pie = page.getByLabel('Acciones de la selección', { exact: true });
+    await expect(lista.getByRole('checkbox')).toHaveCount(0);
+    await entrada.click();
+    await expect(pie).toBeHidden();
+    const primera = lista.getByRole('checkbox', {
+      name: 'Seleccionar ' + datos.academia[0].identificador,
+      exact: true,
+    });
+    const pagina = lista.getByRole('checkbox', {
+      name: 'Seleccionar página',
+      exact: true,
+    });
+    await primera.press('Space');
+    await expect(primera).toBeChecked();
+    await expect(pagina).toBeChecked({ indeterminate: true });
+    await expect(pie).toBeInViewport({ ratio: 0.99 });
+    await lista.getByRole('button', { name: 'Next Page' }).click();
+    const ultima = lista.getByRole('checkbox', {
+      name: 'Seleccionar ' + datos.academia.at(-1)!.identificador,
+      exact: true,
+    });
+    await expect(ultima).toBeEnabled();
+    await expect(ultima).not.toBeChecked();
+    await expect(pie).toContainText('0 en esta página');
+    await expect(pie).toContainText('1 en otras vistas');
+    await pagina.press('Space');
+    await expect(ultima).toBeChecked();
+    await pagina.press('Space');
+    await expect(ultima).not.toBeChecked();
+    await ultima.press('Space');
+    await lista.getByRole('button', { name: 'Previous Page' }).click();
+    await expect(primera).toBeChecked();
+    await expect(pagina).toBeChecked({ indeterminate: true });
+    const busca = page.getByPlaceholder(`Buscar ${banco}`);
+    await busca.fill(datos.academia[1].identificador);
+    await expect(lista.locator('.item-container')).toHaveCount(1);
+    await expect(pagina).not.toBeChecked();
+    await pie.getByRole('button', { name: 'Eliminar', exact: true }).click();
+    const revision = page.getByRole('dialog', {
+      name: `¿Eliminar 2 ${banco}?`,
+    });
+    await expect(revision).toContainText(datos.academia[0].identificador);
+    await expect(revision).toContainText(datos.academia.at(-1)!.identificador);
+    expect(datos.revisados.at(-1)).toEqual([
+      datos.academia[0].id,
+      datos.academia.at(-1)!.id,
+    ]);
+    await revision.getByRole('button', { name: 'Cancelar' }).click();
+    expect(datos.confirmados).toEqual([]);
+    await pie.getByRole('button', { name: 'Desmarcar', exact: true }).click();
+    await expect(pie).toBeHidden();
+    await lista.getByRole('button', { name: 'Salir de selección' }).click();
+    await expect(lista.getByRole('checkbox')).toHaveCount(0);
+  });
+
   for (const { nombre, width, height } of pantallas) {
     test.describe(`${banco} · ${nombre}`, () => {
       test.use({ viewport: { width, height } });
@@ -314,7 +409,9 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
           createdAt,
         });
 
-        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await page
+          .getByRole('button', { name: 'Seleccionar', exact: true })
+          .click();
         await expect(fila(datos.academia[0].identificador)).toBeVisible();
         await expect(fila(datos.ajena.identificador)).toHaveCount(0);
         await expect(fila(datos.antigua.identificador)).toHaveCount(0);
@@ -332,14 +429,19 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
         ).toHaveCount(0);
         await filtroSeleccion.getByRole('button', { name: 'Aplicar' }).click();
 
-        await page.locator('.select-page-control .p-checkbox-box').click();
+        await page
+          .getByRole('checkbox', { name: 'Seleccionar página', exact: true })
+          .press('Space');
         await page
           .getByRole('button', {
-            name: 'Seleccionar los 11 resultados del listado',
+            name: 'Seleccionar los 11 resultados',
+            exact: true,
           })
           .click();
         await expect(
-          page.getByText(`11 ${banco} seleccionadas`, { exact: true }),
+          page
+            .getByLabel('Acciones de la selección')
+            .getByText('11 seleccionadas', { exact: true }),
         ).toBeVisible();
         expect(datos.selecciones.at(-1)?.where).toEqual({
           origen: 'ACADEMIA',
@@ -352,7 +454,9 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
           });
         }
 
-        await page.getByRole('button', { name: 'Eliminar selección' }).click();
+        await page
+          .getByRole('button', { name: 'Eliminar', exact: true })
+          .click();
         const revision = page.getByRole('dialog', {
           name: `¿Eliminar 11 ${banco}?`,
         });
@@ -396,7 +500,9 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
           page.getByRole('button', { name: `Eliminar ${singular}` }),
         ).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await page
+          .getByRole('button', { name: 'Seleccionar', exact: true })
+          .click();
         await expect(
           page.getByText(`No hay ${banco} disponibles`),
         ).toBeVisible();
@@ -441,13 +547,18 @@ for (const banco of ['preguntas', 'flashcards'] as const) {
         expect(datos.revisados).toEqual([[datos.publica.id]]);
         expect(datos.confirmados).toEqual([]);
 
-        await page.getByRole('button', { name: 'Eliminación masiva' }).click();
+        await page
+          .getByRole('button', { name: 'Seleccionar', exact: true })
+          .click();
         await page
           .getByRole('checkbox', {
-            name: 'Seleccionar todos los elementos de esta página',
+            name: 'Seleccionar página',
+            exact: true,
           })
           .press('Space');
-        await page.getByRole('button', { name: 'Eliminar selección' }).click();
+        await page
+          .getByRole('button', { name: 'Eliminar', exact: true })
+          .click();
         const revision = page.getByRole('dialog', {
           name: `¿Eliminar 2 ${banco}?`,
         });

@@ -72,6 +72,13 @@ test.describe('Admin — tabs de la expansión de usuarios', () => {
     const row = page.locator('.item-container').filter({ hasText: 'Diego' });
     await expect(row).toBeVisible({ timeout: 15_000 });
 
+    const listado = page.locator('app-generic-list');
+    await expect(
+      listado.getByRole('button', { name: 'Seleccionar', exact: true }),
+    ).toHaveCount(0);
+    await expect(listado.getByLabel('Acciones de la selección')).toHaveCount(0);
+    await expect(row.getByRole('checkbox')).toHaveCount(0);
+
     await row.locator('.right-side button').first().click();
     const expansion = row.locator('[data-prevent-item-click]');
     await expect(expansion).toBeVisible();
