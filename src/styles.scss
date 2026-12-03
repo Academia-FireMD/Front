@@ -203,32 +203,33 @@ app-layout .lateral-bar {
   --navigation-text: var(--primary-color-text);
   --text-color: var(--navigation-text);
 
-  .p-menu,
-  .p-submenu-header {
-    background-color: var(--navigation-background);
-    color: var(--navigation-text);
-  }
-
   .p-menu {
     overflow: auto;
-  }
-
-  :is(
-    .p-menuitem-content,
-    .p-menuitem-link,
-    .p-menuitem-text,
-    .p-menuitem-icon
-  ) {
+    background-color: var(--navigation-background);
     color: var(--navigation-text);
   }
 
-  :is(
-    .p-menuitem:is(.p-focus, :hover) > .p-menuitem-content,
-    .router-link-active,
-    .menu-header:hover
-  ) {
-    background-color: var(--navigation-background);
-    box-shadow: inset 3px 0 var(--navigation-text);
+  .p-submenu-header {
+    background-color: var(--campus-navigation-group);
+    color: var(--campus-navigation-group-text);
+  }
+
+  .p-menuitem-link {
+    color: var(--navigation-text);
+
+    &.router-link-active {
+      background-color: var(--campus-navigation-selected);
+      color: var(--campus-navigation-selected-text);
+    }
+  }
+
+  .p-menuitem.p-focus,
+  .p-menuitem:hover {
+    > .p-menuitem-content,
+    .p-menuitem-link:not(.locked-menu-item) {
+      background-color: var(--surface-hover);
+      color: var(--campus-navigation-hover-text);
+    }
   }
 
   :focus-visible {

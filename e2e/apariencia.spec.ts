@@ -167,6 +167,55 @@ test('apariencia persistente, sistema y teclado con marca simulada', async ({
   await page.screenshot({ path: `${report}/preguntas-dialogo-oscuro.png` });
 });
 
+test('el hover del menú resalta la fila y conserva el foco, la ruta y el grupo', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await loginAsAdminMock(page, { ...perfil, rol: 'ADMIN' });
+  await page.goto('/app/profile');
+  const sidebar = page.locator('.lateral-bar');
+  const menu = sidebar.locator('.p-menu');
+  const group = menu.locator('.menu-header').filter({ hasText: 'Gestión' });
+  const users = menu.locator('a[href="/app/test/user"]');
+  const selected = menu.locator('a[aria-current="page"]');
+  const radio = page.getByRole('radio', { name: 'Sistema' });
+
+  await radio.focus();
+  await expect(sidebar).toHaveCSS('width', '70px');
+  await sidebar.hover({ position: { x: 18, y: 28 } });
+  await expect(sidebar).toHaveCSS('width', '250px');
+  await expect(group).toBeVisible();
+  await expect(menu.locator('.p-submenu-header').first()).not.toHaveCSS(
+    'background-color',
+    await menu.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-campus-theme',
+      scheme,
+    );
+    await users.hover();
+    await expect(users).toHaveCSS('cursor', 'pointer');
+    await expect(users).toHaveCSS(
+      'background-color',
+      scheme === 'light' ? 'rgb(233, 236, 239)' : 'rgb(54, 64, 79)',
+    );
+    await expect(
+      users.locator('xpath=ancestor::li[1]').locator('.p-menuitem-content'),
+    ).toHaveCSS('box-shadow', 'none');
+    await expect(radio).toBeFocused();
+    await expect(selected).toHaveAttribute('href', '/app/profile');
+    await expect(page).toHaveURL(/\/app\/profile$/);
+  }
+  await group.click();
+  await expect(users).toHaveCount(0);
+  await group.click();
+  await expect(users).toBeVisible();
+  await page.mouse.move(700, 40);
+  await expect(sidebar).toHaveCSS('width', '70px');
+});
+
 test('separa auth y dos perfiles en un navegador compartido, y recupera un guardado sin red', async ({
   page,
 }) => {

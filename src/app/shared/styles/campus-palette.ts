@@ -98,6 +98,9 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
   const overlay = dark ? mix(card, towardText, 0.04) : card;
   const hover = dark ? mix(card, towardText, 0.1) : '#e9ecef';
   const active = mix(primary, readableText(primary), 0.15);
+  const navigation = dark ? card : primary;
+  const group = mix(navigation, '#000000', 0.2);
+  const selected = mix(navigation, readableText(navigation), 0.3);
   const css: Record<string, string> = {
     '--primary-color': primary,
     '--primary-color-text': readableText(primary),
@@ -120,8 +123,17 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
       readableText(card) === '#ffffff'
         ? 'url("/white_logo.png")'
         : 'url("/black_logo.png")',
+    '--campus-navigation-group': group,
+    '--campus-navigation-group-text': readableText(group),
+    '--campus-navigation-selected': selected,
+    '--campus-navigation-selected-text': readableText(selected),
+    '--campus-navigation-hover-text': colorOn(
+      mix(primary, '#000000', 0.2),
+      hover,
+      4.5,
+    ),
     '--campus-navigation-logo':
-      readableText(dark ? card : primary) === '#ffffff'
+      readableText(navigation) === '#ffffff'
         ? 'url("/white_logo.png")'
         : 'url("/black_logo.png")',
     '--p-primary-color': primary,
