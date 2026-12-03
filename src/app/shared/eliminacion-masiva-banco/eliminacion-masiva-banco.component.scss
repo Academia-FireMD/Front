@@ -1,54 +1,42 @@
-.seleccion {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem;
-  margin-bottom: 0.75rem;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: var(--surface-card);
+.seleccion-resultados {
+  padding: 0.125rem 0.75rem;
+  color: var(--campus-ground-text, var(--text-color));
+
+  button {
+    min-block-size: 44px;
+    padding: 0.25rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--campus-ground-accent, var(--text-color));
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  > span {
+    display: block;
+    padding-block: 0.5rem;
+    color: var(--campus-ground-muted, var(--text-color-secondary));
+  }
 }
 
-.seleccion.con-marcas {
-  background: color-mix(in srgb, var(--primary-color) 7%, var(--surface-card));
-  border-color: color-mix(
-    in srgb,
-    var(--primary-color) 26%,
-    var(--surface-border)
-  );
-}
-
-.seleccion-resumen,
 .revision-tema {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-}
 
-.seleccion-resumen span,
-.revision-tema span {
-  color: var(--text-color-secondary);
-  font-size: 0.875rem;
-}
-
-.seleccion-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-
-.seleccionar-resultados {
-  margin-right: auto;
-}
-
-.limite-seleccion {
-  flex: 1 0 100%;
-  color: var(--text-color-secondary);
-  font-size: 0.875rem;
+  span {
+    color: var(--text-color-secondary);
+    font-size: 0.875rem;
+  }
 }
 
 .revision-temas {
@@ -97,10 +85,4 @@
 
 .revision-entradas li span {
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 575px) {
-  .seleccion-acciones {
-    flex: 1 1 100%;
-  }
 }

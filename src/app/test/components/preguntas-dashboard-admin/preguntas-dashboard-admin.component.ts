@@ -5,7 +5,10 @@ import {
   inject,
   ViewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
+import { Store } from '@ngrx/store';
+import { isEqual } from 'lodash';
 import { firstValueFrom, tap } from 'rxjs';
 import { PreguntasService } from '../../../services/preguntas.service';
 import {
@@ -13,12 +16,15 @@ import {
   filtrosBanco,
   filtrosFechaCreacion,
   origenEntradaBanco,
-  permiteEliminarEntradaBanco,
 } from '../../../shared/eliminacion-masiva-banco/filtros-banco';
-import { FilterConfig } from '../../../shared/generic-list/generic-list.component';
+import {
+  BulkListAction,
+  FilterConfig,
+} from '../../../shared/generic-list/generic-list.component';
 import { PaginationFilter } from '../../../shared/models/pagination.model';
 import { Dificultad, Pregunta } from '../../../shared/models/pregunta.model';
 import { Rol } from '../../../shared/models/user.model';
+import { selectCurrentUser } from '../../../store/user/user.selectors';
 import { SharedGridComponent } from '../../../shared/shared-grid/shared-grid.component';
 import {
   getAlumnoDificultad,
@@ -53,6 +59,18 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
     this.route.snapshot.data['expectedRole'] === Rol.ADMIN
       ? Rol.ADMIN
       : Rol.ALUMNO;
+  readonly actor = toSignal(inject(Store).select(selectCurrentUser), {
+    initialValue: null,
+  });
+  readonly accionesMasivas: readonly BulkListAction[] = [
+    {
+      id: 'eliminar',
+      label: 'Eliminar',
+      icon: 'pi pi-trash',
+      severity: 'danger',
+    },
+  ];
+  solicitudCargada?: PaginationFilter;
   private filtrosAplicados?: Record<string, unknown>;
   private seleccionActiva = false;
   public exportando = false;
@@ -125,37 +143,49 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
           ? this.preguntasService.getPreguntas$(pagination)
           : this.preguntasService.getPreguntasAlumno$(pagination);
       return listado.pipe(
-        tap((resultado) => (this.lastLoadedPagination = resultado)),
+        tap((resultado) => {
+          if (pagination === this.pagination()) {
+            this.lastLoadedPagination = resultado;
+            this.solicitudCargada = pagination;
+          }
+        }),
       );
     });
   }
 
-  public onFiltersChanged(where?: Record<string, unknown>) {
+  public onFiltersChanged(where?: Record<string, unknown>, restaurado = false) {
     this.filtrosAplicados = where;
-    this.aplicarFiltros();
+    const actual = this.pagination();
+    const siguiente = {
+      ...actual,
+      where: this.whereBanco(),
+      skip: restaurado ? actual.skip : 0,
+    };
+    if (
+      !isEqual(actual.where, siguiente.where) ||
+      actual.skip !== siguiente.skip
+    ) {
+      this.pagination.set(siguiente);
+    }
   }
 
   public cambiarModoEliminacion(activo: boolean) {
     this.seleccionActiva = activo;
-    if (this.expectedRole === Rol.ADMIN) this.aplicarFiltros();
+    const where = this.whereBanco();
+    if (!isEqual(this.pagination().where, where)) {
+      this.updatePaginationSafe({ where, skip: 0 });
+    }
   }
 
-  private aplicarFiltros() {
-    this.updatePaginationSafe({
-      where: filtrosBanco(
-        this.filtrosAplicados,
-        this.expectedRole === Rol.ADMIN,
-        this.seleccionActiva,
-      ),
-      skip: 0,
-    });
+  private whereBanco() {
+    return filtrosBanco(
+      this.filtrosAplicados,
+      this.expectedRole === Rol.ADMIN,
+      this.seleccionActiva,
+    );
   }
 
   readonly origenEntrada = origenEntradaBanco;
-
-  public puedeEliminar(item: Pregunta) {
-    return permiteEliminarEntradaBanco(item, this.expectedRole === Rol.ADMIN);
-  }
 
   public getStarsBasedOnDifficulty = getStarsBasedOnDifficulty;
 

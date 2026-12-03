@@ -1,8 +1,9 @@
 import { Rol } from '../models/user.model';
 import {
   filtrosBanco,
+  motivoNoEliminableBanco,
   origenEntradaBanco,
-  permiteEliminarEntradaBanco,
+  puedeEliminarEnBanco,
 } from './filtros-banco';
 
 describe('filtros de los bancos', () => {
@@ -43,17 +44,39 @@ describe('filtros de los bancos', () => {
   });
 
   it('muestra la papelera de academia y de material propio según el listado', () => {
-    const alumno = { createdBy: { rol: Rol.ALUMNO } };
+    const alumno = { createdBy: { rol: Rol.ALUMNO }, createdById: 7 };
     const academia = { createdBy: { rol: Rol.ADMIN } };
+    const actorAdmin = { id: 1, rol: Rol.ADMIN };
+    const actorAlumno = { id: 7, rol: Rol.ALUMNO };
 
     expect(origenEntradaBanco({ createdBy: null })).toBe('ACADEMIA');
     expect(origenEntradaBanco({ createdBy: { rol: Rol.SUPERADMIN } })).toBe(
       'ACADEMIA',
     );
-    expect(permiteEliminarEntradaBanco(alumno, true)).toBe(false);
-    expect(permiteEliminarEntradaBanco(academia, true)).toBe(true);
-    expect(permiteEliminarEntradaBanco(alumno, false)).toBe(true);
-    expect(permiteEliminarEntradaBanco({ examenId: 7 }, false)).toBe(false);
-    expect(permiteEliminarEntradaBanco({}, true)).toBe(false);
+    expect(motivoNoEliminableBanco(alumno, actorAdmin, true)).toMatch(
+      /academia/,
+    );
+    expect(motivoNoEliminableBanco(academia, actorAdmin, true)).toBeUndefined();
+    expect(motivoNoEliminableBanco(alumno, actorAlumno, false)).toBeUndefined();
+    expect(
+      motivoNoEliminableBanco(
+        { ...alumno, createdById: 8 },
+        actorAlumno,
+        false,
+      ),
+    ).toMatch(/propio material/);
+    expect(
+      motivoNoEliminableBanco({ ...alumno, examenId: 7 }, actorAlumno, false),
+    ).toMatch(/examen/);
+    expect(motivoNoEliminableBanco({}, actorAdmin, true)).toBeDefined();
+  });
+
+  it('habilita las acciones sólo en el banco correspondiente al rol', () => {
+    expect(puedeEliminarEnBanco(null, false)).toBe(false);
+    expect(puedeEliminarEnBanco({ id: 1, rol: Rol.ADMIN }, false)).toBe(false);
+    expect(puedeEliminarEnBanco({ id: 8, rol: Rol.ALUMNO }, true)).toBe(false);
+    expect(puedeEliminarEnBanco({ id: 1, rol: Rol.SUPERADMIN }, true)).toBe(
+      true,
+    );
   });
 });

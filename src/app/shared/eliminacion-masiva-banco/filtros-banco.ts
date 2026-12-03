@@ -1,13 +1,16 @@
 import { parseISO } from 'date-fns';
 import type { FilterConfig } from '../generic-list/generic-list.component';
-import { Rol } from '../models/user.model';
+import { Rol, Usuario } from '../models/user.model';
 
 type OrigenBanco = 'ACADEMIA' | 'ALUMNOS';
 
-interface EntradaBanco {
+export interface EntradaBanco {
   examenId?: number | null;
+  createdById?: number | null;
   createdBy?: { rol?: Rol } | null;
 }
+
+export type ActorBanco = Pick<Usuario, 'id' | 'rol'>;
 
 export const filtrosFechaCreacion: FilterConfig[] = [
   { key: 'creadaDesde', label: 'Fecha de creación desde', type: 'date' },
@@ -68,12 +71,28 @@ export function origenEntradaBanco(
   return undefined;
 }
 
-export function permiteEliminarEntradaBanco(
-  entrada: EntradaBanco,
-  administrador: boolean,
+export function puedeEliminarEnBanco(
+  actor: ActorBanco | null,
+  soloAcademia: boolean,
 ) {
-  return (
-    entrada.examenId == null &&
-    (!administrador || origenEntradaBanco(entrada) === 'ACADEMIA')
-  );
+  return soloAcademia
+    ? actor?.rol === Rol.ADMIN || actor?.rol === Rol.SUPERADMIN
+    : actor?.rol === Rol.ALUMNO;
+}
+
+export function motivoNoEliminableBanco(
+  entrada: EntradaBanco,
+  actor: ActorBanco | null,
+  soloAcademia: boolean,
+): string | undefined {
+  if (entrada.examenId != null) return 'Pertenece a un examen';
+  if (!actor || !puedeEliminarEnBanco(actor, soloAcademia))
+    return 'Sin permiso';
+  if (soloAcademia && origenEntradaBanco(entrada) !== 'ACADEMIA') {
+    return 'Solo se puede eliminar material de la academia';
+  }
+  if (!soloAcademia && entrada.createdById !== actor.id) {
+    return 'Solo puedes eliminar tu propio material';
+  }
+  return undefined;
 }

@@ -1,10 +1,11 @@
 <app-eliminacion-masiva-banco
   #masiva
   banco="flashcards"
-  [habilitado]="true"
+  [actor]="actor()"
   [soloAcademia]="expectedRole === Rol.ADMIN"
-  [filtro]="pagination()"
+  [filtro]="pagination"
   [resultado]="lastLoadedPagination"
+  [solicitudCargada]="solicitudCargada"
   [obtenerIds]="obtenerIdsEliminacion"
   [revisar]="revisarEliminacion"
   [borrar]="eliminarMasivamente"
@@ -17,17 +18,21 @@
   [itemTemplate]="flashcardItemTemplate"
   [filters]="filters"
   [sharedPagination]="pagination"
+  [syncRouteFilters]="true"
   [stackActionsOnMobile]="true"
   [rowsPerPageOptions]="expectedRole === Rol.ADMIN ? tamanosPagina : undefined"
-  [mode]="masiva.activo ? 'selection' : 'overview'"
-  [selectedItemIds]="masiva.ids"
+  [bulkActions]="masiva.habilitado ? accionesMasivas : []"
+  [bulkSelectionActive]="masiva.activo"
+  [bulkBusy]="masiva.bloqueado"
+  [getSelectionBlockReason]="masiva.motivoNoEliminable"
+  (bulkSelectionActiveChange)="masiva.cambiarModo($event)"
+  (bulkAction)="masiva.abrirRevision()"
+  [bulkSelectionIds]="masiva.ids"
   [getSelectionLabel]="etiquetaSeleccion"
-  [selectionDisabled]="
-    masiva.activo && (masiva.ocupado || !masiva.paginaVigente)
-  "
   (selectionChange)="masiva.cambiarSeleccion($event)"
   (onItemClick)="navigateToDetailview($any($event).id)"
   (filtersChanged)="onFiltersChanged($event)"
+  (filtersRestored)="onFiltersChanged($event, true)"
 >
   <div left-actions>
     <p-iconField iconPosition="left">
@@ -44,7 +49,7 @@
   </div>
 
   <div right-actions>
-    <div *ngIf="!masiva.activo" class="flex gap-2">
+    <div class="flex gap-2">
       <p-button
         *ngIf="expectedRole == 'ADMIN'"
         ariaLabel="Descargar flashcards de alumnos"
@@ -78,11 +83,11 @@
     </div>
   </div>
 
-  <ng-container filter-actions>
-    <ng-container *ngTemplateOutlet="masiva.activador"></ng-container>
+  <ng-container bulk-selection-scope
+    >{{ expectedRole === Rol.ADMIN ? "Academia" : "Banco propio" }} ·
   </ng-container>
-  <ng-container list-notice>
-    <ng-container *ngTemplateOutlet="masiva.barra"></ng-container>
+  <ng-container bulk-selection-extra>
+    <ng-container *ngTemplateOutlet="masiva.resultados"></ng-container>
   </ng-container>
 
   <div empty-template>
@@ -345,12 +350,12 @@
           {{ item.createdAt | date: "dd/MM/yy" }}</span
         >
         <p-button
-          *ngIf="mode === 'overview' && puedeEliminar(item)"
-          [disabled]="masiva.ocupado"
+          *ngIf="mode === 'overview' && !masiva.motivoNoEliminable(item)"
+          [disabled]="masiva.bloqueado"
           (click)="
             $event.stopPropagation();
             $event.preventDefault();
-            masiva.abrirRevisionIndividual(item.id)
+            masiva.abrirRevisionIndividual(item)
           "
           icon="pi pi-trash"
           ariaLabel="Eliminar flashcard"
