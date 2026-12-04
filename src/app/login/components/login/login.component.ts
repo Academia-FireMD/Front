@@ -80,7 +80,7 @@ export class LoginComponent {
             this.route.snapshot.queryParamMap.get('returnUrl'),
           );
           await this.router.navigateByUrl(destination ?? '/app/profile', {
-            replaceUrl: true,
+            replaceUrl: !!destination,
           });
         }
       } catch (error: any) {
