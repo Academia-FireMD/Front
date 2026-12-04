@@ -77,4 +77,85 @@ describe('operaciones del visor', () => {
     ).toBeNull();
     expect(operacionEstudio(psico, { op: 'borrar', borrado: 2 })).toBeNull();
   });
+
+  it('limita los retos al documento de la sesión y conserva su contrato', () => {
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'compartido',
+        alias: 'ana.r',
+        doc: 99,
+      }),
+    ).toEqual({
+      method: 'GET',
+      path: '/retos',
+      params: { compartido: 'ana.r' },
+    });
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'compartir',
+        payload: { alias: 'ana.r', at: 123, j: '{"qs":[]}', usuarioId: 99 },
+      }),
+    ).toEqual({
+      method: 'POST',
+      path: '/retos',
+      params: { compartir: '1' },
+      body: { alias: 'ana.r', at: 123, j: '{"qs":[]}' },
+    });
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'reto',
+        alias: 'ana.r',
+        payload: {
+          alias: 'luis.p',
+          n: 12,
+          a: 10,
+          e: 1,
+          b: 1,
+          nota: 8.06,
+          at: 123,
+        },
+      }),
+    ).toEqual({
+      method: 'POST',
+      path: '/retos',
+      params: { reto: 'ana.r' },
+      body: { alias: 'luis.p', n: 12, a: 10, e: 1, b: 1, nota: 8.06, at: 123 },
+    });
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'ranking',
+        alias: 'ana.r',
+      }),
+    ).toEqual({
+      method: 'GET',
+      path: '/retos',
+      params: { ranking: 'ana.r' },
+    });
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'ranking',
+        alias: '../otro',
+      }),
+    ).toBeNull();
+    expect(
+      operacionEstudio(librillo, {
+        op: 'retos',
+        accion: 'reto',
+        alias: 'ana.r',
+        payload: { alias: 'luis.p', n: 12, a: 15, e: 1, b: 1, nota: 8.06 },
+      }),
+    ).toBeNull();
+    expect(
+      operacionEstudio(psico, {
+        op: 'retos',
+        accion: 'ranking',
+        alias: 'ana.r',
+      }),
+    ).toBeNull();
+  });
 });

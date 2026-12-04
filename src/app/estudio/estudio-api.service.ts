@@ -21,6 +21,7 @@ export interface OperacionEstudio {
   path: string;
   body?: unknown;
   perfil?: PerfilPsico;
+  params?: Record<string, string>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -46,11 +47,14 @@ export class EstudioApiService {
     operacion: OperacionEstudio,
     edicion?: string,
   ) {
-    const params: Record<string, string> = edicion
-      ? { edicion }
-      : operacion.perfil
-        ? { p: operacion.perfil }
-        : {};
+    const params: Record<string, string> = {
+      ...(edicion
+        ? { edicion }
+        : operacion.perfil
+          ? { p: operacion.perfil }
+          : {}),
+      ...operacion.params,
+    };
     return this.http.request<unknown>(
       operacion.method,
       `${this.recursoUrl(recurso)}${operacion.path}`,
