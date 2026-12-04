@@ -24,7 +24,7 @@ describe('SubscriptionGuard: vigencia real de membresía', () => {
         { tipo: 'BASIC', status: 'ACTIVE', fechaFin: '2000-01-01T00:00:00Z' },
       ]),
     ).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/app/profile']);
+    expect(router.navigate).toHaveBeenCalledWith(['/acceso-denegado']);
   });
   it('una baja programada sigue dando acceso hasta su fin exclusivo', async () => {
     expect(

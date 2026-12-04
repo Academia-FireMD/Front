@@ -112,6 +112,38 @@ describe('AuthInterceptor — 401 → refresh → 403 de membresía', () => {
     return accessToken;
   }
 
+  it('un 401 sin renovación en una ruta privada conduce al login y conserva el destino', () => {
+    sessionStorage.removeItem('refreshToken');
+    router.url = '/app/profile?seccion=datos#cuenta';
+    http
+      .get(environment.apiUrl + '/user/profile')
+      .subscribe({ error: () => undefined });
+    httpMock
+      .expectOne(environment.apiUrl + '/user/profile')
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], {
+      queryParams: { returnUrl: router.url },
+      replaceUrl: true,
+    });
+    expect(auth.getToken()).toBeNull();
+  });
+
+  it('un 403 de perfil ofrece una salida sin borrar la sesión', () => {
+    router.url = '/app/profile';
+    const original = auth.getToken();
+    http
+      .get(environment.apiUrl + '/user/profile')
+      .subscribe({ error: () => undefined });
+    httpMock
+      .expectOne(environment.apiUrl + '/user/profile')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(router.navigate).toHaveBeenCalledWith(['/acceso-denegado'], {
+      queryParams: { origen: 'perfil' },
+      replaceUrl: true,
+    });
+    expect(auth.getToken()).toBe(original);
+  });
+
   it('un fallo del refresh de A después de entrar B no cierra la sesión de B', () => {
     sessionStorage.clear();
     iniciarSesion('a@test.com', 1);

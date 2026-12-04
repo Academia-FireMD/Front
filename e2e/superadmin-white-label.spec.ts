@@ -343,6 +343,11 @@ test.describe('White-label superadmin panel', () => {
   }) => {
     await loginAs(page, 'ALUMNO');
     await page.goto('/app/superadmin/config');
-    await expect(page).toHaveURL(/\/app\/profile/, { timeout: 5_000 });
+    await expect(page).toHaveURL(/\/acceso-denegado$/);
+    await expect(
+      page.getByRole('heading', { name: 'No tienes acceso a esta sección' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Ir a mi perfil' }).click();
+    await expect(page).toHaveURL(/\/app\/profile$/);
   });
 });

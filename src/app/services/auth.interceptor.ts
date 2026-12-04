@@ -6,6 +6,9 @@ import {
   HttpInterceptor,
   HttpRequest,
 } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { environment } from '../../environments/environment';
+import { campusReturnUrl } from '../shared/utils/campus-return-url';
 import { Injectable, Injector } from '@angular/core';
 import { EMPTY, Observable, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -62,9 +65,12 @@ export class AuthInterceptor implements HttpInterceptor {
           return EMPTY;
         }
 
+        const campusRequest =
+          req.url.startsWith(environment.apiUrl + '/') &&
+          !/\/auth\/(?:login|refresh)(?:[/?#]|$)/.test(req.url);
         if (
           error.status === 401 &&
-          !this.isRefreshRequest(req) &&
+          campusRequest &&
           !req.context.get(AUTH_REFRESH_RETRIED) &&
           authSvc.getRefreshToken()
         ) {
@@ -86,8 +92,7 @@ export class AuthInterceptor implements HttpInterceptor {
                 refreshError?.status === 401 ||
                 refreshError?.status === 403
               ) {
-                authSvc.clearToken();
-                authSvc.clearRefreshToken();
+                this.expireCampusSession(authSvc);
               }
               return throwError(() => refreshError);
             }),
@@ -107,8 +112,7 @@ export class AuthInterceptor implements HttpInterceptor {
                 if (!newToken) {
                   // Refresh 200 sin access_token: la sesión no puede continuar
                   // y el usuario debe volver a autenticarse.
-                  authSvc.clearToken();
-                  authSvc.clearRefreshToken();
+                  this.expireCampusSession(authSvc);
                   return throwError(() => error);
                 }
                 const newRequest = req.clone({
@@ -126,8 +130,7 @@ export class AuthInterceptor implements HttpInterceptor {
                     if (retryError.status === 401) {
                       // El refresh fue válido pero el reintento sigue sin
                       // autenticar: la sesión no sirve.
-                      authSvc.clearToken();
-                      authSvc.clearRefreshToken();
+                      this.expireCampusSession(authSvc);
                     } else if (retryError.status === 403) {
                       this.manejarForbiddenDeMembresia(
                         retryError,
@@ -141,6 +144,10 @@ export class AuthInterceptor implements HttpInterceptor {
               },
             ),
           );
+        }
+
+        if (error.status === 401 && campusRequest && authToken) {
+          this.expireCampusSession(authSvc);
         }
 
         // 403 de negocio: SOLO el reason estable de membresía recarga el
@@ -164,6 +171,21 @@ export class AuthInterceptor implements HttpInterceptor {
     authToken: string | null,
   ): void {
     if (
+      error.status === 403 &&
+      authToken &&
+      req.method === 'GET' &&
+      req.url.startsWith(environment.apiUrl + '/') &&
+      this.isProfileRequest(req)
+    ) {
+      if (this.privateDestination()?.split(/[?#]/, 1)[0] === '/app/profile') {
+        void this.injector.get(Router).navigate(['/acceso-denegado'], {
+          queryParams: { origen: 'perfil' },
+          replaceUrl: true,
+        });
+      }
+      return;
+    }
+    if (
       error.status !== 403 ||
       !authToken ||
       this.isRefreshRequest(req) ||
@@ -174,6 +196,30 @@ export class AuthInterceptor implements HttpInterceptor {
     const membershipAccess = this.getMembershipAccessService();
     if (membershipAccess.debeGestionar(error)) {
       membershipAccess.handleSuscripcionRequerida();
+    }
+  }
+
+  private privateDestination(): string | null {
+    const router = this.injector.get(Router);
+    const target =
+      router.getCurrentNavigation?.()?.extractedUrl?.toString() ?? router.url;
+    return campusReturnUrl(
+      target === '/'
+        ? window.location.pathname +
+            window.location.search +
+            window.location.hash
+        : target,
+    );
+  }
+
+  private expireCampusSession(auth: AuthService): void {
+    const returnUrl = this.privateDestination();
+    auth.clearToken();
+    if (returnUrl) {
+      void this.injector.get(Router).navigate(['/auth/login'], {
+        queryParams: { returnUrl },
+        replaceUrl: true,
+      });
     }
   }
 

@@ -14,7 +14,7 @@ import {
 } from './callejero-alicante.guard';
 
 describe('callejeroAlicanteGuard', () => {
-  const profileTree = {} as UrlTree;
+  const deniedTree = {} as UrlTree;
 
   async function ejecutar(
     guard: typeof callejeroAlicanteGuard,
@@ -25,7 +25,7 @@ describe('callejeroAlicanteGuard', () => {
         { provide: Store, useValue: { select: jest.fn(() => of(user)) } },
         {
           provide: Router,
-          useValue: { createUrlTree: jest.fn(() => profileTree) },
+          useValue: { createUrlTree: jest.fn(() => deniedTree) },
         },
       ],
     });
@@ -56,13 +56,13 @@ describe('callejeroAlicanteGuard', () => {
     },
   );
 
-  it('redirige al perfil si el alumno no tiene Alicante CPBA', async () => {
+  it('muestra el estado de acceso denegado si el alumno no tiene Alicante CPBA', async () => {
     await expect(
       ejecutar(callejeroAlicanteGuard, {
         rol: Rol.ALUMNO,
         oposiciones: [Oposicion.VALENCIA_AYUNTAMIENTO],
       }),
-    ).resolves.toBe(profileTree);
+    ).resolves.toBe(deniedTree);
   });
 
   it('protege la URL directa de Valencia frente a otra oposición', async () => {
@@ -71,7 +71,7 @@ describe('callejeroAlicanteGuard', () => {
         rol: Rol.ALUMNO,
         oposiciones: [Oposicion.ALICANTE_CPBA],
       }),
-    ).resolves.toBe(profileTree);
+    ).resolves.toBe(deniedTree);
   });
 
   it('permite Valencia mediante una suscripción accesible', async () => {

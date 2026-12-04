@@ -38,7 +38,7 @@ export class SubscriptionGuard implements CanActivate {
               )) || esAdminOSuperior(user?.rol);
 
         if (!hasAccess) {
-          this.router.navigate(['/app/profile']);
+          this.router.navigate(['/acceso-denegado']);
           this.toast.error('No tienes acceso a esta sección');
           return false;
         }

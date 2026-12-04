@@ -17,7 +17,7 @@ function crearCallejeroOposicionGuard(oposicion: Oposicion): CanActivateFn {
       map((user) =>
         puedeAccederCallejero(user, oposicion)
           ? true
-          : router.createUrlTree(['/app/profile']),
+          : router.createUrlTree(['/acceso-denegado']),
       ),
     );
   };

@@ -53,7 +53,5 @@ export const roleGuard: CanActivateFn = (route, state) => {
     return true;
   }
 
-  router.navigate(['/auth']);
-  toast.error('No tiene permiso para acceder a esta ruta');
-  return false;
+  return router.parseUrl('/acceso-denegado');
 };

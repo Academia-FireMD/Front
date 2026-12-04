@@ -9,7 +9,7 @@ import { ModuloApp } from '../shared/models/modulo-app.enum';
  * Frontend ModuloGuard (D12, §5.5).
  *
  * Lee `route.data.modulo: ModuloApp`. Si está OFF y el usuario NO es
- * SUPERADMIN, redirige a `/app/profile` con toast. SUPERADMIN bypassa
+ * SUPERADMIN, redirige a `/acceso-denegado` con toast. SUPERADMIN bypassa
  * (puede entrar a un módulo apagado para diagnosticar).
  *
  * Si la route NO declara `modulo`, no aplica (permite).
@@ -29,6 +29,6 @@ export const moduloGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   if (appConfig.isModuloHabilitado(modulo)) return true;
 
   toast.error('Módulo no disponible');
-  router.navigate(['/app/profile']);
+  router.navigate(['/acceso-denegado']);
   return false;
 };

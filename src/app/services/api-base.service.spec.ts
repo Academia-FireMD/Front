@@ -82,7 +82,7 @@ describe('ApiBaseService — manejo de errores', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('un 401 sin refresh válido sí vuelve al login', async () => {
+  it('un 401 sin refresh válido conserva el estado HTTP para el llamante', async () => {
     const promesa = firstValueFrom(service.cargar());
     httpMock
       .expectOne(`${environment.apiUrl}/test/recurso`)
@@ -91,8 +91,8 @@ describe('ApiBaseService — manejo de errores', () => {
         { status: 401, statusText: 'Unauthorized' },
       );
 
-    await promesa.catch(() => undefined);
-    expect(router.navigate).toHaveBeenCalledWith(['/auth']);
+    await expect(promesa).rejects.toMatchObject({ status: 401 });
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith('Sesión expirada');
   });
 });

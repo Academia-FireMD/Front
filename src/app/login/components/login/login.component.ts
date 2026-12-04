@@ -7,7 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import { AppConfigService } from '../../../services/app-config.service';
 import { AuthService } from '../../../services/auth.service';
 import { AsyncButtonComponent } from '../../../shared/components/async-button/async-button.component';
+import { campusReturnUrl } from '../../../shared/utils/campus-return-url';
 import { SharedModule } from '../../../shared/shared.module';
 
 @Component({
@@ -47,6 +48,7 @@ export class LoginComponent {
     private fb: FormBuilder,
     private auth: AuthService,
     private router: Router,
+    private route: ActivatedRoute,
     private toast: ToastrService,
     private appConfigService: AppConfigService,
   ) {
@@ -74,8 +76,12 @@ export class LoginComponent {
         if (this.mode === 'injected') {
           this.loginCompletado.emit();
         } else {
-          // Continuar con el flujo normal de login
-          this.router.navigate(['app/profile']);
+          const destination = campusReturnUrl(
+            this.route.snapshot.queryParamMap.get('returnUrl'),
+          );
+          await this.router.navigateByUrl(destination ?? '/app/profile', {
+            replaceUrl: true,
+          });
         }
       } catch (error: any) {
         console.error('Login error:', error);

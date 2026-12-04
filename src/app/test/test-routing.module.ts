@@ -367,7 +367,7 @@ const routes: Routes = [
       },
       {
         path: '**',
-        redirectTo: 'realizar-test',
+        redirectTo: '/pagina-no-encontrada',
       },
     ],
   },
@@ -378,7 +378,7 @@ const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'user',
+    redirectTo: '/pagina-no-encontrada',
   },
 ];
 

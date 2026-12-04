@@ -559,7 +559,7 @@ test.describe('Callejero Alicante — acceso por oposición', () => {
 
     await page.goto('/app/callejero/alicante');
 
-    await expect(page).toHaveURL(/\/app\/profile$/);
+    await expect(page).toHaveURL(/\/acceso-denegado$/);
     await expect(
       page.locator('[data-testid="callejero-alicante-iframe"]'),
     ).toHaveCount(0);

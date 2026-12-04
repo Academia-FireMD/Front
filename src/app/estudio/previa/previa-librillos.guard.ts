@@ -20,13 +20,14 @@ export const previaLibrillosGuard: CanActivateFn = () => {
   const sesion = auth.sessionSnapshot();
   const perfil = router.createUrlTree(['/app/profile']);
 
-  if (!config.isModuloHabilitado(ModuloApp.DOCUMENTACION)) return perfil;
+  const denegado = router.createUrlTree(['/acceso-denegado']);
+  if (!config.isModuloHabilitado(ModuloApp.DOCUMENTACION)) return denegado;
 
   return usuarios.getCurrentUser$().pipe(
     timeout(12000),
     map(
       ({ rol }) =>
-        (rol === Rol.ALUMNO && auth.isSessionCurrent(sesion)) || perfil,
+        (rol === Rol.ALUMNO && auth.isSessionCurrent(sesion)) || denegado,
     ),
     catchError(() => of(perfil)),
   );

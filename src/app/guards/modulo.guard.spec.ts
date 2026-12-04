@@ -15,9 +15,7 @@ function setup(rol: string | null, modulosMap: Record<string, boolean>) {
   const router = { navigate: jest.fn() };
   const toast = { error: jest.fn() };
   const appConfig = {
-    isModuloHabilitado: jest.fn(
-      (m: ModuloApp) => modulosMap[m] ?? true,
-    ),
+    isModuloHabilitado: jest.fn((m: ModuloApp) => modulosMap[m] ?? true),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -55,7 +53,7 @@ describe('moduloGuard', () => {
       moduloGuard(makeRoute(ModuloApp.TEST), {} as any),
     );
     expect(result).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/app/profile']);
+    expect(router.navigate).toHaveBeenCalledWith(['/acceso-denegado']);
     expect(toast.error).toHaveBeenCalled();
   });
 

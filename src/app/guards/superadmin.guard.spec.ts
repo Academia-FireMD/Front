@@ -1,57 +1,38 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { ToastrService } from 'ngx-toastr';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { superadminGuard } from './superadmin.guard';
 
-function setup(rol: string | null) {
-  const auth = { decodeToken: jest.fn(() => (rol ? { rol } : null)) };
-  const router = { navigate: jest.fn() };
-  const toast = { error: jest.fn() };
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: AuthService, useValue: auth },
-      { provide: Router, useValue: router },
-      { provide: ToastrService, useValue: toast },
-    ],
-  });
-  return { auth, router, toast };
-}
-
 describe('superadminGuard', () => {
-  it('permite SUPERADMIN', () => {
-    setup('SUPERADMIN');
+  function check(rol: string | null) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { decodeToken: () => (rol ? { rol } : null) },
+        },
+      ],
+    });
     const result = TestBed.runInInjectionContext(() =>
       superadminGuard({} as any, {} as any),
     );
-    expect(result).toBe(true);
-  });
+    return result instanceof UrlTree
+      ? TestBed.inject(Router).serializeUrl(result)
+      : result;
+  }
 
-  it('redirige ADMIN', () => {
-    const { router, toast } = setup('ADMIN');
-    const result = TestBed.runInInjectionContext(() =>
-      superadminGuard({} as any, {} as any),
-    );
-    expect(result).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/app/profile']);
-    expect(toast.error).toHaveBeenCalled();
-  });
-
-  it('redirige ALUMNO', () => {
-    const { router } = setup('ALUMNO');
-    const result = TestBed.runInInjectionContext(() =>
-      superadminGuard({} as any, {} as any),
-    );
-    expect(result).toBe(false);
-    expect(router.navigate).toHaveBeenCalled();
-  });
-
-  it('redirige sin auth', () => {
-    const { router } = setup(null);
-    const result = TestBed.runInInjectionContext(() =>
-      superadminGuard({} as any, {} as any),
-    );
-    expect(result).toBe(false);
-    expect(router.navigate).toHaveBeenCalled();
-  });
+  it('permite SUPERADMIN', () => expect(check('SUPERADMIN')).toBe(true));
+  it.each(['ADMIN', 'ALUMNO'])(
+    'explica el permiso insuficiente a %s',
+    (rol) => {
+      expect(check(rol)).toBe('/acceso-denegado');
+    },
+  );
+  it.each([null, 'SIN_APROBACION'])(
+    'lleva al login sin sesión admitida (%s)',
+    (rol) => {
+      expect(check(rol)).toBe('/auth/login');
+    },
+  );
 });

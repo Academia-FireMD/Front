@@ -1,6 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { isArray } from 'lodash';
 import { ToastrService } from 'ngx-toastr';
 import { catchError, Observable, throwError } from 'rxjs';
@@ -24,7 +23,6 @@ export interface ApiRequestError extends Error {
 export class ApiBaseService {
   protected controllerPrefix = '';
   private _toast?: ToastrService;
-  private _router?: Router;
   protected injector = inject(Injector);
 
   protected get toast(): ToastrService {
@@ -32,13 +30,6 @@ export class ApiBaseService {
       this._toast = this.injector.get(ToastrService);
     }
     return this._toast;
-  }
-
-  protected get router(): Router {
-    if (!this._router) {
-      this._router = this.injector.get(Router);
-    }
-    return this._router;
   }
 
   constructor(protected _http: HttpClient) {}
@@ -131,14 +122,6 @@ export class ApiBaseService {
           ? 'Ocurrió un error interno. Vuelve a intentarlo en unos segundos.'
           : message || 'Ocurrió un error procesando la petición.';
       this.toast.error(toastMessage);
-    }
-
-    // Un 403 NO implica perder la sesión: puede ser una autorización de
-    // negocio (membresía/tier/módulo). El interceptor decide el caso concreto
-    // de SUSCRIPCION_REQUERIDA; el resto se propaga al componente. Solo un 401
-    // sin refresh válido devuelve al login.
-    if (response.status === 401) {
-      this.router.navigate(['/auth']);
     }
 
     const apiError = new Error(message) as ApiRequestError;

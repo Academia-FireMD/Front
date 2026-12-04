@@ -1,6 +1,8 @@
 import { alumnoNavigationGuard } from './guards/alumno-navigation.guard';
 import { NgModule } from '@angular/core';
 import { CanDeactivateFn, RouterModule, Routes } from '@angular/router';
+import { campusSessionGuard } from './guards/campus-session.guard';
+import { NavigationStatusComponent } from './shared/components/navigation-status/navigation-status.component';
 import { roleGuard } from './guards/auth/role.guard';
 import type { EstudioWorkspaceComponent } from './estudio/estudio-workspace.component';
 import type { PreviaLibrillosComponent } from './estudio/previa/previa-librillos.component';
@@ -71,7 +73,9 @@ export const routes: Routes = [
   {
     path: 'app',
     component: LayoutComponent,
+    canActivateChild: [campusSessionGuard],
     children: [
+      { path: '', pathMatch: 'full', redirectTo: 'profile' },
       ...librillosRoutes,
       {
         path: 'profile',
@@ -283,8 +287,22 @@ export const routes: Routes = [
     pathMatch: 'full',
   },
   {
+    path: 'acceso-denegado',
+    component: NavigationStatusComponent,
+    title: 'Acceso denegado',
+    data: { estado: 'denegado' },
+  },
+  {
+    path: 'pagina-no-encontrada',
+    component: NavigationStatusComponent,
+    title: 'Página no encontrada',
+    data: { estado: 'no-encontrada' },
+  },
+  {
     path: '**',
-    redirectTo: 'auth',
+    component: NavigationStatusComponent,
+    title: 'Página no encontrada',
+    data: { estado: 'no-encontrada' },
   },
 ];
 
