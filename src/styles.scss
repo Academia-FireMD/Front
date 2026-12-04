@@ -232,6 +232,16 @@ app-layout .lateral-bar {
     }
   }
 
+  ul:focus-visible .p-menuitem.p-focus:not(:hover) .p-menuitem-link {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+
+    &.router-link-active {
+      background-color: var(--campus-navigation-selected);
+      color: var(--campus-navigation-selected-text);
+    }
+  }
+
   :focus-visible {
     outline-color: var(--navigation-text);
   }
@@ -695,6 +705,7 @@ p-chip {
     app-estudio-workspace,
     .aw-header,
     .campus-surface-card,
+    .alumno-card,
     .p-card,
     .p-dialog,
     .p-panel,

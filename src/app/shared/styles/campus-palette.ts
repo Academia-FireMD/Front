@@ -2,6 +2,7 @@ import { CampusTheme } from '../models/appearance.model';
 import { CampusBrandColors } from '../models/app-config.model';
 
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const CAMPUS_PRIMARY = '#bb292a';
 export const CAMPUS_DARK_GROUND = '#151e2b';
 export const CAMPUS_DARK_SURFACE = '#202b3b';
 
@@ -80,7 +81,7 @@ function hexOr(value: string | null | undefined, fallback: string): string {
 
 export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
   const dark = theme === 'dark';
-  const lightPrimary = hexOr(config.primaryColor, '#bb292a');
+  const lightPrimary = hexOr(config.primaryColor, CAMPUS_PRIMARY);
   const lightSecondary = hexOr(config.secondaryColor, '#004e89');
   const primary = dark
     ? hexOr(config.darkPrimaryColor, lightPrimary)
@@ -130,9 +131,11 @@ export function campusPalette(config: CampusBrandColors, theme: CampusTheme) {
     '--campus-navigation-group': group,
     '--campus-navigation-group-text': readableText(group),
     '--campus-navigation-selected': selected,
-    '--campus-navigation-selected-text': dark
-      ? readableText(selected)
-      : readableText(primary),
+    // El menú claro original usa blanco sobre el rojo aclarado de la academia.
+    '--campus-navigation-selected-text':
+      !dark && primary.toLowerCase() === CAMPUS_PRIMARY
+        ? '#ffffff'
+        : readableText(selected),
     '--campus-navigation-hover-text': colorOn(
       mix(primary, '#000000', 0.2),
       hover,

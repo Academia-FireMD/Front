@@ -96,6 +96,7 @@ app-previa-librillos-pdf {
   }
 
   .barra-pdf {
+    --pdf-acento: var(--campus-card-accent, var(--primary-color));
     display: flex;
     flex-wrap: wrap;
     align-items: center;

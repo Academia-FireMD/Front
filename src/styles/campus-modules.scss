@@ -115,9 +115,26 @@
 @media screen {
   html[data-campus-theme="dark"] {
     --campus-module-success: var(--cursos-callout-exito-fondo);
+    --campus-module-success-hover: color-mix(
+      in srgb,
+      #10b981 20%,
+      var(--surface-card)
+    );
+
     --campus-module-warning: var(--cursos-callout-aviso-fondo);
     --campus-module-error: var(--cursos-callout-peligro-fondo);
     --campus-module-info: var(--cursos-callout-info-fondo);
+    .horarios-rejilla,
+    .horarios-accordion,
+    .notice--error,
+    .notice--conflict {
+      --campus-module-text: var(--campus-card-text);
+      --campus-module-muted: var(--campus-card-muted);
+    }
+    .horarios-rejilla .horario-item:not(.horario-reservado) {
+      --campus-module-text: var(--campus-ground-text);
+    }
+
     app-callejero-app {
       --panel: var(--surface-card);
       --bg: var(--surface-ground);

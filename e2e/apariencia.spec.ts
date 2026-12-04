@@ -241,6 +241,15 @@ test('el hover del menú resalta la fila y conserva el foco, la ruta y el grupo'
   for (const part of [icon, label]) {
     await expect(part).toHaveCSS('color', 'rgb(150, 33, 34)');
   }
+  await group.hover();
+  const lista = menu.getByRole('menu');
+  await lista.press('Home');
+  await expect(users.locator('xpath=ancestor::li[1]')).toHaveClass(/p-focus/);
+  await lista.press('ArrowDown');
+  await expect(modulos.locator('xpath=ancestor::li[1]')).toHaveClass(/p-focus/);
+  await expect(modulos).toHaveAttribute('aria-current', 'page');
+  await expect(modulos).toHaveCSS('background-color', 'rgb(207, 105, 106)');
+  await expect(modulos).toHaveCSS('outline-style', 'solid');
   await page.mouse.move(700, 40);
   await expect(sidebar).toHaveCSS('width', '70px');
 });

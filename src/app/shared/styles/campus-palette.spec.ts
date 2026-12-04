@@ -24,6 +24,21 @@ describe('campusPalette', () => {
     expect(css['--surface-card']).toBe(CAMPUS_DARK_SURFACE);
   });
 
+  it('conserva el menú claro original y ajusta la tinta de las marcas personalizadas', () => {
+    const palette = (primaryColor: string) =>
+      campusPalette({ primaryColor, secondaryColor: '#222222' }, 'light').css;
+    expect(palette('#BB292A')['--campus-navigation-selected-text']).toBe(
+      '#ffffff',
+    );
+    const custom = palette('#4a4a4a');
+    expect(
+      contrastRatio(
+        custom['--campus-navigation-selected-text'],
+        custom['--campus-navigation-selected'],
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each([
     ['#fefefe', '#010101', '#ffffff', '#000000'],
     ['#000000', '#ffffff', '#000000', '#ffffff'],

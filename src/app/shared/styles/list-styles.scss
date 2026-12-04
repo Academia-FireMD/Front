@@ -12,6 +12,11 @@
   line-height: 1.2;
 }
 
+.p-tag.p-tag-success,
+.badge:is(.bg-green-500, .bg-orange-500, .bg-yellow-500, .bg-cyan-600) {
+  color: #171717;
+}
+
 // Estilos base para badges
 .badge {
   padding: 0.2rem 0.4rem;

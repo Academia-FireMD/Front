@@ -580,7 +580,10 @@
                     opacity: 0.8;
 
                     &:hover {
-                      background-color: #c8e6c9;
+                      background-color: var(
+                        --campus-module-success-hover,
+                        #c8e6c9
+                      );
                     }
                   }
 
@@ -758,7 +761,7 @@
           .horario-time {
             font-weight: 500;
             font-size: 0.9rem;
-            color: var(--text-color);
+            color: var(--campus-module-text, var(--text-color));
           }
 
           .badge-disponible,

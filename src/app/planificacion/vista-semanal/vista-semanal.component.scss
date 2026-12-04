@@ -406,7 +406,7 @@
     border: 1px solid var(--surface-border, #ddd);
     border-radius: 8px;
     background: var(--campus-module-surface, #fff);
-    color: var(--primary-color);
+    color: var(--campus-card-accent, var(--primary-color));
     font-size: 1.1rem;
     cursor: pointer;
 
@@ -416,7 +416,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid currentColor;
       outline-offset: 1px;
     }
   }
