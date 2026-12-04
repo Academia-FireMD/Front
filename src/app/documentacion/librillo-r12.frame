@@ -1,0 +1,36 @@
+// El documento aislado solo recibe este adaptador; la sesión permanece en Angular.
+function conectarLibrilloR12(puente) {
+  const call = (accion, alias, payload) => puente.request({op: 'retos', accion, alias, payload});
+  const almacen = {
+    getItem: key => puente.readRaw(String(key)),
+    setItem: (key, value) => { void puente.writeRaw(String(key), String(value)).catch(() => puente.status('limited')); },
+    removeItem: key => { void puente.writeRaw(String(key), null).catch(() => puente.status('limited')); },
+  };
+  const progreso = async args => {
+    puente.status('saving');
+    try { const result = await puente.request(args); puente.status('saved'); return result; }
+    catch (error) { puente.status(error.auth ? 'error' : 'offline'); throw error; }
+  };
+  const social = {
+    pub: p => call('compartir', null, {alias:p.a, at:p.at, j:p.qs.length ? JSON.stringify({qs:p.qs}) : null}),
+    unpub: a => call('compartir', null, {alias:a, at:Date.now(), j:null}),
+    get: async a => { const x = (await call('compartido', a)).compartido; return x && typeof x.j === 'string' ? {...JSON.parse(x.j), a, at:x.at} : null; },
+    res: (a, r) => call('reto', a, r),
+    rank: async a => (await call('ranking', a)).ranking,
+  };
+  return {
+    almacen, social,
+    indice: async () => {
+      const resultado = await progreso({op:'indice'});
+      const sync = puente.rawKeys().find(k => k.endsWith(':sync'));
+      let anterior;
+      try { anterior = JSON.parse(sync ? puente.readRaw(sync) : 'null')?.borrado; } catch {}
+      if (Number.isSafeInteger(anterior) && Number.isSafeInteger(resultado?.borrado) && anterior !== resultado.borrado)
+        await puente.adoptR12(resultado.borrado);
+      return resultado;
+    },
+    leer: async (_doc, nombres) => (await progreso({op:'leer', payload:nombres})).partes,
+    guardar: async (_doc, partes, borrado) => (await progreso({op:'guardar', payload:partes, borrado})).partes,
+    reiniciar: async (_doc, borrado) => puente.resetR12(borrado),
+  };
+}

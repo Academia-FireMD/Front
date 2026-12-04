@@ -4,6 +4,7 @@ import { adaptarLibrillo } from '../documentacion/librillo-adaptador';
 import { RecursoEstudio } from './estudio-api.service';
 import { ConfigFrame } from './estudio-frame-runtime';
 import bridge from './estudio-bridge.frame';
+import librilloR12 from '../documentacion/librillo-r12.frame';
 import { reglasTemaEstudio } from './estudio-tema';
 import {
   LIBRILLO_PRESENTACION,
@@ -19,8 +20,52 @@ export function prepararDocumentoEstudio(
   config: ConfigFrame,
   imagenes: Record<string, string> = {},
 ): string {
-  const documento =
-    recurso.tipo === 'psico' ? adaptarPsico(html) : adaptarLibrillo(html);
+  const esR12 = recurso.tipo === 'librillo' && config.edition === 'R12';
+  let documento = esR12
+    ? html
+    : recurso.tipo === 'psico'
+      ? adaptarPsico(html)
+      : adaptarLibrillo(html);
+  if (esR12) {
+    if (!documento.includes('<!--TF_LIBRILLO_CONFIG:'))
+      throw new Error('Falta el marcador del Librillo R12');
+    const inicio = documento.indexOf('const IMG = {}; let imgDB = null;');
+    const fin = documento.indexOf('async function imgShrink(file)', inicio);
+    if (inicio < 0 || fin < 0)
+      throw new Error('Falta el almacén de imágenes R12');
+    documento =
+      documento.slice(0, inicio) +
+      `
+const IMG = {};
+const imgKey = id => KEY + ':imagen:' + id;
+window.TF_ESTUDIO.rawKeys().filter(k => k.startsWith(KEY + ':imagen:')).forEach(k => { IMG[k.slice((KEY + ':imagen:').length)] = almacenamiento.getItem(k); });
+const IMGREADY = Promise.resolve();
+function imgStore(id, d) { IMG[id] = d; almacenamiento.setItem(imgKey(id), d); }
+function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
+` +
+      documento.slice(fin);
+    const estado = 'if (SY.st === st) return; SY.st = st;';
+    if (!documento.includes(estado))
+      throw new Error('Falta el estado de sincronización R12');
+    documento = documento.replace(
+      estado,
+      `${estado} window.TF_ESTUDIO.status(({local:'ready',ok:'saved',pend:'pending',sync:'saving',off:'offline',auth:'error'})[st] || 'error');`,
+    );
+    const paquete = 'const p = await SOCAD.get(a); if (p) pkSave(p); return p;';
+    if (!documento.includes(paquete))
+      throw new Error('Falta el lector de retos R12');
+    documento = documento.replace(
+      paquete,
+      'const recibido = await SOCAD.get(a); const p = recibido ? normPack(recibido, a) : null; if (p) pkSave(p); return p;',
+    );
+    const arranque = 'syncStart();';
+    if (!documento.includes(arranque))
+      throw new Error('Falta el arranque de sincronización R12');
+    documento = documento.replace(
+      arranque,
+      `window.TF_ESTUDIO.configure({retry:()=>syncRun(true),flush:()=>{flushNote();flushInk();saveNow();saveMeta();void syncRun(false)}}); ${arranque}`,
+    );
+  }
   if (!/<head\s*>/i.test(documento) || !/<\/head\s*>/i.test(documento))
     throw new Error('El visor no recibió un documento completo');
   const params = JSON.stringify(config).replaceAll('<', '\\u003c');
@@ -37,7 +82,7 @@ export function prepararDocumentoEstudio(
       :focus-visible { outline: 2px solid var(--campus-acento); outline-offset: 2px; }
       @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
       ${reglasTemaEstudio()}
-      ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : LIBRILLO_PRESENTACION}
+      ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
     }
   `;
   return (
@@ -58,7 +103,7 @@ export function prepararDocumentoEstudio(
     .replace(
       /<head\s*>/i,
       () =>
-        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
+        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);' : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
     )
     .replace(/<\/head\s*>/i, () => `<style>${css}</style></head>`);
 }

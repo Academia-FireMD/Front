@@ -62,6 +62,7 @@ interface InstanciaEstudio {
   scope: string;
   cancel: Subject<void>;
   edition?: string;
+  contenido?: string;
   objectUrl?: string;
   lastRequest: number;
   flush?: () => void;
@@ -121,6 +122,10 @@ export class EstudioWorkspaceComponent {
     viewChild<ElementRef<HTMLButtonElement>>('volverButton');
   private active?: InstanciaEstudio;
 
+  activeR12() {
+    return this.active?.edition === 'R12';
+  }
+
   readonly documentoPrevia = input<number>();
   get tipo(): RecursoEstudio['tipo'] {
     return this.enPrevia ? 'librillo' : this.route.snapshot.data['recurso'];
@@ -154,14 +159,18 @@ export class EstudioWorkspaceComponent {
   readonly texto = computed(() => {
     if (this.borradorReiniciado())
       return 'Se ha reiniciado el progreso en otra pestaña.';
-    if (this.edicionCambiada()) return 'Hay una nueva edición del documento.';
+    if (this.edicionCambiada())
+      return this.active?.edition === 'R12'
+        ? 'El contenido ha cambiado. Tus cambios locales se conservan; la sincronización está detenida.'
+        : 'Hay una nueva edición del documento.';
     return TEXTO[this.estado()];
   });
   readonly reintentarVisible = computed(
     () =>
-      this.borradorReiniciado() ||
-      this.edicionCambiada() ||
-      ['offline', 'error'].includes(this.estado()),
+      !(this.edicionCambiada() && this.active?.edition === 'R12') &&
+      (this.borradorReiniciado() ||
+        this.edicionCambiada() ||
+        ['offline', 'error'].includes(this.estado())),
   );
   readonly mostrarEstado = computed(
     () =>
@@ -275,11 +284,47 @@ export class EstudioWorkspaceComponent {
           .html(recurso, data.edition)
           .pipe(takeUntil(data.cancel), timeout(15000)),
       );
-      const drafts = await leerBorradores(data.scope, recurso).catch(() => {
+      const drafts: Record<string, string> = await leerBorradores(
+        data.scope,
+        recurso,
+      ).catch(() => {
         if (this.vigente(data)) this.borradorNoDisponible.set(true);
         return {};
       });
       if (!this.vigente(data)) return;
+      if (data.edition === 'R12') {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const revision = doc
+          .querySelector('meta[name="tf-librillo-contenido"]')
+          ?.getAttribute('content');
+        if (!revision || revision.length > 200 || /[\r\n]/.test(revision))
+          throw new Error('Falta la revisión del contenido');
+        data.contenido = revision;
+        const anterior = drafts['r12:contenido'];
+        if (
+          (anterior && anterior !== revision) ||
+          (!anterior && Object.keys(drafts).some((k) => k.startsWith('r12:')))
+        ) {
+          this.edicionCambiada.set(true);
+          this.fallo.set(
+            'El contenido ha cambiado. Tus cambios locales se conservan pendientes de revisión.',
+          );
+          return;
+        } else if (!anterior) {
+          try {
+            await escribirBorrador(
+              data.scope,
+              recurso,
+              'r12:contenido',
+              revision,
+              drafts['reinicio'] ?? null,
+            );
+            drafts['r12:contenido'] = revision;
+          } catch {
+            this.borradorNoDisponible.set(true);
+          }
+        }
+      }
       if (meta) {
         this.titulo.set(meta.titulo);
         this.edicion.set(meta.edicion);
@@ -412,9 +457,21 @@ export class EstudioWorkspaceComponent {
           this.enviar(data, 'reply', { id, status: 400, result: null });
           return;
         }
+        if (
+          data.edition === 'R12' &&
+          this.edicionCambiada() &&
+          op.path !== '/retos'
+        ) {
+          this.enviar(data, 'reply', {
+            id,
+            status: 409,
+            result: { error: 'librillo_contenido_obsoleto' },
+          });
+          return;
+        }
         const result = await firstValueFrom(
           this.api
-            .ejecutar(data.recurso, op, data.edition)
+            .ejecutar(data.recurso, op, data.edition, data.contenido)
             .pipe(takeUntil(data.cancel), timeout(15000)),
         );
         if (data.recurso.tipo === 'psico' && op.path === '/me') {
@@ -462,7 +519,8 @@ export class EstudioWorkspaceComponent {
       response = {
         status,
         result:
-          data.recurso.tipo === 'psico'
+          data.recurso.tipo === 'psico' ||
+          conflicto?.['error'] === 'librillo_contenido_obsoleto'
             ? conflicto
             : nuevoBorrado === null
               ? null

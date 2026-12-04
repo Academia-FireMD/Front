@@ -46,6 +46,7 @@ export class EstudioApiService {
     recurso: RecursoEstudio,
     operacion: OperacionEstudio,
     edicion?: string,
+    contenido?: string,
   ) {
     const params: Record<string, string> = {
       ...(edicion
@@ -61,6 +62,10 @@ export class EstudioApiService {
       {
         body: operacion.body,
         params,
+        headers:
+          contenido && operacion.path !== '/retos'
+            ? { 'X-Librillo-Contenido': contenido }
+            : {},
       },
     );
   }

@@ -62,6 +62,19 @@ function iniciarPuenteEstudio(config) {
     );
     return done;
   }
+  async function adoptarBorradoR12(borrado) {
+    await Promise.all([...writes]);
+    const anterior = drafts.reinicio ?? null;
+    const contenido = drafts['r12:contenido'];
+    const marca = { borrado, pendiente: false };
+    await seguirEscritura(call('draft-reset', { anterior, ...marca, estado: 'null' }));
+    for (const key of Object.keys(drafts)) delete drafts[key];
+    drafts.reinicio = JSON.stringify(marca);
+    if (contenido !== undefined) {
+      drafts['r12:contenido'] = contenido;
+      await seguirEscritura(call('draft', { key: 'r12:contenido', value: contenido, reinicio: drafts.reinicio }));
+    }
+  }
   addEventListener("message", (event) => {
     if (
       event.source !== parent ||
@@ -95,6 +108,22 @@ function iniciarPuenteEstudio(config) {
         return null;
       }
     },
+    readRaw: (key) => drafts['r12:' + key] ?? null,
+    rawKeys: () => Object.keys(drafts).filter(k => k.startsWith('r12:')).map(k => k.slice(4)),
+    writeRaw: (key, value) => {
+      key = 'r12:' + key;
+      if (value === null) delete drafts[key]; else drafts[key] = value;
+      return seguirEscritura(call('draft', { key, value, reinicio: drafts.reinicio ?? null }));
+    },
+    resetR12: async (borrado) => {
+      await Promise.all([...writes]);
+      const resultado = await call('api', { op: 'borrar', borrado });
+      if (!Number.isSafeInteger(resultado?.borrado) || resultado.borrado <= borrado)
+        throw new Error('El perfil no confirmó el borrado');
+      await adoptarBorradoR12(resultado.borrado);
+      return resultado;
+    },
+    adoptR12: adoptarBorradoR12,
     write: (key, value) => {
       const serialized = value === null ? null : JSON.stringify(value);
       if (serialized === null) delete drafts[key];

@@ -77,6 +77,8 @@ export function servidorEstudio() {
     loseNextSave: false,
     loseNextReset: false,
     dinamica: 'R07',
+    contenidoObsoleto: false,
+    contenidoRevision: '',
     modulos: true,
     asistente: false,
     tipoSuscripcion: 'BASIC',
@@ -164,7 +166,10 @@ export function servidorEstudio() {
         ...tema,
         documentos: tema.documentos.map((documento) => ({
           ...documento,
-          librillo: tienePiloto ? documento.librillo : undefined,
+          librillo:
+            tienePiloto && documento.librillo
+              ? { ...documento.librillo, edicion: opciones.dinamica }
+              : undefined,
         })),
       }));
       return json([{ ...curso, temas }]);
@@ -199,19 +204,40 @@ export function servidorEstudio() {
     )
       return json({ message: 'La edición del librillo ha cambiado' }, 409);
     if (endpoint === EDU + '/app') {
-      const html =
-        opciones.dinamica === 'R07'
-          ? librillo
-          : librillo.replace(
-              'const DOC = {',
-              `TXT[1].bloques[0][1] += ' [Edición de QA]';\nconst DOC = {`,
-            );
+      let html =
+        opciones.dinamica === 'R12' && process.env['ESTUDIO_QA_R12_HTML']
+          ? readFileSync(process.env['ESTUDIO_QA_R12_HTML'], 'utf8')
+          : opciones.dinamica === 'R07'
+            ? librillo
+            : librillo.replace(
+                'const DOC = {',
+                `TXT[1].bloques[0][1] += ' [Edición de QA]';\nconst DOC = {`,
+              );
+      if (opciones.dinamica === 'R12' && opciones.contenidoRevision)
+        html = html.replace(
+          /(<meta name="tf-librillo-contenido" content=")[^"]+/,
+          `$1${opciones.contenidoRevision}`,
+        );
       return route.fulfill({
         body: html,
         contentType: 'text/html; charset=utf-8',
       });
     }
     if (opciones.offline) return route.abort('internetdisconnected');
+    if (
+      opciones.dinamica === 'R12' &&
+      [EDU + '/indice', EDU + '/leer', EDU + '/guardar'].includes(endpoint)
+    ) {
+      const html = readFileSync(process.env['ESTUDIO_QA_R12_HTML']!, 'utf8');
+      const revision =
+        opciones.contenidoRevision ||
+        /<meta name="tf-librillo-contenido" content="([^"]+)"/.exec(html)?.[1];
+      if (
+        opciones.contenidoObsoleto ||
+        request.headers()['x-librillo-contenido'] !== revision
+      )
+        return json({ error: 'librillo_contenido_obsoleto' }, 409);
+    }
     if (endpoint === '/psico/me') {
       const reto = (p: Perfil) => ({
         week: SEMANA,

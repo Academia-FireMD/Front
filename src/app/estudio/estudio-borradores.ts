@@ -31,7 +31,7 @@ function draftKey(recurso: RecursoEstudio, key: unknown): key is string {
   if (typeof key !== 'string' || key.length > 200) return false;
   return recurso.tipo === 'psico'
     ? /^(?:practice|pending|week:(?:cv|cam))$/.test(key)
-    : /^(?:estado|sync|[ni]\d{1,20})$/.test(key);
+    : /^(?:estado|sync|[ni]\d{1,20}|r12:[\w.:-]{1,190})$/.test(key);
 }
 
 export function ambitoBorrador(
