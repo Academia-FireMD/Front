@@ -132,11 +132,7 @@ export class AuthInterceptor implements HttpInterceptor {
                       // autenticar: la sesión no sirve.
                       this.expireCampusSession(authSvc);
                     } else if (retryError.status === 403) {
-                      this.manejarForbiddenDeMembresia(
-                        retryError,
-                        req,
-                        newToken,
-                      );
+                      this.handleForbidden(retryError, req, newToken);
                     }
                     return throwError(() => retryError);
                   }),
@@ -150,22 +146,18 @@ export class AuthInterceptor implements HttpInterceptor {
           this.expireCampusSession(authSvc);
         }
 
-        // 403 de negocio: SOLO el reason estable de membresía recarga el
-        // perfil actual y redirige. El resto de 403 se propaga sin tocar la
-        // sesión (nunca son motivo de logout).
-        this.manejarForbiddenDeMembresia(error, req, authToken);
+        this.handleForbidden(error, req, authToken);
 
-        // Si el error no es 401, propaga el error
         return throwError(() => error);
       }),
     );
   }
 
   /**
-   * Aplica el tratamiento del 403 de membresía tanto al request original como
+   * Aplica el tratamiento del 403 tanto al request original como
    * al reintento posterior a un refresh. Nunca limpia tokens por sí mismo.
    */
-  private manejarForbiddenDeMembresia(
+  private handleForbidden(
     error: HttpErrorResponse,
     req: HttpRequest<any>,
     authToken: string | null,
@@ -177,7 +169,7 @@ export class AuthInterceptor implements HttpInterceptor {
       req.url.startsWith(environment.apiUrl + '/') &&
       this.isProfileRequest(req)
     ) {
-      if (this.privateDestination()?.split(/[?#]/, 1)[0] === '/app/profile') {
+      if (this.privateDestination()) {
         void this.injector.get(Router).navigate(['/acceso-denegado'], {
           queryParams: { origen: 'perfil' },
           replaceUrl: true,

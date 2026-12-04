@@ -46,3 +46,28 @@ for (const ruta of [
     await expect(page.getByRole('button', { name: 'Acceder' })).toBeVisible();
   });
 }
+
+test('un perfil rechazado al entrar en otra sección permite cambiar de cuenta', async ({
+  page,
+}) => {
+  await setupAppShellStubs(page);
+  const claims = Buffer.from(
+    JSON.stringify({ sub: 1, rol: 'ALUMNO', exp: 9_999_999_999 }),
+  ).toString('base64url');
+  await page.addInitScript(
+    (token) => sessionStorage.setItem('authToken', token),
+    'x.' + claims + '.x',
+  );
+  await page.route('**/user/profile', (route) =>
+    route.fulfill({ status: 403, json: { message: 'Acceso denegado' } }),
+  );
+  await page.goto('/app/cursos');
+  await expect(
+    page.getByRole('heading', { name: 'No tienes acceso a esta sección' }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => !!sessionStorage.getItem('authToken'))).toBe(
+    true,
+  );
+  await page.getByRole('button', { name: 'Cambiar de cuenta' }).click();
+  await expect(page.getByRole('button', { name: 'Acceder' })).toBeVisible();
+});
