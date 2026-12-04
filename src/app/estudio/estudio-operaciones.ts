@@ -9,6 +9,8 @@ export const REFERENCIA_PSICO = /^[a-z0-9_]{1,24}\.[1-3]\.\d{1,10}$/i;
 const PARTE =
   /^(?:prog|subr|preg|pos|(?:tinta|notas)\d{1,20}|img[a-z0-9]{4,20})$/;
 const ID = /^[\w-]{1,100}$/;
+const MAX_PARTE_R12 = 1_500_000;
+const MAX_LOTE_R12 = 18 * 1024 * 1024;
 
 export function registro(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object') return false;
@@ -54,11 +56,12 @@ function jsonSeguro(value: unknown, maxBytes: number): unknown {
 export function operacionEstudio(
   recurso: RecursoEstudio,
   args: unknown,
+  edicion?: string,
 ): OperacionEstudio | null {
   if (!registro(args)) return null;
   return recurso.tipo === 'psico'
     ? operacionPsico(args)
-    : operacionLibrillo(args);
+    : operacionLibrillo(args, edicion);
 }
 
 function operacionPsico(
@@ -143,9 +146,10 @@ function esPerfil(value: unknown): value is PerfilPsico {
 
 function operacionLibrillo(
   args: Record<string, unknown>,
+  edicion?: string,
 ): OperacionEstudio | null {
   const { op, payload, borrado } = args;
-  if (op === 'retos') return operacionRetos(args);
+  if (op === 'retos') return operacionRetos(args, edicion);
   if (op === 'indice') return { method: 'GET', path: '/indice' };
   if (
     op === 'leer' &&
@@ -177,11 +181,21 @@ function operacionLibrillo(
     if (
       !entero(base) ||
       !entero(at) ||
-      (j !== null && (typeof j !== 'string' || j.length > 1024 * 1024))
+      (j !== null &&
+        (typeof j !== 'string' ||
+          (edicion === 'R12'
+            ? new TextEncoder().encode(j).length > MAX_PARTE_R12
+            : j.length > 1024 * 1024)))
     )
       return null;
     partes[key] = { base, at, j };
   }
+  if (
+    edicion === 'R12' &&
+    new TextEncoder().encode(JSON.stringify({ partes, borrado: generacion }))
+      .length > MAX_LOTE_R12
+  )
+    return null;
   return {
     method: 'POST',
     path: '/guardar',
@@ -192,6 +206,7 @@ function operacionLibrillo(
 // El documento y la identidad proceden exclusivamente del contexto autenticado.
 function operacionRetos(
   args: Record<string, unknown>,
+  edicion?: string,
 ): OperacionEstudio | null {
   const alias = /^[a-z0-9][a-z0-9._-]{1,18}[a-z0-9]$/;
   const accion = args['accion'];
@@ -208,7 +223,11 @@ function operacionRetos(
     if (
       !texto(autor, alias) ||
       !entero(at) ||
-      (j !== null && (typeof j !== 'string' || j.length > 1024 * 1024))
+      (j !== null &&
+        (typeof j !== 'string' ||
+          (edicion === 'R12'
+            ? new TextEncoder().encode(j).length > MAX_PARTE_R12
+            : j.length > 1024 * 1024)))
     )
       return null;
     return {

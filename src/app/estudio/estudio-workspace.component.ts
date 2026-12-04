@@ -31,6 +31,7 @@ import { AuthSessionSnapshot } from '../services/auth-session.service';
 import { AuthService } from '../services/auth.service';
 import {
   ambitoBorrador,
+  activarR12DesdeR07,
   BorradorReiniciado,
   escribirBorrador,
   leerBorradores,
@@ -327,16 +328,71 @@ export class EstudioWorkspaceComponent {
           return;
         } else if (!anterior) {
           try {
-            await escribirBorrador(
+            await activarR12DesdeR07(
               data.scope,
-              recurso,
-              'r12:contenido',
               revision,
               drafts['reinicio'] ?? null,
             );
-            drafts['r12:contenido'] = revision;
-          } catch {
+            drafts = await leerBorradores(data.scope, recurso);
+          } catch (error) {
+            if (error instanceof BorradorReiniciado) throw error;
             this.borradorNoDisponible.set(true);
+            if (
+              Object.keys(drafts).some((k) =>
+                /^(?:estado|sync|[ni]\d{1,20})$/.test(k),
+              )
+            )
+              throw error;
+          }
+        }
+        // Un borrado iniciado sin red debe alcanzar el servidor antes de leer
+        // el progreso de la nueva edición o podrían reaparecer datos borrados.
+        let marca: { borrado?: unknown; pendiente?: unknown } = {};
+        try {
+          marca = JSON.parse(drafts['reinicio'] ?? '{}');
+        } catch {}
+        if (marca.pendiente === true) {
+          const borrado = marca.borrado;
+          if (
+            typeof borrado !== 'number' ||
+            !Number.isSafeInteger(borrado) ||
+            borrado < 0
+          )
+            throw new Error('Generación de borrado inválida');
+          try {
+            const resultado = await firstValueFrom(
+              this.api
+                .ejecutar(
+                  recurso,
+                  {
+                    method: 'POST',
+                    path: '/guardar',
+                    body: { borrar: true, borrado },
+                  },
+                  data.edition,
+                  revision,
+                )
+                .pipe(takeUntil(data.cancel), timeout(15000)),
+            );
+            if (
+              !registro(resultado) ||
+              !Number.isSafeInteger(resultado['borrado']) ||
+              (resultado['borrado'] as number) <= borrado
+            )
+              throw new Error('Reinicio inválido');
+            await reiniciarBorradoresLibrillo(
+              data.scope,
+              drafts['reinicio'] ?? null,
+              resultado['borrado'],
+              false,
+              undefined,
+            );
+            drafts = await leerBorradores(data.scope, recurso);
+          } catch {
+            this.fallo.set(
+              'Hay un borrado pendiente. Conecta el dispositivo y vuelve a intentarlo.',
+            );
+            return;
           }
         }
         const recuperaciones = await leerRecuperacionesR12(data.scope).catch(
@@ -375,7 +431,7 @@ export class EstudioWorkspaceComponent {
           ? '#' + fragment
           : '';
       data.objectUrl = URL.createObjectURL(
-        new Blob([page], { type: 'text/html' }),
+        new Blob([page], { type: 'text/html;charset=utf-8' }),
       );
       this.url.set(
         this.sanitizer.bypassSecurityTrustResourceUrl(data.objectUrl + q),
@@ -396,12 +452,17 @@ export class EstudioWorkspaceComponent {
     const textos: string[] = [];
     for (const [clave, valor] of Object.entries(recuperacion.datos)) {
       try {
-        const dato = JSON.parse(valor);
-        if (/:n\d+$/.test(clave) && Array.isArray(dato.t))
+        let dato = JSON.parse(valor);
+        if (typeof dato === 'string') dato = JSON.parse(dato);
+        if (/:n-?\d+$/.test(clave) && Array.isArray(dato.t))
           for (const nota of dato.t)
             if (typeof nota?.x === 'string' && nota.x.trim())
               textos.push(nota.x);
-        if (clave.endsWith(':r12') && dato && typeof dato === 'object') {
+        if (
+          (clave.endsWith(':r12') || clave === 'r07:estado') &&
+          dato &&
+          typeof dato === 'object'
+        ) {
           for (const q of [
             ...(Array.isArray(dato.myq) ? dato.myq : []),
             ...(Array.isArray(dato.myc) ? dato.myc : []),
@@ -520,7 +581,7 @@ export class EstudioWorkspaceComponent {
         }
         response = { status: 204, result: null };
       } else {
-        const op = operacionEstudio(data.recurso, args);
+        const op = operacionEstudio(data.recurso, args, data.edition);
         if (!op) {
           this.enviar(data, 'reply', { id, status: 400, result: null });
           return;

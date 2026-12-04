@@ -14,6 +14,76 @@ export interface RecuperacionR12 {
   pendiente: boolean;
 }
 
+// La primera apertura archiva el trabajo R07 sin mezclarlo con la edición
+// nueva. La marca impide que una pestaña antigua escriba tras la copia.
+export async function activarR12DesdeR07(
+  ambito: string,
+  revision: string,
+  marcaAnterior: string | null,
+): Promise<void> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(TABLE, 'readwrite');
+    const store = tx.objectStore(TABLE);
+    let fallo: Error | undefined;
+    const datos: Record<string, string> = {};
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(fallo ?? tx.error);
+    tx.onerror = () => reject(fallo ?? tx.error);
+    const marca = store.get(ambito + REINICIO);
+    marca.onsuccess = () => {
+      if ((marca.result ?? null) !== marcaAnterior) {
+        fallo = new BorradorReiniciado();
+        tx.abort();
+        return;
+      }
+      const actual = store.get(ambito + 'r12:contenido');
+      actual.onsuccess = () => {
+        if (actual.result !== undefined) {
+          fallo = new BorradorReiniciado();
+          tx.abort();
+          return;
+        }
+        const cursor = store.openCursor(
+          IDBKeyRange.bound(ambito, ambito + '\uffff'),
+        );
+        cursor.onsuccess = () => {
+          const fila = cursor.result;
+          if (fila) {
+            const clave = String(fila.key).slice(ambito.length);
+            if (
+              /^(?:estado|sync|[ni]\d{1,20})$/.test(clave) &&
+              typeof fila.value === 'string'
+            )
+              datos['r07:' + clave] = fila.value;
+            fila.continue();
+            return;
+          }
+          if (Object.keys(datos).length) {
+            store.put(
+              { revision: 'R07', fecha: Date.now(), datos, pendiente: true },
+              ambito + 'recuperacion:' + crypto.randomUUID(),
+            );
+            let anterior: Record<string, unknown> = {};
+            try {
+              anterior = JSON.parse(marcaAnterior ?? '{}');
+            } catch {}
+            store.put(
+              JSON.stringify({
+                borrado: anterior['borrado'] ?? 0,
+                pendiente: anterior['pendiente'] === true,
+                contenido: crypto.randomUUID().slice(0, 8),
+              }),
+              ambito + REINICIO,
+            );
+          }
+          store.put(revision, ambito + 'r12:contenido');
+        };
+      };
+    };
+  });
+}
+
 // Archiva y cerca la generación anterior en una sola transacción: otra pestaña
 // con la revisión anterior no puede volver a escribir en el espacio activo.
 export async function cambiarRevisionR12(
@@ -60,13 +130,16 @@ export async function cambiarRevisionR12(
         resultado = { revision: anterior, fecha: Date.now(), datos, pendiente };
         store.put(resultado, ambito + 'recuperacion:' + crypto.randomUUID());
         let generacion = 0;
+        let reinicioPendiente = false;
         try {
-          generacion = JSON.parse(marcaAnterior ?? '{}').borrado ?? 0;
+          const marca = JSON.parse(marcaAnterior ?? '{}');
+          generacion = marca.borrado ?? 0;
+          reinicioPendiente = marca.pendiente === true;
         } catch {}
         store.put(
           JSON.stringify({
             borrado: generacion,
-            pendiente: false,
+            pendiente: reinicioPendiente,
             contenido: crypto.randomUUID().slice(0, 8),
           }),
           ambito + REINICIO,
@@ -172,7 +245,11 @@ export async function escribirBorrador(
   if (
     !draftKey(recurso, key) ||
     (value !== null &&
-      (typeof value !== 'string' || value.length > 2 * 1024 * 1024)) ||
+      (typeof value !== 'string' ||
+        value.length >
+          (typeof key === 'string' && key.startsWith('r12:') ? 20 : 2) *
+            1024 *
+            1024)) ||
     (recurso.tipo === 'librillo' && marca === undefined)
   ) {
     throw new Error('Borrador inválido');

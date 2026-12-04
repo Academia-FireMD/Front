@@ -1,8 +1,12 @@
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { TextEncoder } = require("node:util");
 
 const script = readFileSync(join(__dirname, "librillo-r12.frame"), "utf8");
-const conectar = new Function(script + "\nreturn conectarLibrilloR12;")();
+const conectar = new Function(
+  "TextEncoder",
+  script + "\nreturn conectarLibrilloR12;",
+)(TextEncoder);
 
 test("el adaptador envía las cinco operaciones sociales sin identidad ni documento", async () => {
   const request = jest.fn(async ({ accion }) =>
@@ -46,4 +50,58 @@ test("el adaptador envía las cinco operaciones sociales sin identidad ni docume
   expect(await config.social.rank("ana.r")).toEqual([
     { alias: "ana.r", nota: 8 },
   ]);
+});
+
+test("una parte sobredimensionada no impide guardar las demás y se trocean los lotes", async () => {
+  const enviados = [];
+  const puente = {
+    status: jest.fn(),
+    request: jest.fn(async (args) => {
+      enviados.push(args);
+      return {
+        partes: Object.fromEntries(
+          Object.keys(args.payload).map((k) => [k, { ok: true, at: 1 }]),
+        ),
+      };
+    }),
+  };
+  const config = conectar(puente);
+  const valida = '{"n":"' + "á".repeat(650_000) + '"}';
+  const exceso = '{"n":"' + "á".repeat(750_000) + '"}';
+  expect(Buffer.byteLength(valida)).toBeGreaterThan(1024 * 1024);
+  const partes = Object.fromEntries(
+    Array.from({ length: 5 }, (_, i) => [
+      `notas${i}`,
+      { base: 0, at: 1, j: valida },
+    ]),
+  );
+  partes.notas9 = { base: 0, at: 1, j: exceso };
+  const respuesta = await config.guardar("ignorado", partes, 2);
+  expect(enviados).toHaveLength(2);
+  expect(respuesta.notas9).toEqual({ ok: false, big: true });
+  for (let i = 0; i < 5; i++)
+    expect(respuesta[`notas${i}`]).toEqual({ ok: true, at: 1 });
+  expect(enviados.every((x) => !("notas9" in x.payload))).toBe(true);
+  expect(enviados.every((x) => x.borrado === 2)).toBe(true);
+});
+
+test("un paquete social excesivo devuelve big sin enviar una petición incompleta", async () => {
+  const request = jest.fn(async () => ({ ok: true }));
+  const config = conectar({ request });
+  expect(
+    await config.social.pub({
+      a: "ana.r",
+      at: 1,
+      qs: [{ q: "é".repeat(650_000) }],
+    }),
+  ).toEqual({ ok: true });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(
+    await config.social.pub({
+      a: "ana.r",
+      at: 1,
+      qs: [{ q: "é".repeat(750_000) }],
+    }),
+  ).toEqual({ ok: false, big: true });
+  expect(request).toHaveBeenCalledTimes(1);
 });

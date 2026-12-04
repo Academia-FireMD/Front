@@ -1,6 +1,7 @@
 import { FUENTE_PLATAFORMA } from '../cursos/ui/hidraulica-presentacion.util';
 import { adaptarPsico } from '../psicotecnicos/psico-adaptador';
 import { adaptarLibrillo } from '../documentacion/librillo-adaptador';
+import { sustituir } from './estudio-documento.util';
 import { RecursoEstudio } from './estudio-api.service';
 import { ConfigFrame } from './estudio-frame-runtime';
 import bridge from './estudio-bridge.frame';
@@ -54,7 +55,59 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       throw new Error('Falta el estado de sincronización R12');
     documento = documento.replace(
       estado,
-      `${estado} window.TF_ESTUDIO.status(({local:'ready',ok:'saved',pend:'pending',sync:'saving',off:'offline',auth:'error'})[st] || 'error'); void window.TF_ESTUDIO.writeRaw('pendiente', st === 'ok' ? '0' : '1').catch(()=>window.TF_ESTUDIO.status('limited'));`,
+      `${estado} window.TF_ESTUDIO.status(({local:'ready',ok:SY.big?'limited':'saved',pend:'pending',sync:'saving',off:'offline',auth:'error'})[st] || 'error'); void window.TF_ESTUDIO.writeRaw('pendiente', st === 'ok' && !SY.big ? '0' : '1').catch(()=>window.TF_ESTUDIO.status('limited'));`,
+    );
+    // Las partes grandes permanecen en el dispositivo y se reintentan cuando
+    // cambian, sin bloquear las demás ni marcar el perfil como sincronizado.
+    documento = sustituir(
+      documento,
+      "['at', 'bj', 'hb'].forEach",
+      "['at', 'bj', 'hb', 'big'].forEach",
+    );
+    documento = sustituir(
+      documento,
+      'const syncPending = ',
+      'const enviable = n => partDirty(n) && obj(SY.meta.big)[n] !== hsh(partGet(n));\nconst syncPending = ',
+    );
+    documento = sustituir(
+      documento,
+      'SY.meta.dirty.length > 0',
+      'SY.meta.dirty.some(n => parteDelDocumento(n) && enviable(n))',
+    );
+    documento = sustituir(
+      documento,
+      'MAINP.some(partDirty)',
+      'MAINP.some(enviable)',
+    );
+    documento = sustituir(
+      documento,
+      'MAINP.forEach(n => { if (partDirty(n)) add(n); });',
+      'MAINP.forEach(n => { if (enviable(n)) add(n); });',
+    );
+    documento = sustituir(
+      documento,
+      'if (parteDelDocumento(n)) add(n); else undirty(n);',
+      'if (!parteDelDocumento(n)) undirty(n); else if (enviable(n)) add(n);',
+    );
+    documento = sustituir(
+      documento,
+      'let conflict = false; SY.big = false;',
+      'let conflict = false;',
+    );
+    documento = sustituir(
+      documento,
+      'if (r.ok) {\n      if (out[n].j',
+      'if (r.ok) {\n      delete M.big[n];\n      if (out[n].j',
+    );
+    documento = sustituir(
+      documento,
+      'SY.big = true; undirty(n);',
+      'M.big[n] = hsh(sent[n]);',
+    );
+    documento = sustituir(
+      documento,
+      'saveMeta(); SY.busy = false;',
+      'SY.big = Object.keys(obj(SY.meta.big)).some(n => parteDelDocumento(n) && partDirty(n) && SY.meta.big[n] === hsh(partGet(n)));\n  saveMeta(); SY.busy = false;',
     );
     const paquete = 'const p = await SOCAD.get(a); if (p) pkSave(p); return p;';
     if (!documento.includes(paquete))

@@ -1,5 +1,6 @@
 // El documento aislado solo recibe este adaptador; la sesión permanece en Angular.
 function conectarLibrilloR12(puente) {
+  const encoder = new TextEncoder(), limite = 1500000, limiteLote = 6000000;
   const call = (accion, alias, payload) => puente.request({op: 'retos', accion, alias, payload});
   const almacen = {
     getItem: key => puente.readRaw(String(key)),
@@ -12,7 +13,12 @@ function conectarLibrilloR12(puente) {
     catch (error) { puente.status(error.auth ? 'error' : 'offline'); throw error; }
   };
   const social = {
-    pub: p => call('compartir', null, {alias:p.a, at:p.at, j:p.qs.length ? JSON.stringify({qs:p.qs}) : null}),
+    pub: p => {
+      const j = p.qs.length ? JSON.stringify({qs:p.qs}) : null;
+      return j !== null && encoder.encode(j).length > limite
+        ? Promise.resolve({ok:false, big:true})
+        : call('compartir', null, {alias:p.a, at:p.at, j});
+    },
     unpub: a => call('compartir', null, {alias:a, at:Date.now(), j:null}),
     get: async a => { const x = (await call('compartido', a)).compartido; return x && typeof x.j === 'string' ? {...JSON.parse(x.j), a, at:x.at} : null; },
     res: (a, r) => call('reto', a, r),
@@ -30,7 +36,22 @@ function conectarLibrilloR12(puente) {
       return resultado;
     },
     leer: async (_doc, nombres) => (await progreso({op:'leer', payload:nombres})).partes,
-    guardar: async (_doc, partes, borrado) => (await progreso({op:'guardar', payload:partes, borrado})).partes,
+    guardar: async (_doc, partes, borrado) => {
+      const resultado = {}; let lote = {}, tamano = 0, cantidad = 0;
+      const enviar = async () => {
+        if (cantidad) Object.assign(resultado, (await progreso({op:'guardar', payload:lote, borrado})).partes);
+        lote = {}; tamano = 0; cantidad = 0;
+      };
+      for (const [nombre, parte] of Object.entries(partes)) {
+        if (typeof parte.j === 'string' && encoder.encode(parte.j).length > limite) {
+          resultado[nombre] = {ok:false, big:true}; continue;
+        }
+        const peso = encoder.encode(JSON.stringify(parte)).length + nombre.length + 8;
+        if (cantidad && (cantidad >= 40 || tamano + peso > limiteLote)) await enviar();
+        lote[nombre] = parte; tamano += peso; cantidad++;
+      }
+      await enviar(); return resultado;
+    },
     reiniciar: async (_doc, borrado) => puente.resetR12(borrado),
   };
 }
