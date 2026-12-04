@@ -39,6 +39,7 @@ const routes: Routes = [
     },
   },
 
+  { path: 'user-dashboard', pathMatch: 'full', redirectTo: 'user' },
   {
     path: 'user',
     component: UserDashboardComponent,
