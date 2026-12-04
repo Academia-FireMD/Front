@@ -16,6 +16,7 @@ export interface EstadoBiblioteca {
   scroll: number;
   foco: string;
   ramasAbiertas: readonly string[];
+  oposicion?: string;
   ramasCerradasConBusqueda?: readonly string[];
   // Las entradas de historial anteriores al cambio usaban este campo.
   ramasCerradasConFiltro?: readonly string[];

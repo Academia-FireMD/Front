@@ -99,3 +99,36 @@
     sincronizar.
   </p>
 }
+@if (recuperaciones().length) {
+  <aside class="visor-aviso" aria-label="Trabajo de una revisión anterior">
+    <p>
+      Hay trabajo local de una revisión anterior. Puedes consultar su texto y
+      copiar lo que siga siendo aplicable.
+    </p>
+    <button
+      type="button"
+      (click)="mostrarRecuperacion.set(!mostrarRecuperacion())"
+    >
+      {{
+        mostrarRecuperacion()
+          ? "Ocultar trabajo anterior"
+          : "Recuperar trabajo anterior"
+      }}
+    </button>
+    @if (mostrarRecuperacion()) {
+      <p>
+        La tinta, las imágenes y las respuestas anteriores se conservan en la
+        copia descargable. No se asignan automáticamente al texto nuevo.
+      </p>
+      @for (copia of recuperaciones(); track copia.fecha) {
+        <p>Guardado {{ copia.fecha | date: "short" }}</p>
+        @for (texto of textosRecuperables(copia); track $index) {
+          <blockquote>{{ texto }}</blockquote>
+        }
+        <button type="button" (click)="descargarRecuperacion(copia)">
+          Descargar copia del trabajo personal
+        </button>
+      }
+    }
+  </aside>
+}

@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
 import { AppearanceToggleComponent } from '../shared/components/appearance-toggle/appearance-toggle.component';
 import { ButtonModule } from 'primeng/button';
 import { aparienciaEstudio, imagenesPerfilEstudio } from './estudio-tema';
@@ -35,6 +35,9 @@ import {
   escribirBorrador,
   leerBorradores,
   reiniciarBorradoresLibrillo,
+  cambiarRevisionR12,
+  leerRecuperacionesR12,
+  RecuperacionR12,
 } from './estudio-borradores';
 import { RecursoEstudio, EstudioApiService } from './estudio-api.service';
 import { prepararDocumentoEstudio } from './estudio-documento';
@@ -94,7 +97,7 @@ const TEXTO: Record<EstadoEstudio, string> = {
 @Component({
   selector: 'app-estudio-workspace',
   standalone: true,
-  imports: [ButtonModule, AppearanceToggleComponent],
+  imports: [ButtonModule, AppearanceToggleComponent, DatePipe],
   templateUrl: './estudio-workspace.component.html',
   styleUrl: './estudio-workspace.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -148,6 +151,8 @@ export class EstudioWorkspaceComponent {
   readonly borradorNoDisponible = signal(false);
   readonly borradorReiniciado = signal(false);
   readonly saliendo = signal(false);
+  readonly recuperaciones = signal<RecuperacionR12[]>([]);
+  readonly mostrarRecuperacion = signal(false);
   private readonly progreso = signal<EstadoEstudio>('loading');
   private readonly reto = signal<EstadoEstudio>('ready');
   readonly estado = computed(
@@ -229,6 +234,8 @@ export class EstudioWorkspaceComponent {
     this.reto.set('ready');
     this.borradorNoDisponible.set(false);
     this.borradorReiniciado.set(false);
+    this.recuperaciones.set([]);
+    this.mostrarRecuperacion.set(false);
     const session = this.auth.sessionSnapshot();
     const userId = usuarioIdDeSubject(session.sub);
     if (!session.authenticated || userId === null) {
@@ -284,7 +291,7 @@ export class EstudioWorkspaceComponent {
           .html(recurso, data.edition)
           .pipe(takeUntil(data.cancel), timeout(15000)),
       );
-      const drafts: Record<string, string> = await leerBorradores(
+      let drafts: Record<string, string> = await leerBorradores(
         data.scope,
         recurso,
       ).catch(() => {
@@ -301,13 +308,21 @@ export class EstudioWorkspaceComponent {
           throw new Error('Falta la revisión del contenido');
         data.contenido = revision;
         const anterior = drafts['r12:contenido'];
-        if (
-          (anterior && anterior !== revision) ||
-          (!anterior && Object.keys(drafts).some((k) => k.startsWith('r12:')))
+        if (anterior && anterior !== revision) {
+          await cambiarRevisionR12(
+            data.scope,
+            anterior,
+            revision,
+            drafts['reinicio'] ?? null,
+          );
+          drafts = await leerBorradores(data.scope, recurso);
+        } else if (
+          !anterior &&
+          Object.keys(drafts).some((k) => k.startsWith('r12:'))
         ) {
           this.edicionCambiada.set(true);
           this.fallo.set(
-            'El contenido ha cambiado. Tus cambios locales se conservan pendientes de revisión.',
+            'No se puede identificar la revisión de los cambios locales. Se conservan para su recuperación.',
           );
           return;
         } else if (!anterior) {
@@ -324,6 +339,14 @@ export class EstudioWorkspaceComponent {
             this.borradorNoDisponible.set(true);
           }
         }
+        const recuperaciones = await leerRecuperacionesR12(data.scope).catch(
+          () => {
+            this.borradorNoDisponible.set(true);
+            return [];
+          },
+        );
+        if (!this.vigente(data)) return;
+        this.recuperaciones.set(recuperaciones.filter((r) => r.pendiente));
       }
       if (meta) {
         this.titulo.set(meta.titulo);
@@ -367,6 +390,51 @@ export class EstudioWorkspaceComponent {
           : 'No se pudo abrir el visor. Vuelve a intentarlo.',
       );
     }
+  }
+
+  textosRecuperables(recuperacion: RecuperacionR12): string[] {
+    const textos: string[] = [];
+    for (const [clave, valor] of Object.entries(recuperacion.datos)) {
+      try {
+        const dato = JSON.parse(valor);
+        if (/:n\d+$/.test(clave) && Array.isArray(dato.t))
+          for (const nota of dato.t)
+            if (typeof nota?.x === 'string' && nota.x.trim())
+              textos.push(nota.x);
+        if (clave.endsWith(':r12') && dato && typeof dato === 'object') {
+          for (const q of [
+            ...(Array.isArray(dato.myq) ? dato.myq : []),
+            ...(Array.isArray(dato.myc) ? dato.myc : []),
+          ])
+            if (typeof q?.q === 'string' && q.q.trim())
+              textos.push(
+                [q.q, q.c, ...(Array.isArray(q.o) ? q.o : [])]
+                  .filter((v) => typeof v === 'string' && v.trim())
+                  .join('\n'),
+              );
+            else if (typeof q?.f === 'string' && q.f.trim())
+              textos.push(
+                [q.f, q.r, q.n]
+                  .filter((v) => typeof v === 'string' && v.trim())
+                  .join('\n'),
+              );
+        }
+      } catch {
+        /* Claves no textuales se conservan en el archivo. */
+      }
+    }
+    return textos;
+  }
+
+  descargarRecuperacion(recuperacion: RecuperacionR12) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(recuperacion)], { type: 'application/json' }),
+    );
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = 'trabajo-personal-librillo.json';
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private vigente(data: InstanciaEstudio) {

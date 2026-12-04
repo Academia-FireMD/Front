@@ -286,7 +286,10 @@ describe('Documentación administrativa con paginación compartida', () => {
         ConfirmationService,
         {
           provide: DocumentosService,
-          useValue: { getDocumentosPublicos$: listar },
+          useValue: {
+            getDocumentosPublicos$: listar,
+            getDocumentosAdministracion$: listar,
+          },
         },
         {
           provide: AppConfigService,

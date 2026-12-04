@@ -57,8 +57,8 @@ export class DocumentosDelTemaComponent {
   tieneEdicion(documento: DocumentoTemario) {
     return (
       this.librillosActivos() &&
-      documento.isDownloadable &&
-      !!documento.librillo
+      !!documento.librillo &&
+      (documento.isDownloadable || documento.librillo.edicion === 'R12')
     );
   }
 

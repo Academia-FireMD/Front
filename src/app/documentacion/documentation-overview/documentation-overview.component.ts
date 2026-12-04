@@ -95,6 +95,12 @@ export class DocumentationOverviewComponent
       /\.pdf(?:$|[?#])/i.test(documento.fileName || documento.url)
     );
   }
+  puedeEditarR12(documento: Documento) {
+    return (
+      this.appConfig.isModuloHabilitado(ModuloApp.DOCUMENTACION) &&
+      documento.librillo?.edicion === 'R12'
+    );
+  }
   public editarDocumentoForm = this.fb.group({
     identificador: ['', Validators.required],
     descripcion: [''],
@@ -253,7 +259,8 @@ export class DocumentationOverviewComponent
   }
 
   private getDocumentacion(pagination: PaginationFilter) {
-    if (this.listaAdmin) return this.service.getDocumentosPublicos$(pagination);
+    if (this.listaAdmin)
+      return this.service.getDocumentosAdministracion$(pagination);
     return combineLatest([
       this.activatedRoute.data,
       this.activatedRoute.queryParams,

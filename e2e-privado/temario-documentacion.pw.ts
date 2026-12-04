@@ -73,24 +73,27 @@ async function prepararAdmin(context: BrowserContext) {
   await page.route('**/tema/get-temas', (route) =>
     route.fulfill({ json: [tema(backend.TEMA)] }),
   );
-  await page.route('**/documentos/publicos', async (route) => {
-    const consulta = route.request().postDataJSON();
-    consultas.push(consulta);
-    const { take, skip, searchTerm, where } = consulta;
-    const datos = catalogo.filter(
-      (doc) =>
-        (!where?.id || where.id === doc.id) &&
-        (!where?.isLocked || doc.isLocked) &&
-        (!where?.requireWatermark || doc.requireWatermark) &&
-        doc.identificador.toLowerCase().includes(searchTerm.toLowerCase()),
-    );
-    await route.fulfill({
-      json: {
-        data: datos.slice(skip, skip + take),
-        pagination: { count: datos.length, take, skip, searchTerm },
-      },
-    });
-  });
+  await page.route(
+    /\/documentos\/(?:publicos|administracion)$/,
+    async (route) => {
+      const consulta = route.request().postDataJSON();
+      consultas.push(consulta);
+      const { take, skip, searchTerm, where } = consulta;
+      const datos = catalogo.filter(
+        (doc) =>
+          (!where?.id || where.id === doc.id) &&
+          (!where?.isLocked || doc.isLocked) &&
+          (!where?.requireWatermark || doc.requireWatermark) &&
+          doc.identificador.toLowerCase().includes(searchTerm.toLowerCase()),
+      );
+      await route.fulfill({
+        json: {
+          data: datos.slice(skip, skip + take),
+          pagination: { count: datos.length, take, skip, searchTerm },
+        },
+      });
+    },
+  );
   await page.route('**/documentos/download/*', (route) => {
     acciones.descargasDeFila++;
     return route.fulfill({

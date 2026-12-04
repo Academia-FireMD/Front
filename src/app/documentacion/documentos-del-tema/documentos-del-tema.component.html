@@ -24,7 +24,7 @@
     <div class="documento-item" [class.locked-document]="doc.isLocked">
       <ng-template #info>
         <span class="doc-name">
-          @if (modoTemario() && doc.isDownloadable) {
+          @if (modoTemario() && (doc.isDownloadable || edicionDisponible)) {
             <i
               class="pi doc-icono"
               [class.pi-book]="edicionDisponible"
@@ -40,9 +40,11 @@
               [class.text-orange-500]="doc.isDownloadable"
               [class.text-red-500]="!doc.isDownloadable"
               [pTooltip]="
-                doc.isDownloadable
-                  ? 'Documento premium - Puedes descargarlo'
-                  : 'Documento premium - Requiere suscripción PREMIUM o ADVANCED'
+                edicionDisponible && !doc.isDownloadable
+                  ? 'Edición interactiva disponible'
+                  : doc.isDownloadable
+                    ? 'Documento premium - Puedes descargarlo'
+                    : 'Documento premium - Requiere suscripción PREMIUM o ADVANCED'
               "
             ></i>
           }
@@ -74,9 +76,11 @@
             contexto.tema.etiqueta
           }}</span>
         }
-        @if (doc.isLocked && !doc.isDownloadable) {
+        @if (doc.isLocked && !doc.isDownloadable && !edicionDisponible) {
           <span class="doc-desc">Requiere suscripción Premium o Advanced</span>
-        } @else if (modoTemario() && !doc.isDownloadable) {
+        } @else if (
+          modoTemario() && !doc.isDownloadable && !edicionDisponible
+        ) {
           <span class="doc-desc">Documento bloqueado</span>
         }
       </ng-template>
@@ -88,7 +92,7 @@
             (doc.isNew ? " biblioteca-nuevo-" + doc.id : "") +
             (doc.isLocked ? " biblioteca-premium-" + doc.id : "")
           : null;
-      @if (modoTemario() && !doc.isDownloadable) {
+      @if (modoTemario() && !doc.isDownloadable && !edicionDisponible) {
         <div class="doc-info" [id]="identificador" tabindex="-1">
           <ng-container [ngTemplateOutlet]="info" />
         </div>
@@ -136,7 +140,7 @@
               <span>Abrir edición interactiva</span>
             </a>
           }
-          @if (modoTemario()) {
+          @if (modoTemario() && (doc.isDownloadable || !edicionDisponible)) {
             <button
               pButton
               type="button"
@@ -149,7 +153,7 @@
               <i class="pi pi-download" aria-hidden="true"></i>
               <span class="etiqueta-descarga">Descargar</span>
             </button>
-          } @else {
+          } @else if (!modoTemario()) {
             <button
               pButton
               type="button"

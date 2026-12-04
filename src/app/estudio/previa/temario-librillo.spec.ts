@@ -5,6 +5,7 @@ import {
 } from '../../shared/models/documentacion.model';
 import {
   agruparBibliotecaDocumentos,
+  agruparBibliotecaPorOposicion,
   crearBibliotecaDocumentos,
   crearTemarioLibrillo,
   filtrarBibliotecaDocumentos,
@@ -146,6 +147,24 @@ describe('Temario del Librillo', () => {
 });
 
 describe('Mis documentos', () => {
+  it('incluye el material compartido en cada oposición sin duplicar su identidad', () => {
+    const modulos = [
+      { id: 1, relevancia: ['ALICANTE_CPBA'] },
+      { id: 2, relevancia: ['MADRID'] },
+      { id: 3, relevancia: ['ALICANTE_CPBA', 'MADRID'] },
+    ];
+    expect(
+      agruparBibliotecaPorOposicion(modulos, [
+        'ALICANTE_CPBA',
+        'MADRID',
+        'MADRID',
+      ]),
+    ).toEqual([
+      { id: 'ALICANTE_CPBA', modulos: [modulos[0], modulos[2]] },
+      { id: 'MADRID', modulos: [modulos[1], modulos[2]] },
+    ]);
+    expect(agruparBibliotecaPorOposicion([], ['MADRID'])).toEqual([]);
+  });
   it('conserva el orden del árbol incluso con nombres repetidos y conserva los documentos originales', () => {
     const guia = recurso(21);
     const anexo = recurso(12, { isLocked: true, isDownloadable: false });

@@ -100,35 +100,24 @@ test('R12 abre desde el Temario y guarda una nota mediante el padre', async ({
     p.endpoint.endsWith('/indice'),
   ).length;
   await page.reload();
-  await expect(page.getByRole('alert')).toContainText('contenido ha cambiado');
-  await expect(page.getByTestId('estudio-iframe')).toHaveCount(0);
-  const borradores = await page.evaluate(
-    () =>
-      new Promise<unknown[]>((resolve, reject) => {
-        const abrir = indexedDB.open('tf-estudio');
-        abrir.onerror = () => reject(abrir.error);
-        abrir.onsuccess = () => {
-          const leer = abrir.result
-            .transaction('borradores')
-            .objectStore('borradores')
-            .getAll();
-          leer.onerror = () => reject(leer.error);
-          leer.onsuccess = () => {
-            resolve(leer.result);
-            abrir.result.close();
-          };
-        };
-      }),
-  );
+  await expect(frame.locator('#hojaSel option')).toHaveCount(19);
+  await expect
+    .poll(
+      () =>
+        backend.peticiones.filter((p) => p.endpoint.endsWith('/indice')).length,
+    )
+    .toBeGreaterThan(anteriores);
+  await page
+    .getByRole('button', { name: 'Recuperar trabajo anterior' })
+    .click();
+  await expect(
+    page.getByText('Cambio pendiente tras revisión', { exact: true }),
+  ).toBeVisible();
   expect(
-    borradores.some(
-      (v) =>
-        typeof v === 'string' && v.includes('Cambio pendiente tras revisión'),
+    [...backend.cuenta(1).partes.values()].some((v) =>
+      v.j.includes('Cambio pendiente tras revisión'),
     ),
-  ).toBe(true);
-  expect(
-    backend.peticiones.filter((p) => p.endpoint.endsWith('/indice')).length,
-  ).toBe(anteriores);
+  ).toBe(false);
   const otra = await backend.preparar(context, 2);
   backend.opciones.piloto = [1, 2];
   await otra.goto(

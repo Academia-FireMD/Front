@@ -81,6 +81,22 @@ describe('Documentos del tema', () => {
     expect(documento.isNew).toBe(false);
   });
 
+  it('abre un R12 autorizado sin PDF y no muestra una descarga inexistente', () => {
+    documento.isDownloadable = false;
+    documento.url = null as unknown as string;
+    documento.fileName = null;
+    documento.librillo = { edicion: 'R12', titulo: 'Edición' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a.doc-info')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.descarga-biblioteca'),
+    ).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Documento bloqueado',
+    );
+  });
+
   it('solo abre PDF del tema con permiso y actualiza NEW tras el acuse', async () => {
     documento.isLocked = true;
     const word = { ...documento, id: 146, fileName: 'ficha.DOCX' };

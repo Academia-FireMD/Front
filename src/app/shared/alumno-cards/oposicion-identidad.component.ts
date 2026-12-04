@@ -78,6 +78,29 @@ import { oposiciones as catalogo } from '../../utils/consts';
         flex: 1;
         overflow-wrap: anywhere;
       }
+      :host(.portada) .oposicion-identidad {
+        display: block;
+      }
+      :host(.portada) .oposicion-escudos {
+        display: block;
+        max-width: none;
+        width: 100%;
+      }
+      :host(.portada) .oposicion-escudo {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      :host(.portada) img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      :host(.portada) .oposicion-contenido {
+        margin-top: 14px;
+      }
     `,
   ],
 })

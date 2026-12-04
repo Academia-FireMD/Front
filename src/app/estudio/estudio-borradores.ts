@@ -7,6 +7,95 @@ let opening: Promise<IDBDatabase> | undefined;
 
 export class BorradorReiniciado extends Error {}
 
+export interface RecuperacionR12 {
+  revision: string;
+  fecha: number;
+  datos: Record<string, string>;
+  pendiente: boolean;
+}
+
+// Archiva y cerca la generación anterior en una sola transacción: otra pestaña
+// con la revisión anterior no puede volver a escribir en el espacio activo.
+export async function cambiarRevisionR12(
+  ambito: string,
+  anterior: string,
+  revision: string,
+  marcaAnterior: string | null,
+): Promise<RecuperacionR12> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(TABLE, 'readwrite');
+    const store = tx.objectStore(TABLE);
+    let fallo: Error | undefined;
+    const datos: Record<string, string> = {};
+    let resultado: RecuperacionR12;
+    tx.onerror = () => reject(fallo ?? tx.error);
+    tx.onabort = () => reject(fallo ?? tx.error);
+    tx.oncomplete = () => resolve(resultado);
+    const marca = store.get(ambito + REINICIO);
+    marca.onsuccess = () => {
+      if ((marca.result ?? null) !== marcaAnterior) {
+        fallo = new BorradorReiniciado();
+        tx.abort();
+        return;
+      }
+      const cursor = store.openCursor(
+        IDBKeyRange.bound(ambito + 'r12:', ambito + 'r12:\uffff'),
+      );
+      cursor.onsuccess = () => {
+        const fila = cursor.result;
+        if (fila) {
+          if (typeof fila.value === 'string')
+            datos[String(fila.key).slice(ambito.length)] = fila.value;
+          fila.delete();
+          fila.continue();
+          return;
+        }
+        if (datos['r12:contenido'] !== anterior) {
+          fallo = new BorradorReiniciado();
+          tx.abort();
+          return;
+        }
+        const pendiente = datos['r12:pendiente'] !== '0';
+        resultado = { revision: anterior, fecha: Date.now(), datos, pendiente };
+        store.put(resultado, ambito + 'recuperacion:' + crypto.randomUUID());
+        let generacion = 0;
+        try {
+          generacion = JSON.parse(marcaAnterior ?? '{}').borrado ?? 0;
+        } catch {}
+        store.put(
+          JSON.stringify({
+            borrado: generacion,
+            pendiente: false,
+            contenido: crypto.randomUUID().slice(0, 8),
+          }),
+          ambito + REINICIO,
+        );
+        store.put(revision, ambito + 'r12:contenido');
+      };
+    };
+  });
+}
+
+export async function leerRecuperacionesR12(
+  ambito: string,
+): Promise<RecuperacionR12[]> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(TABLE)
+      .objectStore(TABLE)
+      .getAll(
+        IDBKeyRange.bound(
+          ambito + 'recuperacion:',
+          ambito + 'recuperacion:\uffff',
+        ),
+      );
+    req.onsuccess = () => resolve(req.result as RecuperacionR12[]);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(STORAGE_DB, 1);

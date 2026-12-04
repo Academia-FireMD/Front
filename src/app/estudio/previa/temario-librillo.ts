@@ -92,6 +92,26 @@ export function agruparBibliotecaDocumentos(
   });
 }
 
+export function agruparBibliotecaPorOposicion<
+  T extends { relevancia?: string[] },
+>(modulos: T[], oposiciones: string[]) {
+  if (!modulos.length) return [];
+  const activas = [...new Set(oposiciones)];
+  if (!activas.length || !modulos.some((m) => m.relevancia?.length))
+    return [{ id: '', modulos }];
+  return activas
+    .map((id) => ({
+      id,
+      modulos: modulos.filter((modulo) => {
+        const disponibles = activas.filter((op) =>
+          modulo.relevancia?.includes(op),
+        );
+        return disponibles.length === 0 || disponibles.includes(id);
+      }),
+    }))
+    .filter((grupo) => grupo.modulos.length);
+}
+
 export function filtrarBibliotecaDocumentos(
   biblioteca: ReadonlyMap<number, DocumentoBiblioteca>,
   busqueda: string,
@@ -182,8 +202,11 @@ export function seleccionLibrillo(temas: TemaLibrillo[], params: ParamMap) {
   const documentos = tema?.documentos ?? [];
   const documento = params.has('doc')
     ? documentos.find(({ id }) => id === documentoId)
-    : (documentos.find((doc) => pdfDisponible(doc) && doc.librillo) ??
-      documentos.find(pdfDisponible));
+    : (documentos.find(
+        (doc) =>
+          !!doc.librillo &&
+          (pdfDisponible(doc) || doc.librillo.edicion === 'R12'),
+      ) ?? documentos.find(pdfDisponible));
 
   return {
     tema,

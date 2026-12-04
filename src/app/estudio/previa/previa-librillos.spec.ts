@@ -189,7 +189,10 @@ describe('Navegación del Temario', () => {
             isSessionCurrent: () => true,
           },
         },
-        { provide: UserService, useValue: {} },
+        {
+          provide: UserService,
+          useValue: { getUserProfile$: () => of({ suscripciones: [] }) },
+        },
         {
           provide: AppConfigService,
           useValue: { isModuloHabilitado: () => false },

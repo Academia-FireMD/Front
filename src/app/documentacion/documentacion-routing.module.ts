@@ -47,6 +47,25 @@ const rutasPrevia: Routes = environment.librillosMenu
 const routes: Routes = [
   ...rutasPrevia,
   {
+    path: 'librillo/editor-r12/:documentoId',
+    title: 'Editar Librillo R12',
+    canActivate: [roleGuard, moduloGuard],
+    canDeactivate: [
+      (
+        editor: import('./librillo-r12-editor.component').LibrilloR12EditorComponent,
+      ) => editor.confirmarSalida(),
+    ],
+    data: {
+      expectedRole: 'ADMIN',
+      modulo: ModuloApp.DOCUMENTACION,
+      requiereFlag: true,
+    },
+    loadComponent: () =>
+      import('./librillo-r12-editor.component').then(
+        (m) => m.LibrilloR12EditorComponent,
+      ),
+  },
+  {
     path: 'librillo/editor/:documentoId',
     title: 'Editar referencias del Librillo',
     canActivate: [roleGuard, moduloGuard],

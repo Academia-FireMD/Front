@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -39,9 +40,16 @@ import {
 } from 'rxjs';
 import { usuarioIdDeSubject } from '../../cursos/services/hidraulica-interactivo.service';
 import { DocumentosDelTemaComponent } from '../../documentacion/documentos-del-tema/documentos-del-tema.component';
+import { OposicionIdentidadComponent } from '../../shared/alumno-cards/oposicion-identidad.component';
 import { DocumentosService } from '../../documentacion/services/documentacion.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { AuthService } from '../../services/auth.service';
+import { UserService } from '../../services/user.service';
+import {
+  CATALOGO_OPOSICION_LABELS,
+  Oposicion,
+} from '../../shared/models/subscription.model';
+import { esSuscripcionVigente } from '../../shared/utils/membresia-externa.util';
 import { TemaService } from '../../services/tema.service';
 import { ModuloApp } from '../../shared/models/modulo-app.enum';
 import {
@@ -60,6 +68,7 @@ import {
 } from './previa-librillos';
 import {
   agruparBibliotecaDocumentos,
+  agruparBibliotecaPorOposicion,
   crearBibliotecaDocumentos,
   crearTemarioLibrillo,
   filtrarBibliotecaDocumentos,
@@ -85,6 +94,7 @@ const cargando = { estado: 'cargando', datos: [] as never[] } as const;
     DocumentosDelTemaComponent,
     PreviaLibrillosPdfComponent,
     LibrilloPracticaComponent,
+    OposicionIdentidadComponent,
   ],
   providers: [LibrilloContextoPdfService],
   templateUrl: './previa-librillos.component.html',
@@ -96,6 +106,7 @@ export class PreviaLibrillosComponent {
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly usuarios = inject(UserService);
   private readonly documentos = inject(DocumentosService);
   private readonly banco = inject(TemaService);
   private readonly config = inject(AppConfigService);
@@ -193,6 +204,47 @@ export class PreviaLibrillosComponent {
       filtrarBibliotecaDocumentos(this.biblioteca(), this.busquedaBiblioteca()),
     ),
   );
+  private readonly perfil = toSignal(
+    this.auth.currentIdentity$.pipe(
+      switchMap(() =>
+        this.auth.isSessionCurrent(this.sesion)
+          ? this.usuarios.getUserProfile$().pipe(catchError(() => of(null)))
+          : of(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+  readonly gruposOposicion = computed(() => {
+    const oposiciones = (this.perfil()?.suscripciones ?? [])
+      .filter((s) => esSuscripcionVigente(s))
+      .map((s) => s.oposicion)
+      .filter((op) => Object.values(Oposicion).includes(op));
+    return agruparBibliotecaPorOposicion(
+      this.gruposBiblioteca(),
+      oposiciones,
+    ).map((g) => ({
+      ...g,
+      nombre: CATALOGO_OPOSICION_LABELS[g.id as Oposicion] ?? g.id,
+      temas: new Set(g.modulos.flatMap((m) => m.temas.map((t) => t.id))).size,
+      documentos: new Set(
+        g.modulos.flatMap((m) =>
+          m.temas.flatMap((t) => t.documentos.map((d) => d.id)),
+        ),
+      ).size,
+    }));
+  });
+  readonly oposicionSeleccionada = signal('');
+  readonly gruposVisibles = computed(() => {
+    const grupos = this.gruposOposicion();
+    if (this.busquedaBiblioteca().trim())
+      return [{ id: '', nombre: '', modulos: this.gruposBiblioteca() }];
+    return grupos.filter((g) => !g.id || g.id === this.oposicionSeleccionada());
+  });
+  elegirOposicion(id: string) {
+    this.oposicionSeleccionada.set(id);
+    this.ramasAbiertas.set([]);
+    this.resultadosBiblioteca()?.nativeElement.scrollTo(0, 0);
+  }
   private readonly busquedaActiva = computed(
     () => !!this.busquedaBiblioteca().trim(),
   );
@@ -275,6 +327,7 @@ export class PreviaLibrillosComponent {
     effect(
       () => {
         const params = this.params();
+        this.perfil();
         if (esVistaBiblioteca(params) && this.arbolDisponible()) {
           this.restaurarBiblioteca(params);
         }
@@ -376,6 +429,7 @@ export class PreviaLibrillosComponent {
       scroll: this.resultadosBiblioteca()?.nativeElement.scrollTop ?? 0,
       foco: 'temario-doc-' + id,
       ramasAbiertas: this.ramasAbiertas(),
+      oposicion: this.oposicionSeleccionada(),
       ramasCerradasConBusqueda: this.ramasCerradasConBusqueda(),
     };
     this.location.replaceState(this.location.path(true), '', {
@@ -393,6 +447,7 @@ export class PreviaLibrillosComponent {
       usuarioIdDeSubject(estado?.foco?.match(/^temario-doc-(\d+)$/)?.[1]);
     const temaId = usuarioIdDeSubject(params.get('tema'));
     const ramas = new Set(estado?.ramasAbiertas);
+    this.oposicionSeleccionada.set(estado?.oposicion ?? '');
     let foco: string | undefined;
 
     if (!estado?.url) {
@@ -405,6 +460,10 @@ export class PreviaLibrillosComponent {
           const claveTema = `tema-${modulo.id}-${tema.id}`;
           ramas.add('modulo-' + modulo.id);
           ramas.add(claveTema);
+          const grupo = untracked(() => this.gruposOposicion()).find((g) =>
+            g.modulos.some((m) => m.id === modulo.id),
+          );
+          if (grupo?.id) this.oposicionSeleccionada.set(grupo.id);
           foco = documento
             ? 'temario-doc-' + documento.id
             : 'rama-' + claveTema;

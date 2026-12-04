@@ -38,6 +38,14 @@ export class DocumentosService extends ApiBaseService {
     >;
   }
 
+  public getDocumentosAdministracion$(
+    filter: PaginationFilter,
+  ): Observable<PaginatedResult<Documento>> {
+    return this.post('/administracion', filter) as Observable<
+      PaginatedResult<Documento>
+    >;
+  }
+
   public eliminarDocumento$(id: number): Observable<void> {
     return this.delete(`/${id}`) as Observable<void>;
   }

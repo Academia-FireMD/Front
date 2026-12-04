@@ -204,6 +204,10 @@ export function servidorEstudio() {
     )
       return json({ message: 'La edición del librillo ha cambiado' }, 409);
     if (endpoint === EDU + '/app') {
+      if (opciones.dinamica === 'R12' && !process.env['ESTUDIO_QA_R12_HTML'])
+        throw new Error(
+          'Indica ESTUDIO_QA_R12_HTML con el HTML privado generado por Server.',
+        );
       let html =
         opciones.dinamica === 'R12' && process.env['ESTUDIO_QA_R12_HTML']
           ? readFileSync(process.env['ESTUDIO_QA_R12_HTML'], 'utf8')

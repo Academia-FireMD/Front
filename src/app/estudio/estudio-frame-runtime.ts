@@ -25,4 +25,5 @@ export interface ConfigFrame {
   edition: string;
   drafts: Record<string, string>;
   apariencia: AparienciaEstudio;
+  preview?: boolean;
 }

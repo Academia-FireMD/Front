@@ -66,111 +66,172 @@
         id="biblioteca-resultados"
         class="biblioteca-resultados"
       >
-        @for (modulo of gruposBiblioteca(); track modulo.id) {
-          @let claveModulo = "modulo-" + modulo.id;
-          @let moduloAbierto = ramaAbierta(claveModulo);
-          <section class="modulo-biblioteca">
-            <h2 class="cabecera-rama">
+        @if (
+          !busquedaBiblioteca().trim() &&
+          !oposicionSeleccionada() &&
+          gruposOposicion()[0]?.id
+        ) {
+          <div class="portada-catalogo">
+            <p>Librillo de estudio</p>
+            <h2>Elige tu temario</h2>
+            <span
+              >Cada documento reúne su texto, preguntas y tarjetas. Tu progreso
+              se guarda por documento.</span
+            >
+          </div>
+          <div class="oposiciones-catalogo" aria-label="Elige tu oposición">
+            @for (grupo of gruposOposicion(); track grupo.id) {
               <button
                 type="button"
-                class="rama-biblioteca"
-                [attr.aria-label]="modulo.nombre"
-                [attr.aria-describedby]="'total-' + claveModulo"
-                [attr.aria-expanded]="moduloAbierto"
-                [attr.aria-controls]="'biblioteca-' + claveModulo"
-                (click)="alternarRama(claveModulo)"
+                class="oposicion-tarjeta"
+                (click)="elegirOposicion(grupo.id)"
               >
-                <i
-                  class="pi"
-                  [class.pi-folder-open]="moduloAbierto"
-                  [class.pi-folder]="!moduloAbierto"
-                  aria-hidden="true"
-                ></i>
-                <span>{{ modulo.nombre }}</span>
-                <small [id]="'total-' + claveModulo">
-                  {{ modulo.temas.length }}
-                  {{ modulo.temas.length === 1 ? "tema" : "temas" }}
-                  ·
-                  {{ modulo.cantidad }}
-                  {{ modulo.cantidad === 1 ? "documento" : "documentos" }}
-                </small>
-                <i
-                  class="pi"
-                  [class.pi-chevron-down]="moduloAbierto"
-                  [class.pi-chevron-right]="!moduloAbierto"
-                  aria-hidden="true"
-                ></i>
+                <app-oposicion-identidad
+                  class="portada"
+                  [oposiciones]="[grupo.id]"
+                >
+                  <strong>{{ grupo.nombre }}</strong>
+                  <div class="pie-tarjeta">
+                    <span
+                      >{{ grupo.temas }}
+                      {{ grupo.temas === 1 ? "tema" : "temas" }} ·
+                      {{ grupo.documentos }}
+                      {{
+                        grupo.documentos === 1 ? "documento" : "documentos"
+                      }}</span
+                    ><b
+                      >Entrar
+                      <i class="pi pi-arrow-right" aria-hidden="true"></i
+                    ></b>
+                  </div>
+                </app-oposicion-identidad>
               </button>
-            </h2>
-            <div
-              class="temas-biblioteca"
-              [id]="'biblioteca-' + claveModulo"
-              [hidden]="!moduloAbierto"
-            >
-              @if (moduloAbierto) {
-                @for (tema of modulo.temas; track tema.id) {
-                  @let claveTema = "tema-" + modulo.id + "-" + tema.id;
-                  @let temaAbierto = ramaAbierta(claveTema);
-                  <section>
-                    <h3 class="cabecera-rama">
-                      <button
-                        type="button"
-                        class="rama-biblioteca rama-tema"
-                        [id]="'rama-' + claveTema"
-                        [attr.aria-label]="tema.titulo"
-                        [attr.aria-describedby]="'total-' + claveTema"
-                        [attr.aria-expanded]="temaAbierto"
-                        [attr.aria-controls]="'biblioteca-' + claveTema"
-                        (click)="alternarRama(claveTema)"
-                      >
-                        <i
-                          class="pi"
-                          [class.pi-folder-open]="temaAbierto"
-                          [class.pi-folder]="!temaAbierto"
-                          aria-hidden="true"
-                        ></i>
-                        <span>{{ tema.titulo }}</span>
-                        <small [id]="'total-' + claveTema"
-                          >{{ tema.documentos.length }}
-                          {{
-                            tema.documentos.length === 1
-                              ? "documento"
-                              : "documentos"
-                          }}</small
+            }
+          </div>
+        }
+        @if (oposicionSeleccionada() && !busquedaBiblioteca().trim()) {
+          <button
+            type="button"
+            class="volver-oposiciones"
+            (click)="elegirOposicion('')"
+          >
+            ← Mis oposiciones
+          </button>
+          @for (grupo of gruposVisibles(); track grupo.id) {
+            <h2 class="titulo-oposicion">{{ grupo.nombre }}</h2>
+          }
+        }
+        @for (grupo of gruposVisibles(); track grupo.id) {
+          <div>
+            @for (modulo of grupo.modulos; track modulo.id) {
+              @let claveModulo = "modulo-" + modulo.id;
+              @let moduloAbierto = ramaAbierta(claveModulo);
+              <section class="modulo-biblioteca">
+                <h2 class="cabecera-rama">
+                  <button
+                    type="button"
+                    class="rama-biblioteca"
+                    [attr.aria-label]="modulo.nombre"
+                    [attr.aria-describedby]="'total-' + claveModulo"
+                    [attr.aria-expanded]="moduloAbierto"
+                    [attr.aria-controls]="'biblioteca-' + claveModulo"
+                    (click)="alternarRama(claveModulo)"
+                  >
+                    <i
+                      class="pi"
+                      [class.pi-folder-open]="moduloAbierto"
+                      [class.pi-folder]="!moduloAbierto"
+                      aria-hidden="true"
+                    ></i>
+                    <span>{{ modulo.nombre }}</span>
+                    <small [id]="'total-' + claveModulo">
+                      {{ modulo.temas.length }}
+                      {{ modulo.temas.length === 1 ? "tema" : "temas" }}
+                      ·
+                      {{ modulo.cantidad }}
+                      {{ modulo.cantidad === 1 ? "documento" : "documentos" }}
+                    </small>
+                    <i
+                      class="pi"
+                      [class.pi-chevron-down]="moduloAbierto"
+                      [class.pi-chevron-right]="!moduloAbierto"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                </h2>
+                <div
+                  class="temas-biblioteca"
+                  [id]="'biblioteca-' + claveModulo"
+                  [hidden]="!moduloAbierto"
+                >
+                  @if (moduloAbierto) {
+                    @for (tema of modulo.temas; track tema.id) {
+                      @let claveTema = "tema-" + modulo.id + "-" + tema.id;
+                      @let temaAbierto = ramaAbierta(claveTema);
+                      <section>
+                        <h3 class="cabecera-rama">
+                          <button
+                            type="button"
+                            class="rama-biblioteca rama-tema"
+                            [id]="'rama-' + claveTema"
+                            [attr.aria-label]="tema.titulo"
+                            [attr.aria-describedby]="'total-' + claveTema"
+                            [attr.aria-expanded]="temaAbierto"
+                            [attr.aria-controls]="'biblioteca-' + claveTema"
+                            (click)="alternarRama(claveTema)"
+                          >
+                            <i
+                              class="pi"
+                              [class.pi-folder-open]="temaAbierto"
+                              [class.pi-folder]="!temaAbierto"
+                              aria-hidden="true"
+                            ></i>
+                            <span>{{ tema.titulo }}</span>
+                            <small [id]="'total-' + claveTema"
+                              >{{ tema.documentos.length }}
+                              {{
+                                tema.documentos.length === 1
+                                  ? "documento"
+                                  : "documentos"
+                              }}</small
+                            >
+                            <i
+                              class="pi"
+                              [class.pi-chevron-down]="temaAbierto"
+                              [class.pi-chevron-right]="!temaAbierto"
+                              aria-hidden="true"
+                            ></i>
+                          </button>
+                        </h3>
+                        <div
+                          class="documentos-biblioteca"
+                          [id]="'biblioteca-' + claveTema"
+                          [hidden]="!temaAbierto"
                         >
-                        <i
-                          class="pi"
-                          [class.pi-chevron-down]="temaAbierto"
-                          [class.pi-chevron-right]="!temaAbierto"
-                          aria-hidden="true"
-                        ></i>
-                      </button>
-                    </h3>
-                    <div
-                      class="documentos-biblioteca"
-                      [id]="'biblioteca-' + claveTema"
-                      [hidden]="!temaAbierto"
-                    >
-                      @if (temaAbierto) {
-                        <app-documentos-del-tema
-                          [documentos]="tema.documentos"
-                          [biblioteca]="biblioteca()"
-                          [modoTemario]="true"
-                          [librillosActivos]="librillosActivos()"
-                          (abrirPdf)="abrirPdf($event)"
-                          (abrirEdicion)="abrirEdicion($event)"
-                        />
-                      }
-                    </div>
-                  </section>
-                }
-              }
-            </div>
-          </section>
+                          @if (temaAbierto) {
+                            <app-documentos-del-tema
+                              [documentos]="tema.documentos"
+                              [biblioteca]="biblioteca()"
+                              [modoTemario]="true"
+                              [librillosActivos]="librillosActivos()"
+                              (abrirPdf)="abrirPdf($event)"
+                              (abrirEdicion)="abrirEdicion($event)"
+                            />
+                          }
+                        </div>
+                      </section>
+                    }
+                  }
+                </div>
+              </section>
+            }
+          </div>
         } @empty {
-          <p class="aviso" role="status">
-            No hay documentos que coincidan con la búsqueda.
-          </p>
+          @if (busquedaBiblioteca().trim()) {
+            <p class="aviso" role="status">
+              No hay documentos que coincidan con la búsqueda.
+            </p>
+          }
         }
       </div>
     }
@@ -237,7 +298,8 @@
       @for (recurso of recursosMontados(); track recurso) {
         @if (
           librillosActivos() &&
-          vista.documento?.isDownloadable &&
+          (vista.documento?.isDownloadable ||
+            vista.documento?.librillo?.edicion === "R12") &&
           vista.documento?.librillo
         ) {
           <a
@@ -357,7 +419,10 @@
               </p>
             } @else if (vista.documento) {
               @for (documento of [vista.documento]; track documento.id) {
-                @if (!documento.isDownloadable) {
+                @if (
+                  !documento.isDownloadable &&
+                  !(librillosActivos() && documento.librillo?.edicion === "R12")
+                ) {
                   <p class="aviso">
                     Tu suscripción permite consultar el tema. Este documento
                     está bloqueado.
@@ -369,13 +434,17 @@
                       practicaDisponible() ? true : null
                     "
                   />
-                } @else {
+                } @else if (documento.isDownloadable) {
                   <div class="aviso">
                     <p>
                       {{ documento.identificador }} está disponible para
                       descargar.
                     </p>
                   </div>
+                } @else {
+                  <p class="aviso">
+                    Este documento está disponible en su edición interactiva.
+                  </p>
                 }
               }
             } @else if (arbolDisponible()) {

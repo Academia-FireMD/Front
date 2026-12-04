@@ -16,6 +16,7 @@ export interface Documento {
   // Señal de gestión (admin): ¿está cubierto por una Release activa y por tanto
   // visible para los alumnos? Lo calcula el backend en /documentos/publicos.
   isPublicado?: boolean;
+  librillo?: { edicion: string; titulo: string } | null;
 }
 
 export interface DocumentoTemario extends Documento {
@@ -28,6 +29,7 @@ export interface DocumentoTemario extends Documento {
 export interface ModuloTemario {
   id: number;
   nombre: string;
+  relevancia?: string[];
   temas: {
     id: number;
     numero: number | string;

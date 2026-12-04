@@ -27,6 +27,11 @@ export function prepararDocumentoEstudio(
       ? adaptarPsico(html)
       : adaptarLibrillo(html);
   if (esR12) {
+    // El menú del campus ocupa parte del ancho: conservar las tres columnas
+    // en la tableta horizontal sin ocultar la navegación del campus.
+    documento = documento
+      .replaceAll('1099px', '999px')
+      .replaceAll('1100px', '1000px');
     if (!documento.includes('<!--TF_LIBRILLO_CONFIG:'))
       throw new Error('Falta el marcador del Librillo R12');
     const inicio = documento.indexOf('const IMG = {}; let imgDB = null;');
@@ -49,7 +54,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       throw new Error('Falta el estado de sincronización R12');
     documento = documento.replace(
       estado,
-      `${estado} window.TF_ESTUDIO.status(({local:'ready',ok:'saved',pend:'pending',sync:'saving',off:'offline',auth:'error'})[st] || 'error');`,
+      `${estado} window.TF_ESTUDIO.status(({local:'ready',ok:'saved',pend:'pending',sync:'saving',off:'offline',auth:'error'})[st] || 'error'); void window.TF_ESTUDIO.writeRaw('pendiente', st === 'ok' ? '0' : '1').catch(()=>window.TF_ESTUDIO.status('limited'));`,
     );
     const paquete = 'const p = await SOCAD.get(a); if (p) pkSave(p); return p;';
     if (!documento.includes(paquete))
@@ -83,6 +88,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
       ${reglasTemaEstudio()}
       ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
+      ${esR12 ? '@media (min-width:1000px) and (max-width:1099px) { .cols { --L:clamp(230px,23vw,270px); --R:clamp(230px,23vw,270px); } }' : ''}
     }
   `;
   return (
@@ -103,7 +109,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     .replace(
       /<head\s*>/i,
       () =>
-        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);' : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
+        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? (config.preview ? 'window.TF_LIBRILLO={retos:false,almacen:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};' : 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);') : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
     )
     .replace(/<\/head\s*>/i, () => `<style>${css}</style></head>`);
 }

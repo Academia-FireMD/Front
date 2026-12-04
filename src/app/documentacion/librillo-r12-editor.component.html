@@ -1,0 +1,374 @@
+<header class="cabecera">
+  <a routerLink="/app/documentacion" [queryParams]="parametrosLista"
+    >← Documentación</a
+  >
+  <h1>Editar Librillo R12</h1>
+  @if (documento(); as doc) {
+    <span>{{ doc.titulo }}</span>
+  }
+</header>
+@if (error()) {
+  <p role="alert" class="mensaje error">{{ error() }}</p>
+}
+@if (aviso()) {
+  <p role="status" class="mensaje">{{ aviso() }}</p>
+}
+@if (conflicto()) {
+  <p class="mensaje">
+    La revisión ha cambiado; la edición se ha detenido para evitar
+    sobrescribirla.
+  </p>
+}
+@if (documento(); as doc) {
+  <nav class="acciones" aria-label="Acciones editoriales">
+    <button type="button" (click)="verificar()" [disabled]="ocupado()">
+      Comprobar
+    </button>
+    <button
+      type="button"
+      (click)="guardar('borrador')"
+      [disabled]="ocupado() || conflicto()"
+    >
+      Guardar borrador
+    </button>
+    <button
+      type="button"
+      (click)="abrirPrevia()"
+      [disabled]="ocupado() || conflicto()"
+    >
+      Vista previa
+    </button>
+    <button
+      type="button"
+      (click)="guardar('publicar')"
+      [disabled]="ocupado() || conflicto()"
+    >
+      Publicar
+    </button>
+    <span>{{
+      cambios()
+        ? "Cambios sin guardar"
+        : publicado()
+          ? "Publicado"
+          : "Borrador guardado"
+    }}</span>
+  </nav>
+  @if (previa(); as url) {
+    <section class="preview" aria-label="Vista previa privada">
+      <button type="button" (click)="cerrarPrevia()">Volver a edición</button>
+      <iframe
+        [src]="url"
+        title="Vista previa privada del Librillo"
+        sandbox="allow-scripts allow-modals"
+        referrerpolicy="no-referrer"
+      ></iframe>
+    </section>
+  } @else {
+    <div class="selector">
+      <label for="hoja">Hoja</label>
+      <select id="hoja" [ngModel]="hoja()" (ngModelChange)="hoja.set(+$event)">
+        @for (h of doc.hojas; track $index) {
+          <option [ngValue]="$index">{{ $index + 1 }} · {{ h.tit }}</option>
+        }
+      </select>
+    </div>
+    @if (actual(); as h) {
+      <fieldset [disabled]="ocupado()" class="contenido">
+        <section>
+          <h2>Texto</h2>
+          @for (bloque of h.bloques; track $index) {
+            <label
+              >Bloque {{ $index + 1 }}
+              <textarea
+                rows="3"
+                [(ngModel)]="bloque[1]"
+                (ngModelChange)="marcar()"
+              ></textarea>
+            </label>
+          }
+        </section>
+        <section>
+          <h2>Preguntas</h2>
+          @for (q of h.test; track $index) {
+            <fieldset>
+              <legend>Pregunta {{ $index + 1 }}</legend>
+              <label
+                >Enunciado
+                <textarea
+                  rows="2"
+                  [(ngModel)]="q.q"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              @if (q.o; as opciones) {
+                @for (opcion of opciones; track $index; let i = $index) {
+                  <label
+                    >Opción {{ i + 1 }}
+                    <textarea
+                      rows="2"
+                      [(ngModel)]="opciones[i]"
+                      (ngModelChange)="marcar()"
+                    ></textarea>
+                  </label>
+                }
+                <label
+                  >Respuesta correcta
+                  <select [(ngModel)]="q.ok" (ngModelChange)="marcar()">
+                    @for (o of opciones; track $index) {
+                      <option [ngValue]="$index">
+                        {{ $index + 1 }} · {{ o }}
+                      </option>
+                    }
+                  </select></label
+                >
+              }
+              <label
+                >Explicación
+                <textarea
+                  rows="2"
+                  [(ngModel)]="q.exp"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              <label
+                >Trampa
+                <textarea
+                  rows="2"
+                  [(ngModel)]="q.trampa"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              <h3>Fragmentos de referencia</h3>
+              @for (ref of q.ev; track $index; let i = $index) {
+                <label
+                  >Fragmento {{ i + 1 }}
+                  <textarea
+                    rows="2"
+                    [ngModel]="referencia(ref)"
+                    (ngModelChange)="cambiarReferencia(q.ev, i, $event)"
+                  ></textarea>
+                </label>
+                <label
+                  >Bloque de referencia
+                  <select
+                    [ngModel]="bloqueReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(q.ev, i, $event, ultimaReferencia(ref))
+                    "
+                  >
+                    <option [ngValue]="-1">Cualquier bloque</option>
+                    @for (bloque of h.bloques; track $index) {
+                      <option [ngValue]="$index">
+                        Bloque {{ $index + 1 }}
+                      </option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><input
+                    type="checkbox"
+                    [ngModel]="ultimaReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(q.ev, i, bloqueReferencia(ref), $event)
+                    "
+                  />
+                  Última aparición</label
+                >
+                <button type="button" (click)="quitarReferencia(q.ev, i)">
+                  Quitar fragmento
+                </button>
+              }
+              <button type="button" (click)="agregarReferencia(q.ev)">
+                Añadir fragmento
+              </button>
+            </fieldset>
+          }
+        </section>
+        <section>
+          <h2>Tarjetas</h2>
+          @for (c of h.cards; track $index) {
+            <fieldset>
+              <legend>Tarjeta {{ $index + 1 }}</legend>
+              <label
+                >Anverso
+                <textarea
+                  rows="2"
+                  [(ngModel)]="c.f"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              <label
+                >Reverso
+                <textarea
+                  rows="2"
+                  [(ngModel)]="c.b"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              @for (ref of c.ev; track $index; let i = $index) {
+                <label
+                  >Fragmento {{ i + 1 }}
+                  <textarea
+                    rows="2"
+                    [ngModel]="referencia(ref)"
+                    (ngModelChange)="cambiarReferencia(c.ev, i, $event)"
+                  ></textarea>
+                </label>
+                <label
+                  >Bloque de referencia
+                  <select
+                    [ngModel]="bloqueReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(c.ev, i, $event, ultimaReferencia(ref))
+                    "
+                  >
+                    <option [ngValue]="-1">Cualquier bloque</option>
+                    @for (bloque of h.bloques; track $index) {
+                      <option [ngValue]="$index">
+                        Bloque {{ $index + 1 }}
+                      </option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><input
+                    type="checkbox"
+                    [ngModel]="ultimaReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(c.ev, i, bloqueReferencia(ref), $event)
+                    "
+                  />
+                  Última aparición</label
+                >
+                <button type="button" (click)="quitarReferencia(c.ev, i)">
+                  Quitar fragmento
+                </button>
+              }
+              <button type="button" (click)="agregarReferencia(c.ev)">
+                Añadir fragmento
+              </button>
+            </fieldset>
+          }
+        </section>
+        <section>
+          <h2>Datos</h2>
+          @for (d of h.datos ?? []; track $index) {
+            <fieldset>
+              <legend>Dato {{ $index + 1 }}</legend>
+              <label
+                >Enunciado
+                <textarea
+                  rows="2"
+                  [(ngModel)]="d.q"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              <label
+                >Valor correcto
+                <input [(ngModel)]="d.v" (ngModelChange)="marcar()"
+              /></label>
+              @if (d.alt; as alternativas) {
+                @for (alt of alternativas; track $index; let i = $index) {
+                  <label
+                    >Alternativa {{ i + 1 }}
+                    <input
+                      [(ngModel)]="alternativas[i]"
+                      (ngModelChange)="marcar()"
+                  /></label>
+                }
+              }
+              @for (ref of d.ev; track $index; let i = $index) {
+                <label
+                  >Fragmento {{ i + 1 }}
+                  <textarea
+                    rows="2"
+                    [ngModel]="referencia(ref)"
+                    (ngModelChange)="cambiarReferencia(d.ev, i, $event)"
+                  ></textarea>
+                </label>
+                <label
+                  >Bloque de referencia
+                  <select
+                    [ngModel]="bloqueReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(d.ev, i, $event, ultimaReferencia(ref))
+                    "
+                  >
+                    <option [ngValue]="-1">Cualquier bloque</option>
+                    @for (bloque of h.bloques; track $index) {
+                      <option [ngValue]="$index">
+                        Bloque {{ $index + 1 }}
+                      </option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><input
+                    type="checkbox"
+                    [ngModel]="ultimaReferencia(ref)"
+                    (ngModelChange)="
+                      ajustarReferencia(d.ev, i, bloqueReferencia(ref), $event)
+                    "
+                  />
+                  Última aparición</label
+                >
+                <button type="button" (click)="quitarReferencia(d.ev, i)">
+                  Quitar fragmento
+                </button>
+              }
+              <button type="button" (click)="agregarReferencia(d.ev)">
+                Añadir fragmento
+              </button>
+            </fieldset>
+          }
+        </section>
+        <section>
+          <h2>Subrayados sugeridos</h2>
+          @for (sub of h.sub; track $index) {
+            <fieldset>
+              <legend>Subrayado {{ $index + 1 }}</legend>
+              <label
+                >Dificultad
+                <select [(ngModel)]="sub[0]" (ngModelChange)="marcar()">
+                  <option [ngValue]="1">Fácil</option>
+                  <option [ngValue]="2">Media</option>
+                  <option [ngValue]="3">Difícil</option>
+                </select></label
+              >
+              <label
+                >Fragmento
+                <textarea
+                  rows="2"
+                  [(ngModel)]="sub[1]"
+                  (ngModelChange)="marcar()"
+                ></textarea>
+              </label>
+              <label
+                >Bloque de referencia
+                <select
+                  [ngModel]="sub[2] ?? -1"
+                  (ngModelChange)="sub[2] = $event; marcar()"
+                >
+                  <option [ngValue]="-1">Cualquier bloque</option>
+                  @for (bloque of h.bloques; track $index) {
+                    <option [ngValue]="$index">Bloque {{ $index + 1 }}</option>
+                  }
+                </select></label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [ngModel]="sub[3] ?? false"
+                  (ngModelChange)="
+                    sub[2] = sub[2] ?? -1; sub[3] = $event; marcar()
+                  "
+                />
+                Última aparición</label
+              >
+            </fieldset>
+          }
+        </section>
+      </fieldset>
+    }
+  }
+}
