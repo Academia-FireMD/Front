@@ -37,14 +37,16 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
           const menu = await page
             .getByRole('button', { name: 'Abrir menú del campus' })
             .boundingBox();
-          const header = await page.locator('.visor-header').boundingBox();
+          const header = await page.getByTestId('estudio-iframe').boundingBox();
           return !!menu && !!header && header.y >= menu.y + menu.height - 1;
         })
         .toBe(true);
     }
     await expect(frame.locator('#hojaSel')).toHaveValue('0');
     await expect(frame.locator('#pText .sheet.cur')).toBeVisible();
-    await expect(page.locator('.visor-header')).toBeVisible();
+    await expect(page.locator('.visor-header')).toHaveCount(0);
+    await expect(frame.locator('.bar .doc')).toBeVisible();
+    await expect(frame.locator('.bar .logo, #thmBtn')).toHaveCount(0);
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
@@ -77,7 +79,8 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
   await frame.locator('body').evaluate(() => {
     (window as any).__qa_instancia = 'misma';
   });
-  await frame.locator('#thmBtn').click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.locator('.lateral-bar').hover();
   await page.mouse.move(1100, 40);
   await expect(frame.locator('#hojaSel')).toHaveValue('1');

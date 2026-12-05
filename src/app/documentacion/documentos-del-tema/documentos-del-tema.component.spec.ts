@@ -97,6 +97,21 @@ describe('Documentos del tema', () => {
     );
   });
 
+  it('permite abrir el PDF desde un R12 que también tiene edición interactiva', async () => {
+    documento.librillo = { edicion: 'R12', titulo: 'Edición' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.detectChanges();
+    const abrir = jest.fn();
+    fixture.componentInstance.abrirPdf.subscribe(abrir);
+    const boton = fixture.nativeElement.querySelector(
+      '[aria-label="Abrir PDF de Título del módulo"]',
+    ) as HTMLButtonElement;
+    expect(boton).not.toBeNull();
+    boton.click();
+    await fixture.whenStable();
+    expect(abrir).toHaveBeenCalledWith(145);
+  });
+
   it('solo abre PDF del tema con permiso y actualiza NEW tras el acuse', async () => {
     documento.isLocked = true;
     const word = { ...documento, id: 146, fileName: 'ficha.DOCX' };

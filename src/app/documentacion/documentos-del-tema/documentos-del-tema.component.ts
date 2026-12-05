@@ -1,3 +1,4 @@
+import { ResumenR12 } from '../../estudio/estudio-resumen-r12';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -37,6 +38,7 @@ import { DocumentosService } from '../services/documentacion.service';
 export class DocumentosDelTemaComponent {
   readonly documentos = input.required<readonly DocumentoTemario[]>();
   readonly temaId = input<number>();
+  readonly resumenesR12 = input<Readonly<Record<number, ResumenR12>>>({});
   readonly biblioteca = input<ReadonlyMap<number, DocumentoBiblioteca>>();
   readonly modoTemario = input(false);
   readonly librillosActivos = input(false);
@@ -86,7 +88,7 @@ export class DocumentosDelTemaComponent {
     if (
       !this.modoTemario() ||
       !this.documentos().includes(documento) ||
-      this.tieneEdicion(documento) ||
+      (this.tieneEdicion(documento) && documento.librillo?.edicion !== 'R12') ||
       !pdfDisponible(documento)
     ) {
       return;

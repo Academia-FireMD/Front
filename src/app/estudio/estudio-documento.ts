@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { FUENTE_PLATAFORMA } from '../cursos/ui/hidraulica-presentacion.util';
 import { adaptarPsico } from '../psicotecnicos/psico-adaptador';
 import { adaptarLibrillo } from '../documentacion/librillo-adaptador';
@@ -6,6 +7,7 @@ import { RecursoEstudio } from './estudio-api.service';
 import { ConfigFrame } from './estudio-frame-runtime';
 import bridge from './estudio-bridge.frame';
 import librilloR12 from '../documentacion/librillo-r12.frame';
+import { adaptarCapacidadesR12 } from './estudio-capacidades-r12';
 import { reglasTemaEstudio } from './estudio-tema';
 import {
   LIBRILLO_PRESENTACION,
@@ -116,14 +118,40 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       paquete,
       'const recibido = await SOCAD.get(a); const p = recibido ? normPack(recibido, a) : null; if (p) pkSave(p); return p;',
     );
+    // El motor debe seguir el tema resuelto del campus, también en la previa.
+    documento = sustituir(
+      documento,
+      "  const t = S.opts.theme;\n  if (t === 'light' || t === 'dark') return t;\n  if (THEME0 === 'light' || THEME0 === 'dark') return THEME0;\n  return DARKMQ && DARKMQ.matches ? 'dark' : 'light';",
+      "  return document.documentElement.dataset.campusTheme === 'dark' ? 'dark' : 'light';",
+    );
+    documento = sustituir(
+      documento,
+      "  const t = S.opts.theme, r = document.documentElement;\n  if (t === 'auto') { if (THEME0) r.setAttribute('data-theme', THEME0); else r.removeAttribute('data-theme'); }\n  else r.setAttribute('data-theme', t);\n  themeBtn();",
+      "  document.documentElement.setAttribute('data-theme', curTheme());",
+    );
+    documento = sustituir(
+      documento,
+      'function setTheme(t) {',
+      "new MutationObserver(() => { applyTheme(); themePaint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-campus-theme'] });\nfunction setTheme(t) {",
+    );
+    documento = documento.replace(/<img class="logo"[^>]*>/, '');
+    documento = documento.replace(
+      /<button class="barbtn thm" id="thmBtn"[^>]*><\/button>/,
+      '',
+    );
+    documento = documento.replace(
+      /^\s*<div><span class="lbl">Aspecto<\/span>.*<\/div>\s*$/m,
+      '',
+    );
     const arranque = 'syncStart();';
     if (!documento.includes(arranque))
       throw new Error('Falta el arranque de sincronización R12');
     documento = documento.replace(
       arranque,
-      `window.TF_ESTUDIO.configure({retry:()=>syncRun(true),flush:()=>{flushNote();flushInk();saveNow();saveMeta();void syncRun(false)}}); ${arranque}`,
+      `window.TF_ESTUDIO.configure({retry:()=>syncRun(true),flush:()=>{flushNote();flushInk();saveNow();saveMeta();return syncRun(false)}}); ${arranque}`,
     );
   }
+  if (esR12 && !config.preview) documento = adaptarCapacidadesR12(documento);
   if (!/<head\s*>/i.test(documento) || !/<\/head\s*>/i.test(documento))
     throw new Error('El visor no recibió un documento completo');
   const params = JSON.stringify(config).replaceAll('<', '\\u003c');
@@ -141,6 +169,9 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
       ${reglasTemaEstudio()}
       ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
+      ${esR12 && !config.preview ? '.bar .doc { padding-left: 52px !important; }' : ''}
+      ${esR12 && !config.preview && !environment.librillosMenu ? '.bar { padding-right: 60px; }' : ''}
+      ${esR12 ? '.bar .doc { border:0; padding:0; } .bar .doc .l2 { display:flex; } .bar .step button, .bar .step select, .bar .barbtn { min-height:44px; } @media (max-width:560px) { .bar .doc { display:flex; flex:1 0 100%; } .bar .doc .l2 { display:flex; } }' : ''}
       ${esR12 ? '@media (min-width:1000px) and (max-width:1099px) { .cols { --L:clamp(230px,23vw,270px); --R:clamp(230px,23vw,270px); } }' : ''}
     }
   `;
