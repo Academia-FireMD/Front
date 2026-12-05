@@ -398,3 +398,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+// El lector R12 ocupa el espacio disponible, respetando la franja del campus.
+:host ::ng-deep .layout-content:has(> app-estudio-workspace > .r12-marcador) {
+  width: auto !important;
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 0;
+}

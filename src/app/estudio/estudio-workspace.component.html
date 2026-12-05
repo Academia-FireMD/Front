@@ -1,4 +1,7 @@
 @if (activeR12() && !enPrevia) {
+  <span class="r12-marcador" hidden></span>
+}
+@if (activeR12() && !enPrevia) {
   <div class="r12-salida">
     <button
       #volverButton
@@ -12,9 +15,6 @@
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
     </button>
   </div>
-  @if (visorInmersivo) {
-    <app-appearance-toggle class="r12-apariencia" />
-  }
 }
 @if (
   !activeR12() && (tipo === "librillo" || desdeGestion() || mostrarEstado())

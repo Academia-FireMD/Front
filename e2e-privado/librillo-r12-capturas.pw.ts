@@ -29,6 +29,8 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
   ]) {
     await page.setViewportSize({ width, height });
     if (width === 390) {
+      const acciones = await Promise.all(['sim', 'reto', 'prog'].map(async act => frame.locator(`.bar [data-act="${act}"]`).boundingBox()));
+      expect(acciones.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - acciones[0]!.y) < 1 && rect.x + rect.width <= width)).toBe(true);
       await expect(
         page.getByRole('button', { name: 'Abrir menú del campus' }),
       ).toBeVisible();
@@ -47,6 +49,15 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
     await expect(page.locator('.visor-header')).toHaveCount(0);
     await expect(frame.locator('.bar .doc')).toBeVisible();
     await expect(frame.locator('.bar .logo, #thmBtn')).toHaveCount(0);
+    await expect(page.locator('app-appearance-toggle')).toHaveCount(0);
+    expect(await frame.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--f-display'))).toContain('Barlow Condensed');
+    const lector = await page.getByTestId('estudio-iframe').boundingBox();
+    expect(Math.abs(lector!.x + lector!.width - width)).toBeLessThanOrEqual(1);
+    if (width >= 820) {
+      const franja = await page.locator('.lateral-bar').boundingBox();
+      expect(Math.abs(lector!.x - (franja!.x + franja!.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(lector!.y)).toBeLessThanOrEqual(1);
+    }
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
