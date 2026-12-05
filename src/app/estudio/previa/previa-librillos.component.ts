@@ -237,8 +237,10 @@ export class PreviaLibrillosComponent {
   readonly oposicionSeleccionada = signal('');
   readonly gruposVisibles = computed(() => {
     const grupos = this.gruposOposicion();
-    if (this.busquedaBiblioteca().trim())
-      return [{ id: '', nombre: '', modulos: this.gruposBiblioteca() }];
+    if (this.busquedaBiblioteca().trim()) {
+      const modulos = this.gruposBiblioteca();
+      return modulos.length ? [{ id: '', nombre: '', modulos }] : [];
+    }
     return grupos.filter((g) => !g.id || g.id === this.oposicionSeleccionada());
   });
   elegirOposicion(id: string) {

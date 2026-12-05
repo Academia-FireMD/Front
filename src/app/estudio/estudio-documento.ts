@@ -167,6 +167,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       :focus-visible { outline: 2px solid var(--campus-acento); outline-offset: 2px; }
       @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
       ${reglasTemaEstudio()}
+      ${esR12 ? '.bar #sync { display:none; }' : ''}
       ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
       ${esR12 && !config.preview ? '.bar .doc { padding-left: 52px !important; }' : ''}
       ${esR12 ? '.bar .doc { border:0; padding:0; } .bar .doc .l2 { display:flex; } .bar .step button, .bar .step select, .bar .barbtn { min-height:44px; } @media (max-width:560px) { .bar .doc { display:flex; flex:1 0 100%; } .bar .doc .l2 { display:flex; } .bar > .barbtn:not(.home) { flex:1 1 auto; min-width:max-content; } }' : ''}

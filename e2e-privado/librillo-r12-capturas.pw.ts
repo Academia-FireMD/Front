@@ -28,6 +28,7 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
+    await expect(frame.locator('.bar #sync')).toBeHidden();
     if (width === 390) {
       const acciones = await Promise.all(['sim', 'reto', 'prog'].map(async act => frame.locator(`.bar [data-act="${act}"]`).boundingBox()));
       expect(acciones.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - acciones[0]!.y) < 1 && rect.x + rect.width <= width)).toBe(true);

@@ -33,6 +33,14 @@ body.aula-inmersiva-activa .layout-content {
   }
 }
 
+// En R12 estrecho, el lanzador deja libres las pestañas de estudio.
+@media (max-width: 1069px) {
+  body:has(app-estudio-workspace > .r12-marcador)
+    :is(#ai-widget-btn, app-ai-assistant-widget .ai-pw-bubble) {
+    bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
 // El asistente flotante se inyecta por encima de las ventanas de PrimeNG.
 body:has(.dialogo-practica-librillo, .dialogo-conflicto-librillo)
   :is(

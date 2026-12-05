@@ -791,16 +791,16 @@ test('Los flags cierran las entradas directas y la administración requiere el r
   try {
     const page = await backend.preparar(context);
     await page.goto('/app/psicotecnicos/admin');
-    await expect(page).toHaveURL(/\/auth/);
+    await expect(page).toHaveURL(/\/acceso-denegado$/);
     expect(
       backend.peticiones.some((p) => p.endpoint.startsWith('/psico/admin')),
     ).toBe(false);
     backend.opciones.modulos = false;
     await page.goto(practica);
-    await expect(page).toHaveURL(/\/app\/profile$/);
+    await expect(page).toHaveURL(/\/acceso-denegado$/);
     await expect(page.getByTestId('estudio-iframe')).toHaveCount(0);
     await page.goto(`${temario}/librillo/${backend.DOC}`);
-    await expect(page).toHaveURL(/\/app\/profile$/);
+    await expect(page).toHaveURL(/\/acceso-denegado$/);
     expect(backend.peticiones).toHaveLength(0);
   } finally {
     await context.close();
@@ -975,7 +975,7 @@ test('Una suscripción heredada con baja programada mantiene Psicotécnicos hast
   ).toBeVisible();
   backend.opciones.suscripcionVigente = false;
   await page.reload();
-  await expect(page).toHaveURL(/\/app\/profile$/);
+  await expect(page).toHaveURL(/\/acceso-denegado$/);
   await expect(acceso).toHaveCount(0);
 });
 
