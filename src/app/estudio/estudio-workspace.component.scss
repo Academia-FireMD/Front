@@ -11,7 +11,7 @@
   flex-direction: column;
 }
 
-:host(:not(.visor-inmersivo)):has(> .r12-marcador) {
+:host(.visor-r12) {
   position: relative;
 }
 

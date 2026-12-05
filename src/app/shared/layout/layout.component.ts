@@ -172,8 +172,7 @@ export class LayoutComponent {
   }
 
   retornoMenuR12(): { url: UrlTree; state: RetornoBiblioteca } | undefined {
-    if (!document.querySelector('app-estudio-workspace > .r12-marcador'))
-      return;
+    if (!document.querySelector('app-estudio-workspace.visor-r12')) return;
     const actual = this.router.parseUrl(this.router.url);
     const ruta =
       actual.root.children['primary']?.segments.map(({ path }) => path) ?? [];

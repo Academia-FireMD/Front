@@ -29,6 +29,16 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
   ]) {
     await page.setViewportSize({ width, height });
     await expect(frame.locator('.bar #sync')).toBeHidden();
+    const volver = page.getByTestId('estudio-volver');
+    await expect.poll(async () => {
+      const boton = await volver.boundingBox();
+      const lector = await page.getByTestId('estudio-iframe').boundingBox();
+      if (!boton || !lector) return false;
+      return boton.x >= lector.x && boton.y >= lector.y && await volver.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+    }).toBe(true);
     if (width === 390) {
       const acciones = await Promise.all(['sim', 'reto', 'prog'].map(async act => frame.locator(`.bar [data-act="${act}"]`).boundingBox()));
       expect(acciones.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - acciones[0]!.y) < 1 && rect.x + rect.width <= width)).toBe(true);
@@ -99,4 +109,42 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
   expect(
     await frame.locator('body').evaluate(() => (window as any).__qa_instancia),
   ).toBe('misma');
+});
+
+test('la hoja sigue visible al abrir de nuevo el lector y desplegar el menú', async ({ context }) => {
+  const backend = servidorEstudio();
+  backend.opciones.dinamica = 'R12';
+  const page = await backend.preparar(context);
+  await page.setViewportSize({width: 1440, height: 900});
+  const ruta = `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`;
+  const frame = visor(page);
+  const selector = frame.locator('#hojaSel');
+  const comprobarHoja = async () => {
+    await expect(selector).toHaveValue('2');
+    await expect.poll(() => frame.locator('.sheet[data-h="2"]').evaluate(el => {
+      const area = document.querySelector('#pText')!.getBoundingClientRect();
+      const hoja = el.getBoundingClientRect();
+      return hoja.bottom > area.top + 60 && hoja.top < area.bottom;
+    })).toBe(true);
+  };
+  await page.goto(ruta);
+  await expect(selector.locator('option')).toHaveCount(19);
+  const inicial = backend.cuenta(1).partes.get('pos')?.j;
+  await selector.selectOption('2');
+  await comprobarHoja();
+  await expect.poll(() => {
+    const pos = backend.cuenta(1).partes.get('pos')?.j;
+    return !!pos && pos !== inicial && !!JSON.parse(pos).hoja;
+  }).toBe(true);
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    await page.goto(ruta);
+    await expect(page.getByTestId('estudio-workspace')).toHaveAttribute('data-estado','saved');
+    const lateral = page.locator('.lateral-bar');
+    await lateral.hover({position:{x:16,y:70}});
+    await expect.poll(async () => Math.round((await lateral.boundingBox())!.width)).toBe(250);
+    await comprobarHoja();
+    await selector.hover();
+    await expect.poll(async () => Math.round((await lateral.boundingBox())!.width)).toBe(70);
+    await comprobarHoja();
+  }
 });
