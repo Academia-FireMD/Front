@@ -126,7 +126,15 @@ export async function cambiarRevisionR12(
           tx.abort();
           return;
         }
-        const pendiente = datos['r12:pendiente'] !== '0';
+        // Una apertura interrumpida puede haber escrito únicamente el
+        // índice compacto y la revisión. No son trabajo que recuperar.
+        const hayBorrador = Object.keys(datos).some(
+          (clave) =>
+            !['r12:contenido', 'r12:resumen', 'r12:pendiente'].includes(
+              clave,
+            ) && !tipoGlobalR12(clave.slice(4)),
+        );
+        const pendiente = hayBorrador && datos['r12:pendiente'] !== '0';
         resultado = { revision: anterior, fecha: Date.now(), datos, pendiente };
         store.put(resultado, ambito + 'recuperacion:' + crypto.randomUUID());
         let generacion = 0;
@@ -335,6 +343,7 @@ export async function escribirBorrador(
   key: unknown,
   value: unknown,
   reinicio?: unknown,
+  pendienteR12?: unknown,
 ): Promise<void> {
   const marca = esMarcaAnterior(reinicio) ? reinicio : undefined;
   if (
@@ -345,7 +354,12 @@ export async function escribirBorrador(
           (typeof key === 'string' && key.startsWith('r12:') ? 20 : 2) *
             1024 *
             1024)) ||
-    (recurso.tipo === 'librillo' && marca === undefined)
+    (recurso.tipo === 'librillo' && marca === undefined) ||
+    (pendienteR12 !== undefined &&
+      (recurso.tipo !== 'librillo' ||
+        (pendienteR12 !== '0' && pendienteR12 !== '1') ||
+        typeof key !== 'string' ||
+        !/^r12:tf-librillo:.+:r12(?::sync)?$/.test(key)))
   ) {
     throw new Error('Borrador inválido');
   }
@@ -355,6 +369,8 @@ export async function escribirBorrador(
     (store) => {
       if (value === null) store.delete(ambito + key);
       else store.put(value, ambito + key);
+      if (pendienteR12 !== undefined)
+        store.put(pendienteR12, ambito + 'r12:pendiente');
     },
   );
 }

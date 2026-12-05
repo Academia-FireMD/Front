@@ -107,6 +107,12 @@ function vozInit() {`,
   );
   // Las modificaciones de hoja y respuestas, incluidas las aplicadas desde el
   // perfil, pasan por saveNow. Inicializar también un documento sin borrador.
+  // El indicador de recuperación no es el estado de red. Una lectura de
+  // perfil al recargar una copia ya guardada no crea trabajo local pendiente.
+  s = s.replace(
+    " void window.TF_ESTUDIO.writeRaw('pendiente', st === 'ok' && !SY.big ? '0' : '1').catch(()=>window.TF_ESTUDIO.status('limited'));",
+    '',
+  );
   cambiar(
     'const saveNow = () => { clearTimeout(saveT);',
     `const publicarResumen = () => {
@@ -114,6 +120,31 @@ function vozInit() {`,
     void window.TF_ESTUDIO.resumenR12(resumen).catch(()=>window.TF_ESTUDIO.status('limited'));
   };
   const saveNow = () => { clearTimeout(saveT); publicarResumen();`,
+  );
+  cambiar(
+    'neg: anclas.empaquetar("neg", S.neg)})); } catch (e) {} };',
+    'neg: anclas.empaquetar("neg", S.neg)}), trabajoPendienteR12()); } catch (e) {} };',
+  );
+  cambiar(
+    'const saveMeta = () => { try { almacenamiento.setItem(skey(), J(SY.meta)); } catch (e) {} };',
+    `const trabajoPendienteR12 = () => {
+    if (!SY.meta) return undefined;
+    if (SY.meta.reiniciar || SY.meta.dirty.some(n => parteDelDocumento(n))) return '1';
+    // Las preferencias globales reaparecen en cualquier revisión por su
+    // propio almacén. Solo los cambios de trabajo del documento se recuperan.
+    const personal = (n, d) => {
+      d = obj(d);
+      if (n === 'prog') return [obj(d.ans),obj(d.cards),obj(d.dat),obj(d.mya),obj(d.hist),
+        Object.assign({n:0,ok:0},obj(d.doubt)),arr(d.sims),obj(d.arc),obj(d.sem)];
+      if (n === 'preg') {
+        const social = obj(d.soc);
+        return [arr(d.myq),arr(d.myc),!!social.pub,arr(social.comp).filter(c=>c.src==='cod'),arr(social.res)];
+      }
+      return d;
+    };
+    return MAINP.some(n => partDirty(n) && J(personal(n,partGet(n))) !== J(personal(n,baseOf(n)))) ? '1' : '0';
+  };
+  const saveMeta = () => { try { almacenamiento.setItem(skey(), J(SY.meta), trabajoPendienteR12()); } catch (e) {} };`,
   );
   cambiar('vozInit();', 'vozInit(); publicarResumen();');
   // Aplicar la fecha más reciente, también cuando viene de la sincronización

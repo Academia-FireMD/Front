@@ -4,7 +4,7 @@ function conectarLibrilloR12(puente) {
   const call = (accion, alias, payload) => puente.request({op: 'retos', accion, alias, payload});
   const almacen = {
     getItem: key => puente.readRaw(String(key)),
-    setItem: (key, value) => { void puente.writeRaw(String(key), String(value)).catch(() => puente.status('limited')); },
+    setItem: (key, value, pendienteR12) => { void puente.writeRaw(String(key), String(value), pendienteR12).catch(() => puente.status('limited')); },
     removeItem: key => { void puente.writeRaw(String(key), null).catch(() => puente.status('limited')); },
   };
   const progreso = async args => {
