@@ -101,11 +101,10 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   const comun = page.getByRole('link', { name: 'Documento común' });
   await expect(comun).toBeVisible();
   const href = await comun.getAttribute('href');
+  const acciones = comun.locator('..');
+  await expect(acciones.getByRole('button', { name: /^Abrir PDF/ })).toHaveCount(0);
   await expect(
-    page
-      .locator('#temario-doc-704')
-      .locator('..')
-      .getByRole('button', { name: 'Descargar' }),
+    acciones.getByRole('button', { name: 'Descargar' }),
   ).toHaveCount(0);
   await comun.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
