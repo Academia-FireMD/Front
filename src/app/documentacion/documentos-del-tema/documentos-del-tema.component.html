@@ -71,6 +71,13 @@
             >{{ doc.descripcion }}</span
           >
         }
+        @if (contexto && resumenesR12()[doc.id]; as resumen) {
+          <span class="doc-desc" [id]="'biblioteca-avance-' + doc.id"
+            >Hoja {{ resumen.hoja }} de {{ resumen.hojas }} ·
+            {{ resumen.contestadas }} de {{ resumen.preguntas }} preguntas
+            contestadas</span
+          >
+        }
         @if (contexto) {
           <span class="sr-only" [id]="'biblioteca-contexto-' + doc.id">{{
             contexto.tema.etiqueta
@@ -90,7 +97,8 @@
             doc.id +
             (mostrarDescripcion ? " biblioteca-descripcion-" + doc.id : "") +
             (doc.isNew ? " biblioteca-nuevo-" + doc.id : "") +
-            (doc.isLocked ? " biblioteca-premium-" + doc.id : "")
+            (doc.isLocked ? " biblioteca-premium-" + doc.id : "") +
+            (resumenesR12()[doc.id] ? " biblioteca-avance-" + doc.id : "")
           : null;
       @if (modoTemario() && !doc.isDownloadable && !edicionDisponible) {
         <div class="doc-info" [id]="identificador" tabindex="-1">
@@ -130,6 +138,22 @@
         !modoTemario() || puedeLeer || edicionDisponible || !doc.isDownloadable
       ) {
         <div class="doc-acciones">
+          @if (
+            modoTemario() &&
+            edicionDisponible &&
+            puedeLeer &&
+            doc.librillo?.edicion === "R12"
+          ) {
+            <button
+              type="button"
+              pButton
+              class="p-button-sm p-button-outlined"
+              (click)="abrir(doc)"
+              [attr.aria-label]="'Abrir PDF de ' + titulo"
+            >
+              Abrir PDF
+            </button>
+          }
           @if (!modoTemario() && edicionDisponible) {
             <a
               [id]="'librillo-doc-' + doc.id"

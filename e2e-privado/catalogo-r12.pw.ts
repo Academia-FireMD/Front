@@ -109,7 +109,9 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   ).toHaveCount(0);
   await comun.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
+  await visor(page).locator('#hojaSel').selectOption('1');
   await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await expect(page.getByText(/Hoja 2 de 19 · \d+ de \d+ preguntas contestadas/)).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Documento común' }),
   ).toBeVisible();

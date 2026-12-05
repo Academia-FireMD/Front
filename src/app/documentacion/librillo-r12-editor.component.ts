@@ -3,9 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   HostListener,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -53,6 +55,23 @@ export class LibrilloR12EditorComponent {
   readonly error = signal('');
   readonly previa = signal<SafeResourceUrl | null>(null);
   private url?: string;
+  private instanciaPrevia?: string;
+  private readonly framePrevia =
+    viewChild<ElementRef<HTMLIFrameElement>>('framePrevia');
+
+  @HostListener('window:campus-appearance-change')
+  actualizarAparienciaPrevia() {
+    if (!this.instanciaPrevia || !this.previa()) return;
+    // El sandbox tiene origen opaco: solo se envía al Window del iframe activo.
+    this.framePrevia()?.nativeElement.contentWindow?.postMessage(
+      {
+        instance: this.instanciaPrevia,
+        type: 'appearance',
+        apariencia: aparienciaEstudio(),
+      },
+      '*',
+    );
+  }
 
   constructor() {
     this.destroy.onDestroy(() => this.cerrarPrevia());
@@ -263,12 +282,13 @@ export class LibrilloR12EditorComponent {
         );
         return;
       }
+      const instancia = crypto.randomUUID();
       const page = prepararDocumentoEstudio(
         html,
         { tipo: 'librillo', documentoId: this.id },
         {
           origin: location.origin,
-          instance: crypto.randomUUID(),
+          instance: instancia,
           edition: 'R12',
           drafts: {},
           apariencia: aparienciaEstudio(),
@@ -276,6 +296,7 @@ export class LibrilloR12EditorComponent {
         },
       );
       this.cerrarPrevia();
+      this.instanciaPrevia = instancia;
       this.url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
       this.previa.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.url));
     } catch {
@@ -287,6 +308,7 @@ export class LibrilloR12EditorComponent {
   cerrarPrevia() {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = undefined;
+    this.instanciaPrevia = undefined;
     this.previa.set(null);
   }
 }

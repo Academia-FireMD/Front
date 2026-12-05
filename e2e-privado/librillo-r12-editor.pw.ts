@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import alumnoFixture from '../e2e/fixtures/user-alumno.json';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { servidorEstudio, visor } from './estudio.fixture';
@@ -47,6 +48,7 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
   try {
     const admin = await backend.preparar(adminContext, 1, 'ADMIN');
     const alumno = await backend.preparar(alumnoContext, 1, 'ALUMNO');
+    await admin.route('**/user/profile', route => route.fulfill({ json: { ...alumnoFixture, id: 1, rol: 'ADMIN', aparienciaCampus: 'system' } }));
     await admin.route('**/documentos/administracion', (route) =>
       route.fulfill({
         json: {
@@ -200,6 +202,16 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
       'iframe[title="Vista previa privada del Librillo"]',
     );
     await expect(previa.locator('#hojaSel option')).toHaveCount(19);
+    await expect(previa.locator('.bar .logo, #thmBtn')).toHaveCount(0);
+    await previa.locator('#hojaSel').selectOption('1');
+    await previa.locator('#hojaSel').focus();
+    await admin.emulateMedia({ colorScheme: 'dark' });
+    await expect(previa.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(previa.locator('#hojaSel')).toHaveValue('1');
+    await expect(previa.locator('#hojaSel')).toBeFocused();
+    await admin.emulateMedia({ colorScheme: 'light' });
+    await expect(previa.locator('html')).toHaveAttribute('data-theme', 'light');
+    await previa.locator('#hojaSel').selectOption('0');
     await previa.locator('#ab-t [data-act="ans"]').first().click();
     await expect(previa.locator('#ab-t .fb')).toContainText(
       'Solución editorial actualizada',

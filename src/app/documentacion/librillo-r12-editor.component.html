@@ -57,7 +57,9 @@
     <section class="preview" aria-label="Vista previa privada">
       <button type="button" (click)="cerrarPrevia()">Volver a edición</button>
       <iframe
+        #framePrevia
         [src]="url"
+        (load)="actualizarAparienciaPrevia()"
         title="Vista previa privada del Librillo"
         sandbox="allow-scripts allow-modals"
         referrerpolicy="no-referrer"

@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { leerResumenesR12, ResumenR12 } from '../estudio-resumen-r12';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -313,7 +314,33 @@ export class PreviaLibrillosComponent {
   });
   readonly pestana = this.contextoPdf.pestana;
 
+  readonly resumenesR12 = signal<Record<number, ResumenR12>>({});
+
   constructor() {
+    effect(
+      (onCleanup) => {
+        const biblioteca = this.biblioteca();
+        const vigente =
+          this.estado() !== 'sesion' && this.auth.isSessionCurrent(this.sesion);
+        const usuario = usuarioIdDeSubject(this.sesion.sub);
+        this.resumenesR12.set({});
+        if (!vigente || usuario === null || !biblioteca.size) return;
+        const ids = [...biblioteca.values()]
+          .filter(({ documento }) => documento.librillo?.edicion === 'R12')
+          .map(({ documento }) => documento.id);
+        let cancelado = false;
+        onCleanup(() => {
+          cancelado = true;
+        });
+        void leerResumenesR12(usuario, this.sesion.isImpersonating, ids).then(
+          (resumenes) => {
+            if (!cancelado && this.auth.isSessionCurrent(this.sesion))
+              this.resumenesR12.set(resumenes);
+          },
+        );
+      },
+      { allowSignalWrites: true },
+    );
     effect(
       () => {
         // Las referencias y páginas del mismo documento conservan su panel de práctica.
