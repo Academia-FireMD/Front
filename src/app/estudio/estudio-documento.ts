@@ -1,4 +1,3 @@
-import { environment } from '../../environments/environment';
 import { FUENTE_PLATAFORMA } from '../cursos/ui/hidraulica-presentacion.util';
 import { adaptarPsico } from '../psicotecnicos/psico-adaptador';
 import { adaptarLibrillo } from '../documentacion/librillo-adaptador';
@@ -157,7 +156,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
   const params = JSON.stringify(config).replaceAll('<', '\\u003c');
   const imagenesJson = JSON.stringify(imagenes).replaceAll('<', '\\u003c');
   const css = `
-    :root { --hd: ${FUENTE_PLATAFORMA}; --bd: ${FUENTE_PLATAFORMA}; --f-display: ${FUENTE_PLATAFORMA}; --f-body: ${FUENTE_PLATAFORMA}; }
+    ${esR12 ? '' : `:root { --hd: ${FUENTE_PLATAFORMA}; --bd: ${FUENTE_PLATAFORMA}; --f-display: ${FUENTE_PLATAFORMA}; --f-body: ${FUENTE_PLATAFORMA}; }`}
     @media screen {
       :root {
         --campus-accion: var(--primary-color);
@@ -170,8 +169,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       ${reglasTemaEstudio()}
       ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
       ${esR12 && !config.preview ? '.bar .doc { padding-left: 52px !important; }' : ''}
-      ${esR12 && !config.preview && !environment.librillosMenu ? '.bar { padding-right: 60px; }' : ''}
-      ${esR12 ? '.bar .doc { border:0; padding:0; } .bar .doc .l2 { display:flex; } .bar .step button, .bar .step select, .bar .barbtn { min-height:44px; } @media (max-width:560px) { .bar .doc { display:flex; flex:1 0 100%; } .bar .doc .l2 { display:flex; } }' : ''}
+      ${esR12 ? '.bar .doc { border:0; padding:0; } .bar .doc .l2 { display:flex; } .bar .step button, .bar .step select, .bar .barbtn { min-height:44px; } @media (max-width:560px) { .bar .doc { display:flex; flex:1 0 100%; } .bar .doc .l2 { display:flex; } .bar > .barbtn:not(.home) { flex:1 1 auto; min-width:max-content; } }' : ''}
       ${esR12 ? '@media (min-width:1000px) and (max-width:1099px) { .cols { --L:clamp(230px,23vw,270px); --R:clamp(230px,23vw,270px); } }' : ''}
     }
   `;
