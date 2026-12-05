@@ -29,8 +29,14 @@ function conectarLibrilloR12(puente) {
     indice: async () => {
       const resultado = await progreso({op:'indice'});
       const sync = puente.rawKeys().find(k => k.endsWith(':sync'));
-      let anterior;
-      try { anterior = JSON.parse(sync ? puente.readRaw(sync) : 'null')?.borrado; } catch {}
+      // La marca transaccional pertenece al documento y sobrevive a una
+      // revisión nueva sin metadatos de sync. No borrar de nuevo si coincide:
+      // hacerlo podría eliminar la cerca de la revisión anterior.
+      let anterior = puente.read('reinicio')?.borrado;
+      if (!Number.isSafeInteger(anterior)) {
+        try { anterior = JSON.parse(sync ? puente.readRaw(sync) : 'null')?.borrado; } catch {}
+      }
+      if (!Number.isSafeInteger(anterior)) anterior = 0;
       if (Number.isSafeInteger(anterior) && Number.isSafeInteger(resultado?.borrado) && anterior !== resultado.borrado)
         await puente.adoptR12(resultado.borrado);
       return resultado;

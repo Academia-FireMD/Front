@@ -8,6 +8,22 @@ const conectar = new Function(
   script + "\nreturn conectarLibrilloR12;",
 )(TextEncoder);
 
+test("adopta la generación remota si difiere, sin quitar la cerca de una revisión ya actualizada", async () => {
+  const puente = {
+    status: jest.fn(),
+    rawKeys: () => [],
+    read: jest.fn().mockReturnValue({ borrado: 2, contenido: "rev-nueva" }),
+    request: jest.fn().mockResolvedValue({ borrado: 2, partes: {} }),
+    adoptR12: jest.fn().mockResolvedValue(undefined),
+  };
+  const config = conectar(puente);
+  await config.indice();
+  expect(puente.adoptR12).not.toHaveBeenCalled();
+  puente.request.mockResolvedValue({ borrado: 3, partes: {} });
+  await config.indice();
+  expect(puente.adoptR12).toHaveBeenCalledWith(3);
+});
+
 test("el adaptador envía las cinco operaciones sociales sin identidad ni documento", async () => {
   const request = jest.fn(async ({ accion }) =>
     accion === "compartido"

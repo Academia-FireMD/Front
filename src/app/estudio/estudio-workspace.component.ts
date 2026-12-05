@@ -39,7 +39,20 @@ import {
   cambiarRevisionR12,
   leerRecuperacionesR12,
   RecuperacionR12,
+  ambitoGlobalR12,
+  tipoGlobalR12,
+  leerGlobalesR12,
+  escribirGlobalR12,
 } from './estudio-borradores';
+import {
+  escribirResumenR12,
+  validarResumenR12,
+  invalidarResumenR12,
+} from './estudio-resumen-r12';
+import {
+  CapacidadesEstudioR12,
+  mensajeDeInstancia,
+} from './estudio-capacidades';
 import { RecursoEstudio, EstudioApiService } from './estudio-api.service';
 import { prepararDocumentoEstudio } from './estudio-documento';
 import {
@@ -71,6 +84,9 @@ interface InstanciaEstudio {
   lastRequest: number;
   flush?: () => void;
   salida?: Promise<void>;
+  capacidades?: CapacidadesEstudioR12;
+  escrituras: Set<Promise<void>>;
+  preview: boolean;
 }
 
 const ESTADOS: readonly EstadoEstudio[] = [
@@ -125,6 +141,7 @@ export class EstudioWorkspaceComponent {
   private readonly volverButton =
     viewChild<ElementRef<HTMLButtonElement>>('volverButton');
   private active?: InstanciaEstudio;
+  private secuenciaCarga = 0;
 
   activeR12() {
     return this.active?.edition === 'R12';
@@ -190,6 +207,7 @@ export class EstudioWorkspaceComponent {
     const inmersivo = this.visorInmersivo;
     if (inmersivo) this.aula.activar();
     this.destroyRef.onDestroy(() => {
+      ++this.secuenciaCarga;
       this.dispose();
       if (inmersivo) this.aula.desactivar();
     });
@@ -212,6 +230,7 @@ export class EstudioWorkspaceComponent {
   private dispose() {
     const previous = this.active;
     this.active = undefined;
+    previous?.capacidades?.cerrar();
     previous?.cancel.next();
     previous?.cancel.complete();
     previous?.flush?.();
@@ -220,13 +239,18 @@ export class EstudioWorkspaceComponent {
   }
 
   private sesionCambiada() {
+    ++this.secuenciaCarga;
     this.dispose();
     this.fallo.set(
       'Tu sesión ha cambiado. Vuelve a abrir el visor desde tu cuenta.',
     );
   }
 
-  cargar() {
+  async cargar() {
+    const numero = ++this.secuenciaCarga;
+    if (this.active && this.url() && this.vigente(this.active))
+      await this.guardarAntesDeSalir();
+    if (numero !== this.secuenciaCarga) return;
     this.dispose();
     this.fallo.set('');
     this.edicion.set('');
@@ -262,6 +286,8 @@ export class EstudioWorkspaceComponent {
       scope: ambitoBorrador(userId, session.isImpersonating, recurso),
       cancel: new Subject<void>(),
       lastRequest: 0,
+      preview: this.enPrevia,
+      escrituras: new Set(),
     };
     this.active = data;
     void this.abrir(data);
@@ -292,15 +318,14 @@ export class EstudioWorkspaceComponent {
           .html(recurso, data.edition)
           .pipe(takeUntil(data.cancel), timeout(15000)),
       );
-      let drafts: Record<string, string> = await leerBorradores(
-        data.scope,
-        recurso,
-      ).catch(() => {
-        if (this.vigente(data)) this.borradorNoDisponible.set(true);
-        return {};
-      });
+      let drafts: Record<string, string> = data.preview
+        ? {}
+        : await leerBorradores(data.scope, recurso).catch(() => {
+            if (this.vigente(data)) this.borradorNoDisponible.set(true);
+            return {};
+          });
       if (!this.vigente(data)) return;
-      if (data.edition === 'R12') {
+      if (data.edition === 'R12' && !data.preview) {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const revision = doc
           .querySelector('meta[name="tf-librillo-contenido"]')
@@ -308,6 +333,34 @@ export class EstudioWorkspaceComponent {
         if (!revision || revision.length > 200 || /[\r\n]/.test(revision))
           throw new Error('Falta la revisión del contenido');
         data.contenido = revision;
+        const scopeGlobal = ambitoGlobalR12(
+          data.userId,
+          data.session.isImpersonating,
+        );
+        let globales: Record<string, string> = {};
+        try {
+          globales = await leerGlobalesR12(scopeGlobal);
+          // Claves que versiones anteriores guardaron por documento: promoverlas
+          // solo si son más recientes que la copia compartida.
+          for (const tipo of ['exam', 'soc'] as const) {
+            if (!this.vigente(data)) return;
+            const clave = 'r12:tf-librillo:' + tipo;
+            if (drafts[clave]) {
+              try {
+                globales[clave] = await escribirGlobalR12(
+                  scopeGlobal,
+                  tipo,
+                  drafts[clave],
+                );
+              } catch {
+                /* Un registro antiguo inválido no reemplaza la copia global. */
+              }
+            }
+          }
+        } catch {
+          this.borradorNoDisponible.set(true);
+        }
+        if (!this.vigente(data)) return;
         const anterior = drafts['r12:contenido'];
         if (anterior && anterior !== revision) {
           await cambiarRevisionR12(
@@ -403,6 +456,12 @@ export class EstudioWorkspaceComponent {
         );
         if (!this.vigente(data)) return;
         this.recuperaciones.set(recuperaciones.filter((r) => r.pendiente));
+        Object.assign(drafts, globales);
+        if (!this.vigente(data)) return;
+        data.capacidades = new CapacidadesEstudioR12(
+          () => this.vigente(data),
+          (aviso) => this.enviar(data, 'voz', aviso),
+        );
       }
       if (meta) {
         this.titulo.set(meta.titulo);
@@ -419,6 +478,7 @@ export class EstudioWorkspaceComponent {
           instance: data.instance,
           edition: meta?.edicion ?? '',
           drafts,
+          preview: data.preview,
           apariencia: aparienciaEstudio(),
         },
         imagenes,
@@ -508,17 +568,14 @@ export class EstudioWorkspaceComponent {
   recibir(event: MessageEvent): void {
     const active = this.active;
     const frame = this.frame()?.nativeElement.contentWindow;
-    const msg: unknown = event.data;
     if (
       !active ||
       !frame ||
-      event.origin !== 'null' ||
-      event.source !== frame ||
-      !registro(msg) ||
-      msg['instance'] !== active.instance ||
+      !mensajeDeInstancia(event, frame, active.instance) ||
       !this.vigente(active)
     )
       return;
+    const msg = event.data;
     const type = msg['type'];
     if (type === 'appearance-ready') {
       this.actualizarApariencia();
@@ -539,27 +596,107 @@ export class EstudioWorkspaceComponent {
     }
     const id = msg['id'];
     if (
-      (type !== 'api' && type !== 'draft' && type !== 'draft-reset') ||
+      (type !== 'api' &&
+        type !== 'draft' &&
+        type !== 'draft-reset' &&
+        type !== 'resumen-r12' &&
+        type !== 'global-r12' &&
+        type !== 'capability') ||
       typeof id !== 'number' ||
       !Number.isSafeInteger(id) ||
       id <= active.lastRequest
     )
       return;
     active.lastRequest = id;
-    void this.responder(active, type, id, msg['args']);
+    if (active.preview) {
+      this.enviar(active, 'reply', { id, status: 403, result: null });
+      return;
+    }
+    const respuesta = this.responder(active, type, id, msg['args']);
+    if (type !== 'api' && type !== 'capability') {
+      active.escrituras.add(respuesta);
+      void respuesta.finally(() => active.escrituras.delete(respuesta));
+    }
   }
 
   private async responder(
     data: InstanciaEstudio,
-    type: 'api' | 'draft' | 'draft-reset',
+    type:
+      | 'api'
+      | 'draft'
+      | 'draft-reset'
+      | 'resumen-r12'
+      | 'global-r12'
+      | 'capability',
     id: number,
     args: unknown,
   ) {
     let response: RespuestaPuente;
     try {
-      if (type !== 'api') {
+      if (
+        type === 'capability' ||
+        type === 'resumen-r12' ||
+        type === 'global-r12'
+      ) {
+        if (
+          !registro(args) ||
+          data.edition !== 'R12' ||
+          data.recurso.tipo !== 'librillo' ||
+          data.preview ||
+          !data.contenido ||
+          this.edicionCambiada() ||
+          this.borradorReiniciado()
+        ) {
+          this.enviar(data, 'reply', { id, status: 403, result: null });
+          return;
+        }
+        if (type === 'capability') {
+          if (!data.capacidades) throw new Error('unavailable');
+          response = {
+            status: 200,
+            result: await data.capacidades.ejecutar(args),
+          };
+        } else if (type === 'resumen-r12') {
+          const marca = args['reinicio'];
+          if (
+            !validarResumenR12(args['resumen']) ||
+            (marca !== null && (typeof marca !== 'string' || marca.length > 64))
+          ) {
+            this.enviar(data, 'reply', { id, status: 400, result: null });
+            return;
+          }
+          await escribirResumenR12(
+            data.scope,
+            data.contenido,
+            marca,
+            args['resumen'],
+          );
+          response = { status: 204, result: null };
+        } else {
+          const tipo = tipoGlobalR12(args['key']);
+          if (!tipo) {
+            this.enviar(data, 'reply', { id, status: 400, result: null });
+            return;
+          }
+          const result = await escribirGlobalR12(
+            ambitoGlobalR12(data.userId, data.session.isImpersonating),
+            tipo,
+            args['value'],
+          );
+          response = { status: 200, result };
+        }
+      } else if (type !== 'api') {
         if (!registro(args)) throw new Error('Borrador inválido');
         if (type === 'draft') {
+          if (
+            args['key'] === 'r12:resumen' ||
+            (typeof args['key'] === 'string' &&
+              args['key'].startsWith('r12:') &&
+              tipoGlobalR12(args['key'].slice(4)))
+          ) {
+            this.enviar(data, 'reply', { id, status: 400, result: null });
+            return;
+          }
           await escribirBorrador(
             data.scope,
             data.recurso,
@@ -619,8 +756,22 @@ export class EstudioWorkspaceComponent {
       }
     } catch (error) {
       if (!this.vigente(data)) return;
+      if (type === 'capability') {
+        this.enviar(data, 'reply', {
+          id,
+          status: 403,
+          result: {
+            razon:
+              error instanceof Error && error.message === 'unavailable'
+                ? 'unavailable'
+                : 'not_granted',
+          },
+        });
+        return;
+      }
       if (error instanceof BorradorReiniciado) {
         this.borradorReiniciado.set(true);
+        data.capacidades?.cerrar();
         this.enviar(data, 'reply', { id, status: 409, result: null });
         return;
       }
@@ -643,8 +794,12 @@ export class EstudioWorkspaceComponent {
         status === 409 &&
         data.recurso.tipo === 'librillo' &&
         nuevoBorrado === null
-      )
+      ) {
         this.edicionCambiada.set(true);
+        data.capacidades?.cerrar();
+        if (data.edition === 'R12' && data.contenido)
+          await invalidarResumenR12(data.scope, data.contenido).catch(() => {});
+      }
       response = {
         status,
         result:
@@ -711,6 +866,7 @@ export class EstudioWorkspaceComponent {
     if (!queryParams || this.saliendo()) return;
     this.saliendo.set(true);
     try {
+      await this.guardarAntesDeSalir();
       await this.router.navigate([RUTA_PREVIA_LIBRILLOS], {
         queryParams,
         state: { misDocumentos: this.estadoDelVisor()?.misDocumentos },
@@ -729,12 +885,16 @@ export class EstudioWorkspaceComponent {
         data.flush = undefined;
         resolve();
       };
-      const timer = setTimeout(finish, 1000);
+      const timer = setTimeout(finish, 3000);
       data.flush = finish;
       this.enviar(data, 'flush');
-    }).finally(() => {
-      data.salida = undefined;
-    });
+    })
+      .then(async () => {
+        await Promise.allSettled([...data.escrituras]);
+      })
+      .finally(() => {
+        data.salida = undefined;
+      });
     await data.salida;
   }
 
@@ -746,7 +906,7 @@ export class EstudioWorkspaceComponent {
         await this.router.navigateByUrl('/app/psicotecnicos/admin');
         return;
       }
-      if (!this.desdeBiblioteca()) await this.guardarAntesDeSalir();
+      await this.guardarAntesDeSalir();
       const estado = this.estadoDelVisor();
       if (this.desdeBiblioteca()) {
         if (estado?.volverAMisDocumentos) {

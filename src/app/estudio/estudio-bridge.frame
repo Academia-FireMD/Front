@@ -1,12 +1,16 @@
 // Se serializa para ejecutarse dentro del iframe opaco. Todas sus dependencias son locales.
 function iniciarPuenteEstudio(config) {
   let seq = 0;
+  const host = parent;
   const drafts = config.drafts;
   const writes = new Set();
   const requests = new Map();
+  const interactivoR12 = config.edition === 'R12' && !config.preview;
+  const esGlobal = key => key === 'r12:tf-librillo:exam' || key === 'r12:tf-librillo:soc';
+  let listenerVoz, ultimoResumen;
   let actions;
   const send = (message) =>
-    parent.postMessage(
+    host?.postMessage(
       { instance: config.instance, ...message },
       config.origin,
     );
@@ -38,7 +42,7 @@ function iniciarPuenteEstudio(config) {
           }),
         );
       };
-      const timer = setTimeout(timedOut, 20000);
+      const timer = setTimeout(timedOut, type === 'capability' ? 60000 : 20000);
       requests.set(id, ({ status, result }) => {
         clearTimeout(timer);
         if (status >= 200 && status < 300) resolve(result);
@@ -68,7 +72,8 @@ function iniciarPuenteEstudio(config) {
     const contenido = drafts['r12:contenido'];
     const marca = { borrado, pendiente: false };
     await seguirEscritura(call('draft-reset', { anterior, ...marca, estado: 'null' }));
-    for (const key of Object.keys(drafts)) delete drafts[key];
+    for (const key of Object.keys(drafts)) if (!esGlobal(key)) delete drafts[key];
+    ultimoResumen = undefined;
     drafts.reinicio = JSON.stringify(marca);
     if (contenido !== undefined) {
       drafts['r12:contenido'] = contenido;
@@ -77,7 +82,7 @@ function iniciarPuenteEstudio(config) {
   }
   addEventListener("message", (event) => {
     if (
-      event.source !== parent ||
+      event.source !== host ||
       event.origin !== config.origin ||
       event.data?.instance !== config.instance
     )
@@ -91,11 +96,14 @@ function iniciarPuenteEstudio(config) {
       aplicarApariencia(message.apariencia);
     } else if (message.type === "retry") {
       actions?.retry();
+    } else if (message.type === 'voz' && interactivoR12) {
+      listenerVoz?.(message);
     } else if (message.type === "flush") {
-      actions?.flush();
-      void Promise.allSettled([...writes]).then(() =>
-        send({ type: "flushed" }),
-      );
+      void (async () => {
+        try { await actions?.flush(); } catch {}
+        while (writes.size) await Promise.allSettled([...writes]);
+        send({ type: "flushed" });
+      })();
     }
   });
   send({ type: "appearance-ready" });
@@ -109,12 +117,33 @@ function iniciarPuenteEstudio(config) {
       }
     },
     readRaw: (key) => drafts['r12:' + key] ?? null,
-    rawKeys: () => Object.keys(drafts).filter(k => k.startsWith('r12:')).map(k => k.slice(4)),
+    rawKeys: () => Object.keys(drafts).filter(k => k.startsWith('r12:') && !esGlobal(k) && k !== 'r12:resumen').map(k => k.slice(4)),
     writeRaw: (key, value) => {
       key = 'r12:' + key;
+      if (esGlobal(key) && interactivoR12) {
+        if (value === null) return Promise.resolve();
+        const at = v => { try { return JSON.parse(v)?.at ?? -1; } catch { return -1; } };
+        if (at(drafts[key]) > at(value)) return Promise.resolve();
+        drafts[key] = value;
+        return seguirEscritura(call('global-r12', {key:key.slice(4),value}).then(guardado => {
+          if (typeof guardado === 'string' && at(guardado) >= at(drafts[key])) drafts[key] = guardado;
+        }));
+      }
       if (value === null) delete drafts[key]; else drafts[key] = value;
       return seguirEscritura(call('draft', { key, value, reinicio: drafts.reinicio ?? null }));
     },
+    resumenR12: resumen => {
+      if (!interactivoR12) return Promise.resolve();
+      const serial = JSON.stringify(resumen);
+      if (serial === ultimoResumen) return Promise.resolve();
+      ultimoResumen = serial;
+      return seguirEscritura(call('resumen-r12', {resumen, reinicio:drafts.reinicio ?? null}).catch(e => {
+        if (ultimoResumen === serial) ultimoResumen = undefined;
+        throw e;
+      }));
+    },
+    capacidadR12: args => interactivoR12 ? call('capability', args) : Promise.reject(new Error('unavailable')),
+    vozR12: callback => { if (interactivoR12) listenerVoz = callback; },
     resetR12: async (borrado) => {
       await Promise.all([...writes]);
       const resultado = await call('api', { op: 'borrar', borrado });
@@ -137,7 +166,8 @@ function iniciarPuenteEstudio(config) {
       const args = { anterior, borrado, pendiente };
       if (estado !== undefined) {
         args.estado = JSON.stringify(estado);
-        for (const key of Object.keys(drafts)) delete drafts[key];
+        for (const key of Object.keys(drafts)) if (!esGlobal(key)) delete drafts[key];
+        ultimoResumen = undefined;
         drafts.estado = args.estado;
       }
       drafts.reinicio = JSON.stringify({ borrado, pendiente });

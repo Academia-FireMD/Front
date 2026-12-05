@@ -169,7 +169,7 @@ export async function leerRecuperacionesR12(
   });
 }
 
-function database() {
+export function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(STORAGE_DB, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(TABLE);
@@ -204,6 +204,101 @@ export function ambitoBorrador(
   const id =
     recurso.tipo === 'psico' ? 'psico' : `librillo:${recurso.documentoId}`;
   return `${usuarioId}:${Number(impersonando)}:${id}:`;
+}
+
+export function ambitoGlobalR12(
+  usuarioId: number,
+  impersonando: boolean,
+): string {
+  return `${usuarioId}:${Number(impersonando)}:r12:global:`;
+}
+
+export function tipoGlobalR12(key: unknown): 'exam' | 'soc' | null {
+  if (key === 'tf-librillo:exam') return 'exam';
+  if (key === 'tf-librillo:soc') return 'soc';
+  return null;
+}
+
+export function validarGlobalR12(
+  tipo: 'exam' | 'soc',
+  raw: unknown,
+): { at: number; raw: string } | null {
+  if (typeof raw !== 'string' || raw.length > 10000) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!Number.isSafeInteger(v?.at) || v.at < 0) return null;
+    if (tipo === 'exam') {
+      if (typeof v.d !== 'string' || !/^(?:\d{4}-\d{2}-\d{2})?$/.test(v.d))
+        return null;
+      return { at: v.at, raw: JSON.stringify({ d: v.d, at: v.at }) };
+    }
+    const alias = /^[a-z0-9][a-z0-9._-]{1,18}[a-z0-9]$/;
+    if (
+      typeof v.alias !== 'string' ||
+      (v.alias !== '' && !alias.test(v.alias)) ||
+      !Array.isArray(v.comp) ||
+      v.comp.length > 40 ||
+      !v.comp.every(
+        (c: any) =>
+          typeof c?.a === 'string' &&
+          alias.test(c.a) &&
+          ['alias', 'demo'].includes(c.src),
+      )
+    )
+      return null;
+    return {
+      at: v.at,
+      raw: JSON.stringify({
+        alias: v.alias,
+        comp: v.comp.map((c: any) => ({ a: c.a, src: c.src })),
+        at: v.at,
+      }),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function leerGlobalesR12(
+  ambito: string,
+): Promise<Record<string, string>> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(TABLE);
+    const valores: Record<string, string> = {};
+    for (const tipo of ['exam', 'soc'] as const) {
+      const req = tx.objectStore(TABLE).get(ambito + tipo);
+      req.onsuccess = () => {
+        const v = validarGlobalR12(tipo, req.result);
+        if (v) valores['r12:tf-librillo:' + tipo] = v.raw;
+      };
+    }
+    tx.oncomplete = () => resolve(valores);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function escribirGlobalR12(
+  ambito: string,
+  tipo: 'exam' | 'soc',
+  raw: unknown,
+): Promise<string> {
+  const v = validarGlobalR12(tipo, raw);
+  if (!v) throw new Error('Preferencia inválida');
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(TABLE, 'readwrite');
+    const store = tx.objectStore(TABLE);
+    let final = v.raw;
+    const req = store.get(ambito + tipo);
+    req.onsuccess = () => {
+      const anterior = validarGlobalR12(tipo, req.result);
+      if (!anterior || anterior.at < v.at) store.put(v.raw, ambito + tipo);
+      else final = anterior.raw;
+    };
+    tx.oncomplete = () => resolve(final);
+    tx.onabort = () => reject(tx.error);
+  });
 }
 
 export async function leerBorradores(
@@ -300,7 +395,7 @@ export async function reiniciarBorradoresLibrillo(
   );
 }
 
-async function modificarBorradores(
+export async function modificarBorradores(
   ambito: string,
   marca: string | null | undefined,
   modificar: (store: IDBObjectStore) => void,
