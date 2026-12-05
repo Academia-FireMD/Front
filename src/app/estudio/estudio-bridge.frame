@@ -118,7 +118,7 @@ function iniciarPuenteEstudio(config) {
     },
     readRaw: (key) => drafts['r12:' + key] ?? null,
     rawKeys: () => Object.keys(drafts).filter(k => k.startsWith('r12:') && !esGlobal(k) && k !== 'r12:resumen').map(k => k.slice(4)),
-    writeRaw: (key, value) => {
+    writeRaw: (key, value, pendienteR12) => {
       key = 'r12:' + key;
       if (esGlobal(key) && interactivoR12) {
         if (value === null) return Promise.resolve();
@@ -130,7 +130,8 @@ function iniciarPuenteEstudio(config) {
         }));
       }
       if (value === null) delete drafts[key]; else drafts[key] = value;
-      return seguirEscritura(call('draft', { key, value, reinicio: drafts.reinicio ?? null }));
+      if (pendienteR12 !== undefined) drafts['r12:pendiente'] = pendienteR12;
+      return seguirEscritura(call('draft', { key, value, reinicio: drafts.reinicio ?? null, pendienteR12 }));
     },
     resumenR12: resumen => {
       if (!interactivoR12) return Promise.resolve();

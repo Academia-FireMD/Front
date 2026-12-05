@@ -690,6 +690,7 @@ export class EstudioWorkspaceComponent {
         if (type === 'draft') {
           if (
             args['key'] === 'r12:resumen' ||
+            (args['pendienteR12'] !== undefined && data.edition !== 'R12') ||
             (typeof args['key'] === 'string' &&
               args['key'].startsWith('r12:') &&
               tipoGlobalR12(args['key'].slice(4)))
@@ -703,6 +704,7 @@ export class EstudioWorkspaceComponent {
             args['key'],
             args['value'],
             args['reinicio'],
+            args['pendienteR12'],
           );
         } else if (data.recurso.tipo === 'librillo') {
           await reiniciarBorradoresLibrillo(
