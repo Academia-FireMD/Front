@@ -398,19 +398,3 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-
-// El lector ocupa el espacio disponible, respetando la franja del campus.
-:host
-  ::ng-deep
-  .layout-content:has(
-    app-estudio-workspace:is(.visor-r12, .librillo-r12-integrado),
-    .contenido-librillo.lector-comun
-  ) {
-  // El motor calcula la hoja al abrir. Una transición desde ancho cero
-  // puede guardar como progreso una hoja que el alumno no ha leído.
-  transition: none;
-  width: auto !important;
-  min-width: 0;
-  flex: 1 1 0;
-  padding: 0;
-}
