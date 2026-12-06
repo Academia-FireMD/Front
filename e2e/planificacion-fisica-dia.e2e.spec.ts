@@ -1,3 +1,4 @@
+import { comprobarSuperficieNocturna } from './helpers/superficie-tema.helper';
 /**
  * E2E focalizado de la vista diaria: el bloque elegido viaja siempre entre
  * calendario y detalle, sin depender de API/BD reales.
@@ -226,6 +227,7 @@ test('bloque B se conserva de calendario a día, progreso y vuelta', async ({
     'BLOQUE-A-VALENCIA',
   );
   await expect(page.getByTestId(`pf-dia-${FECHA}`)).toBeVisible();
+  await comprobarSuperficieNocturna(page, page.getByTestId(`pf-dia-${FECHA}`).first(), '--surface-hover');
   await page.getByTestId('pf-switcher-bloques').click();
   await page
     .getByRole('listbox')

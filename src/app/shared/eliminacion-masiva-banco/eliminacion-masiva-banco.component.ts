@@ -1,14 +1,18 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
   Input,
   Output,
+  signal,
+  Signal,
   TemplateRef,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isEqual } from 'lodash';
 import { ToastrService } from 'ngx-toastr';
 import { firstValueFrom, Observable } from 'rxjs';
@@ -18,8 +22,15 @@ import {
 } from '../models/eliminacion-masiva.model';
 import { PrimengModule } from '../primeng.module';
 import { PaginatedResult, PaginationFilter } from '../models/pagination.model';
+import {
+  ActorBanco,
+  EntradaBanco,
+  motivoNoEliminableBanco,
+  puedeEliminarEnBanco,
+} from './filtros-banco';
 
 type FiltrosSeleccion = Pick<PaginationFilter, 'searchTerm' | 'where'>;
+type FilaBanco = EntradaBanco & { id: number };
 
 @Component({
   selector: 'app-eliminacion-masiva-banco',
@@ -29,10 +40,18 @@ type FiltrosSeleccion = Pick<PaginationFilter, 'searchTerm' | 'where'>;
   styleUrl: './eliminacion-masiva-banco.component.scss',
 })
 export class EliminacionMasivaBancoComponent {
-  @Input() habilitado = false;
+  @Input() set actor(actor: ActorBanco | null) {
+    if (!this.mismoActor(actor)) {
+      this.limpiar();
+      this.mostrandoRevision = false;
+    }
+    this.actorActual = actor;
+  }
+  @Input() soloAcademia = false;
   @Input({ required: true }) banco!: 'preguntas' | 'flashcards';
-  @Input({ required: true }) filtro!: PaginationFilter;
-  @Input() resultado?: PaginatedResult<{ id: number }>;
+  @Input({ required: true }) filtro!: Signal<PaginationFilter>;
+  @Input() resultado?: PaginatedResult<FilaBanco>;
+  @Input() solicitudCargada?: PaginationFilter;
   @Input({ required: true }) obtenerIds!: (
     filtro: FiltrosSeleccion,
   ) => Observable<{ ids: number[] }>;
@@ -44,17 +63,20 @@ export class EliminacionMasivaBancoComponent {
     ids: number[],
   ) => Observable<{ eliminadas: number }>;
   @Output() actualizarListado = new EventEmitter<void>();
-  @ViewChild('activador', { static: true }) activador!: TemplateRef<unknown>;
-  @ViewChild('barra', { static: true }) barra!: TemplateRef<unknown>;
+  @Output() modoCambiado = new EventEmitter<boolean>();
+  @ViewChild('resultados', { static: true }) resultados!: TemplateRef<unknown>;
   @ViewChild('listaRevision') listaRevision?: ElementRef<HTMLUListElement>;
 
   private readonly toast = inject(ToastrService);
+  private readonly destroyRef = inject(DestroyRef);
+  private actorActual: ActorBanco | null = null;
+  private destruido = false;
   private filtroCompleto?: { filtro: FiltrosSeleccion; ids: number[] };
-  private idsRevisados: number[] = [];
-  private seleccion = new Set<number>();
+  idsRevisados: number[] = [];
 
   activo = false;
-  ids: number[] = [];
+  private readonly seleccion = signal<readonly number[]>([]);
+  readonly ids = this.seleccion.asReadonly();
   cargando = false;
   eliminando = false;
   mostrandoRevision = false;
@@ -62,26 +84,35 @@ export class EliminacionMasivaBancoComponent {
   primeraEntrada = 0;
   readonly limite = LIMITE_ELIMINACION_MASIVA;
 
+  constructor() {
+    this.destroyRef.onDestroy(() => (this.destruido = true));
+  }
+
   get ocupado() {
     return this.cargando || this.eliminando;
   }
 
-  get paginaVigente() {
-    const cargado = this.resultado?.pagination;
-    return (
-      !!cargado &&
-      cargado.skip === this.filtro.skip &&
-      cargado.take === this.filtro.take &&
-      (cargado.searchTerm ?? '') === this.filtro.searchTerm &&
-      isEqual(cargado.where, this.filtro.where)
-    );
+  get bloqueado() {
+    return this.ocupado || this.mostrandoRevision;
   }
 
-  get enPagina() {
+  get habilitado() {
+    return puedeEliminarEnBanco(this.actorActual, this.soloAcademia);
+  }
+
+  readonly motivoNoEliminable = (fila: EntradaBanco) =>
+    motivoNoEliminableBanco(fila, this.actorActual, this.soloAcademia);
+
+  get paginaVigente() {
+    return !!this.resultado && this.solicitudCargada === this.filtro();
+  }
+
+  private get filasElegibles() {
     return this.paginaVigente
-      ? (this.resultado?.data ?? []).filter(({ id }) => this.seleccion.has(id))
-          .length
-      : 0;
+      ? (this.resultado?.data ?? []).filter(
+          (fila) => !this.motivoNoEliminable(fila),
+        )
+      : [];
   }
 
   get total() {
@@ -89,15 +120,18 @@ export class EliminacionMasivaBancoComponent {
   }
 
   get mostrarSeleccionResultados() {
+    if (!this.activo || !this.habilitado || !this.paginaVigente) return false;
+    const seleccion = new Set(this.ids());
+    const elegibles = this.filasElegibles;
     const filas = this.resultado?.data.length ?? 0;
     return (
-      filas > 0 &&
-      this.enPagina === filas &&
+      elegibles.length > 0 &&
+      elegibles.every(({ id }) => seleccion.has(id)) &&
       this.total > filas &&
       !(
         this.filtroCompleto &&
         isEqual(this.filtroCompleto.filtro, this.filtrosActuales()) &&
-        this.filtroCompleto.ids.every((id) => this.seleccion.has(id))
+        this.filtroCompleto.ids.every((id) => seleccion.has(id))
       )
     );
   }
@@ -107,16 +141,29 @@ export class EliminacionMasivaBancoComponent {
     return this.banco === 'preguntas' ? 'pregunta' : 'flashcard';
   }
 
-  alternarModo() {
-    if (!this.habilitado || this.ocupado) return;
-    this.activo = !this.activo;
-    if (!this.activo) this.limpiar();
+  cambiarModo(activo: boolean) {
+    if (!this.habilitado || this.bloqueado || this.activo === activo) return;
+    this.activo = activo;
+    if (!activo) this.limpiar();
+    this.modoCambiado.emit(this.activo);
   }
 
   cambiarSeleccion(ids: (number | string)[]) {
-    if (!this.activo || this.ocupado || !this.paginaVigente) return;
+    if (!this.habilitado || !this.activo || this.bloqueado) return;
+    if (!ids.length) {
+      this.limpiar();
+      return;
+    }
+    if (!this.paginaVigente) return;
+    const elegibles = new Set(this.filasElegibles.map(({ id }) => id));
+    const fueraDePagina = new Set(this.ids());
+    for (const { id } of this.resultado?.data ?? []) fueraDePagina.delete(id);
     this.registrarSeleccion(
-      ids.filter((id): id is number => typeof id === 'number'),
+      ids.filter(
+        (id): id is number =>
+          typeof id === 'number' &&
+          (elegibles.has(id) || fueraDePagina.has(id)),
+      ),
     );
   }
 
@@ -127,39 +174,71 @@ export class EliminacionMasivaBancoComponent {
 
   async seleccionarResultados() {
     if (
-      this.ocupado ||
+      this.bloqueado ||
       !this.mostrarSeleccionResultados ||
       this.total > this.limite
     )
       return;
+    const pagina = this.filtro();
     const filtro = this.filtrosActuales();
+    const actor = this.actorActual;
     this.cargando = true;
     try {
-      const { ids } = await firstValueFrom(this.obtenerIds(filtro));
-      if (
-        isEqual(filtro, this.filtrosActuales()) &&
-        this.registrarSeleccion([...new Set([...this.ids, ...ids])])
-      ) {
-        this.filtroCompleto = { filtro, ids };
+      const { ids } = await this.respuesta(this.obtenerIds(filtro));
+      if (pagina === this.filtro() && this.mismoActor(actor)) {
+        const bloqueados = new Set(
+          this.resultado?.data
+            .filter(this.motivoNoEliminable)
+            .map(({ id }) => id),
+        );
+        const permitidos = ids.filter((id) => !bloqueados.has(id));
+        if (this.registrarSeleccion([...this.ids(), ...permitidos])) {
+          this.filtroCompleto = { filtro, ids: permitidos };
+        }
       }
     } catch {
-      this.toast.error('No se pudieron seleccionar los resultados.');
+      if (
+        !this.destruido &&
+        pagina === this.filtro() &&
+        this.mismoActor(actor)
+      ) {
+        this.toast.error('No se pudieron seleccionar los resultados.');
+      }
     } finally {
       this.cargando = false;
     }
   }
 
   async abrirRevision() {
-    if (!this.activo || this.ocupado || !this.ids.length) return;
+    if (
+      !this.habilitado ||
+      !this.activo ||
+      this.bloqueado ||
+      !this.ids().length
+    )
+      return;
+    await this.cargarRevision([...this.ids()]);
+  }
+
+  async abrirRevisionIndividual(fila: FilaBanco) {
+    if (this.activo || this.bloqueado || this.motivoNoEliminable(fila)) return;
+    await this.cargarRevision([fila.id]);
+  }
+
+  private async cargarRevision(ids: number[]) {
+    const actor = this.actorActual;
     this.cargando = true;
     try {
-      const ids = [...this.ids];
-      this.revision = await firstValueFrom(this.revisar(ids));
+      const revision = await this.obtenerRevision(ids);
+      if (!this.mismoActor(actor)) return;
+      this.revision = revision;
       this.idsRevisados = ids;
       this.primeraEntrada = 0;
       this.mostrandoRevision = true;
     } catch (error) {
-      this.notificarError(error, 'No se pudo revisar la selección.');
+      if (!this.destruido && this.mismoActor(actor)) {
+        this.notificarError(error, 'No se pudo revisar la selección.');
+      }
     } finally {
       this.cargando = false;
     }
@@ -172,34 +251,60 @@ export class EliminacionMasivaBancoComponent {
       primeraEntrada === this.primeraEntrada
     )
       return;
+    const actor = this.actorActual;
     this.cargando = true;
     try {
-      const revision = await firstValueFrom(
-        this.revisar(this.idsRevisados, primeraEntrada),
+      const revision = await this.obtenerRevision(
+        this.idsRevisados,
+        primeraEntrada,
       );
-      if (this.mostrandoRevision) {
+      if (this.mostrandoRevision && this.mismoActor(actor)) {
         this.revision = revision;
         this.primeraEntrada = primeraEntrada;
         if (this.listaRevision) this.listaRevision.nativeElement.scrollTop = 0;
       }
     } catch (error) {
-      this.notificarError(
-        error,
-        'No se pudo cargar esta página de la selección.',
-      );
+      if (!this.destruido && this.mostrandoRevision && this.mismoActor(actor)) {
+        this.notificarError(
+          error,
+          'No se pudo cargar esta página de la selección.',
+        );
+      }
     } finally {
       this.cargando = false;
     }
   }
 
+  private async obtenerRevision(ids: number[], primeraEntrada?: number) {
+    const revision = await this.respuesta(
+      primeraEntrada === undefined
+        ? this.revisar(ids)
+        : this.revisar(ids, primeraEntrada),
+    );
+    if (
+      !Number.isSafeInteger(revision.respuestasVinculadas) ||
+      revision.respuestasVinculadas < 0
+    ) {
+      throw new Error('Revisión sin un total válido de respuestas vinculadas');
+    }
+    return revision;
+  }
+
   async confirmarEliminacion() {
-    if (!this.mostrandoRevision || this.ocupado || !this.idsRevisados.length)
+    if (
+      !this.habilitado ||
+      !this.mostrandoRevision ||
+      this.ocupado ||
+      !this.idsRevisados.length
+    )
       return;
+    const actor = this.actorActual;
     this.eliminando = true;
     try {
-      const { eliminadas } = await firstValueFrom(
+      const { eliminadas } = await this.respuesta(
         this.borrar(this.idsRevisados),
       );
+      if (!this.mismoActor(actor)) return;
       this.mostrandoRevision = false;
       this.limpiar();
       this.actualizarListado.emit();
@@ -207,27 +312,39 @@ export class EliminacionMasivaBancoComponent {
         `Se ${eliminadas === 1 ? 'eliminó' : 'eliminaron'} ${eliminadas} ${this.nombre(eliminadas)}.`,
       );
     } catch (error) {
-      this.notificarError(error, 'No se pudo eliminar la selección.');
+      if (!this.destruido && this.mismoActor(actor)) {
+        this.notificarError(error, 'No se pudo eliminar la selección.');
+      }
     } finally {
       this.eliminando = false;
     }
   }
 
   private registrarSeleccion(ids: number[]) {
-    if (ids.length > this.limite) {
+    const seleccion = [...new Set(ids)];
+    if (seleccion.length > this.limite) {
       this.toast.warning(
         'Puedes seleccionar hasta 5.000 entradas por operación.',
       );
       return false;
     }
-    this.ids = ids;
-    this.seleccion = new Set(ids);
+    this.seleccion.set(seleccion);
     return true;
   }
 
   private filtrosActuales(): FiltrosSeleccion {
-    const { searchTerm, where } = this.filtro;
+    const { searchTerm, where } = this.filtro();
     return { searchTerm, where };
+  }
+
+  private mismoActor(actor: ActorBanco | null) {
+    return (
+      this.actorActual?.id === actor?.id && this.actorActual?.rol === actor?.rol
+    );
+  }
+
+  private respuesta<T>(peticion: Observable<T>) {
+    return firstValueFrom(peticion.pipe(takeUntilDestroyed(this.destroyRef)));
   }
 
   private notificarError(error: unknown, mensaje: string) {

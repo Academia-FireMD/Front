@@ -69,6 +69,7 @@
           class="interactivo-frame"
           [class.interactivo-frame--inmersivo]="inmersivo()"
           [src]="frameSrc"
+          (load)="aplicarTemaDelCampus(hidraulicaFrame)"
           [style.height.px]="inmersivo() ? null : altura()"
           title="Aplicación interactiva de Hidráulica"
           sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"

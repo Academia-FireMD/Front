@@ -14,8 +14,14 @@ export interface RespuestaPuente {
   result: unknown;
 }
 
+export interface AparienciaEstudio {
+  tema: 'light' | 'dark';
+  colores: Record<string, string>;
+}
+
 export interface ConfigFrame {
   origin: string;
   instance: string;
   drafts: Record<string, string>;
+  apariencia: AparienciaEstudio;
 }

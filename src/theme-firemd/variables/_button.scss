@@ -20,7 +20,7 @@ $buttonTextColor: var(--primary-color-text);
 
 /// Border of a button
 /// @group button
-$buttonBorder: 1px solid var(--primary-color);
+$buttonBorder: 1px solid var(--campus-primary-border, var(--primary-color));
 
 /// Background of a button in hover state
 /// @group button
@@ -28,11 +28,11 @@ $buttonHoverBg: var(--secondary-color);
 
 /// Text color of a button in hover state
 /// @group button
-$buttonTextHoverColor: var(--primary-color-text);
+$buttonTextHoverColor: var(--secondary-color-text);
 
 /// Border color of a button in hover state
 /// @group button
-$buttonHoverBorderColor: var(--secondary-color);
+$buttonHoverBorderColor: var(--campus-secondary-border, var(--secondary-color));
 
 /// Background of a button in pressed state
 /// @group button
@@ -40,11 +40,14 @@ $buttonActiveBg: var(--primary-color-darker);
 
 /// Color of a button in pressed state
 /// @group button
-$buttonTextActiveColor: var(--primary-color-text);
+$buttonTextActiveColor: var(
+  --campus-primary-active-text,
+  var(--primary-color-text)
+);
 
 /// Border color of a button in pressed state
 /// @group button
-$buttonActiveBorderColor: var(--primary-color-darker);
+$buttonActiveBorderColor: var(--campus-primary-border, var(--primary-color));
 
 /// Shadow of a raised button
 /// @group button
@@ -83,39 +86,49 @@ $plainButtonActiveBgColor: #dee2e6;
 
 /// Background of a secondary button
 /// @group button
-$secondaryButtonBg: #607d8b;
+$secondaryButtonBg: var(--secondary-color);
 
 /// Text color of a secondary button
 /// @group button
-$secondaryButtonTextColor: #ffffff;
+$secondaryButtonTextColor: var(--secondary-color-text);
 
 /// Border of a secondary button
 /// @group button
-$secondaryButtonBorder: 1px solid #607d8b;
+$secondaryButtonBorder: 1px solid
+  var(--campus-secondary-border, var(--secondary-color));
 
 /// Background of a secondary button in hover state
 /// @group button
-$secondaryButtonHoverBg: #546e7a;
+$secondaryButtonHoverBg: var(--primary-color);
 
 /// Text color of a secondary button in hover state
 /// @group button
-$secondaryButtonTextHoverColor: #ffffff;
+$secondaryButtonTextHoverColor: var(--primary-color-text);
 
 /// Border color of a secondary button in hover state
 /// @group button
-$secondaryButtonHoverBorderColor: #546e7a;
+$secondaryButtonHoverBorderColor: var(
+  --campus-primary-border,
+  var(--primary-color)
+);
 
 /// Background of a secondary button in pressed state
 /// @group button
-$secondaryButtonActiveBg: #455a64;
+$secondaryButtonActiveBg: var(--primary-color-darker);
 
 /// Text color of a secondary button in pressed state
 /// @group button
-$secondaryButtonTextActiveColor: #ffffff;
+$secondaryButtonTextActiveColor: var(
+  --campus-primary-active-text,
+  var(--primary-color-text)
+);
 
 /// Border color of a secondary button in pressed state
 /// @group button
-$secondaryButtonActiveBorderColor: #455a64;
+$secondaryButtonActiveBorderColor: var(
+  --campus-primary-border,
+  var(--primary-color)
+);
 
 /// Box shadow of a secondary button in focused state
 /// @group button

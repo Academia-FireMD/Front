@@ -1,75 +1,25 @@
-<ng-template #activador>
-  <button
-    *ngIf="habilitado"
-    pButton
-    type="button"
-    class="p-button-outlined"
-    [icon]="activo ? 'pi pi-times' : 'pi pi-check-square'"
-    [label]="activo ? 'Salir de selección' : 'Eliminación masiva'"
-    [attr.aria-expanded]="activo"
-    [disabled]="ocupado"
-    (click)="alternarModo()"
-  ></button>
-</ng-template>
-
-<ng-template #barra>
-  <div *ngIf="activo" class="seleccion" [class.con-marcas]="ids.length">
-    <div class="seleccion-resumen" role="status">
-      <strong *ngIf="ids.length; else sinSeleccion">
-        {{ ids.length }} {{ nombre(ids.length) }}
-        {{ ids.length === 1 ? "seleccionada" : "seleccionadas" }}
-      </strong>
-      <span *ngIf="ids.length && paginaVigente">
-        {{ enPagina }} en esta página<ng-container
-          *ngIf="ids.length > enPagina"
-        >
-          · {{ ids.length - enPagina }} fuera de esta página</ng-container
-        >
-      </span>
-      <ng-template #sinSeleccion>
-        <strong>Eliminación masiva</strong>
-        <span>Marca las entradas que quieres eliminar.</span>
-      </ng-template>
-    </div>
-    <div class="seleccion-acciones">
-      <p-button
-        *ngIf="ids.length"
-        label="Limpiar selección"
-        [text]="true"
-        [disabled]="ocupado"
-        (onClick)="limpiar()"
-      />
-      <p-button
-        label="Eliminar selección"
-        ariaLabel="Eliminar selección"
-        icon="pi pi-trash"
-        severity="danger"
-        [disabled]="ocupado || !ids.length"
-        (onClick)="abrirRevision()"
-      />
-    </div>
+<ng-template #resultados>
+  <div *ngIf="mostrarSeleccionResultados" class="seleccion-resultados">
     <button
-      *ngIf="mostrarSeleccionResultados && total <= limite"
-      pButton
+      *ngIf="total <= limite; else superaLimite"
       type="button"
-      class="p-button-text seleccionar-resultados"
-      [disabled]="ocupado"
-      [label]="'Seleccionar los ' + total + ' resultados del listado'"
+      [disabled]="bloqueado"
       (click)="seleccionarResultados()"
-    ></button>
-    <span
-      *ngIf="mostrarSeleccionResultados && total > limite"
-      class="limite-seleccion"
     >
-      Acota los filtros para seleccionar hasta 5.000 entradas.
-    </span>
+      Seleccionar los {{ total }} resultados
+    </button>
+    <ng-template #superaLimite>
+      <span>Acota los filtros para seleccionar hasta 5.000 entradas.</span>
+    </ng-template>
   </div>
 </ng-template>
 
 <p-dialog
   *ngIf="revision"
   [(visible)]="mostrandoRevision"
-  [header]="'¿Eliminar ' + ids.length + ' ' + nombre(ids.length) + '?'"
+  [header]="
+    '¿Eliminar ' + idsRevisados.length + ' ' + nombre(idsRevisados.length) + '?'
+  "
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
@@ -77,7 +27,28 @@
   [closeOnEscape]="!eliminando"
   [style]="{ width: 'min(36rem, 94vw)' }"
 >
-  <p class="mt-0">Se eliminarán únicamente las entradas de esta selección.</p>
+  <p
+    class="revision-respuestas"
+    [class.con-respuestas]="revision.respuestasVinculadas > 0"
+  >
+    @if (revision.respuestasVinculadas > 0) {
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>
+        {{ revision.respuestasVinculadas === 1 ? "Se perderá" : "Se perderán" }}
+        <strong
+          >{{ revision.respuestasVinculadas | number }}
+          {{
+            revision.respuestasVinculadas === 1
+              ? "respuesta vinculada"
+              : "respuestas vinculadas"
+          }}</strong
+        >
+        al eliminar el material.
+      </span>
+    } @else {
+      <span>0 respuestas vinculadas.</span>
+    }
+  </p>
   <div class="revision-temas">
     <section *ngFor="let tema of revision.temas" class="revision-tema">
       <strong
@@ -113,10 +84,10 @@
     </li>
   </ul>
   <p-paginator
-    *ngIf="ids.length > revision.tamanoPagina"
+    *ngIf="idsRevisados.length > revision.tamanoPagina"
     [first]="primeraEntrada"
     [rows]="revision.tamanoPagina"
-    [totalRecords]="ids.length"
+    [totalRecords]="idsRevisados.length"
     [showFirstLastIcon]="false"
     (onPageChange)="cambiarPaginaRevision($event.first ?? 0)"
   />
@@ -128,7 +99,9 @@
       (onClick)="mostrandoRevision = false"
     />
     <p-button
-      [label]="'Eliminar ' + ids.length + ' ' + nombre(ids.length)"
+      [label]="
+        'Eliminar ' + idsRevisados.length + ' ' + nombre(idsRevisados.length)
+      "
       severity="danger"
       [loading]="eliminando"
       [disabled]="cargando"

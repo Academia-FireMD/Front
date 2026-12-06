@@ -1210,11 +1210,15 @@
                                 <i class="pi pi-user text-gray-500"></i>
                                 <div>
                                   <div class="font-semibold">
-                                    {{ pregunta.createdBy.nombre }}
-                                    {{ pregunta.createdBy.apellidos }}
+                                    @if (pregunta.createdBy) {
+                                      {{ pregunta.createdBy.nombre }}
+                                      {{ pregunta.createdBy.apellidos }}
+                                    } @else {
+                                      Academia
+                                    }
                                   </div>
                                   <div class="text-sm text-gray-500">
-                                    {{ pregunta.createdBy.email }}
+                                    {{ pregunta.createdBy?.email }}
                                   </div>
                                 </div>
                               </div>
@@ -1251,6 +1255,9 @@
                                   [text]="true"
                                   [rounded]="true"
                                   size="small"
+                                  *ngIf="
+                                    puedeEliminarPreguntaColaborativa(pregunta)
+                                  "
                                   pTooltip="Eliminar definitivamente"
                                   (click)="
                                     eliminarPreguntaColaborativa(pregunta)

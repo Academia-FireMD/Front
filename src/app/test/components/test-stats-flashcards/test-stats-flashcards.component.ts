@@ -1,3 +1,4 @@
+import { CampusChartThemeService } from '../../../shared/campus-chart-theme.service';
 import { Location } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,6 +15,7 @@ import { getDataFromFlashcards } from '../../../utils/utils';
   styleUrl: './test-stats-flashcards.component.scss',
 })
 export class TestStatsFlashcardsComponent {
+  readonly chartTheme = inject(CampusChartThemeService).echarts;
   testService = inject(FlashcardDataService);
   activedRoute = inject(ActivatedRoute);
   router = inject(Router);

@@ -15,7 +15,7 @@
 .dif-sel button {
   flex: 1;
   border: 1.5px solid var(--linea);
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   color: var(--ink);
   border-radius: 9px;
   padding: 9px 4px;

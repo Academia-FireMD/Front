@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import type { AppConfig } from '../src/app/shared/models/app-config.model';
 import userAlumnoFixture from './fixtures/user-alumno.json';
 
 /**
@@ -8,14 +9,6 @@ import userAlumnoFixture from './fixtures/user-alumno.json';
  * y `/api/app-config/modulos` con interceptors Playwright. NO requiere
  * backend real corriendo — solo el dev server Angular.
  */
-
-interface MockConfig {
-  appName: string;
-  logoUrl: string | null;
-  primaryColor: string;
-  secondaryColor: string;
-  updatedAt: string;
-}
 
 interface MockEstadoModulos {
   PLANIFICACION: boolean;
@@ -29,7 +22,9 @@ interface MockEstadoModulos {
   FACTURACION: boolean;
 }
 
-const defaultConfig: MockConfig = {
+test.use({ colorScheme: 'light' });
+
+const defaultConfig: AppConfig = {
   appName: 'TecnikaFire',
   logoUrl: null,
   primaryColor: '#FF6B35',
@@ -51,7 +46,7 @@ const defaultModulos: MockEstadoModulos = {
 
 async function setupAppConfigMocks(
   page: Page,
-  state: { config: MockConfig; modulos: MockEstadoModulos },
+  state: { config: AppConfig; modulos: MockEstadoModulos },
 ): Promise<void> {
   await page.route('**/api/app-config', async (route) => {
     const req = route.request();
@@ -63,9 +58,12 @@ async function setupAppConfigMocks(
       });
     }
     if (req.method() === 'PUT') {
-      const body = req.postDataJSON() as Partial<MockConfig> & {
+      const body = req.postDataJSON() as Partial<AppConfig> & {
         updatedAt: string;
       };
+      if (body.updatedAt !== state.config.updatedAt) {
+        return route.fulfill({ status: 409, json: { code: 'STALE_CONFIG' } });
+      }
       state.config = {
         ...state.config,
         ...body,
@@ -100,8 +98,12 @@ async function setupAppConfigMocks(
 
   await page.route('**/api/app-config/logo', (route) => {
     if (route.request().method() === 'DELETE') {
-      state.config = { ...state.config, logoUrl: null };
-      return route.fulfill({ status: 200, body: '{}' });
+      state.config = {
+        ...state.config,
+        logoUrl: null,
+        updatedAt: new Date().toISOString(),
+      };
+      return route.fulfill({ json: state.config });
     }
     state.config = {
       ...state.config,
@@ -111,10 +113,7 @@ async function setupAppConfigMocks(
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        logoUrl: state.config.logoUrl,
-        updatedAt: state.config.updatedAt,
-      }),
+      body: JSON.stringify(state.config),
     });
   });
 }
@@ -186,9 +185,15 @@ test.describe('White-label superadmin panel', () => {
   // seguro ejecutar estos tests en paralelo con fullyParallel habilitado.
   test.describe.configure({ mode: 'serial' });
 
-  let state: { config: MockConfig; modulos: MockEstadoModulos };
+  let state: { config: AppConfig; modulos: MockEstadoModulos };
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, context }) => {
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      return url.port === (process.env['E2E_PORT'] || '4201')
+        ? route.continue()
+        : route.abort('blockedbyclient');
+    });
     state = {
       config: { ...defaultConfig },
       modulos: { ...defaultModulos },
@@ -234,6 +239,69 @@ test.describe('White-label superadmin panel', () => {
         { timeout: 5_000 },
       )
       .toContain('#FF0000');
+  });
+
+  test('previsualiza y guarda la paleta oscura, hereda y recupera conflicto 409', async ({
+    page,
+  }) => {
+    await page.route('**/user/profile/apariencia', (route) =>
+      route.fulfill({ json: route.request().postDataJSON() }),
+    );
+    await loginAs(page, 'SUPERADMIN');
+    await page.goto('/app/superadmin/config');
+    const light = page.getByRole('tab', { name: 'Claro' });
+    const dark = page.getByRole('tab', { name: 'Oscuro' });
+    await light.focus();
+    await light.press('ArrowRight');
+    await expect(dark).toBeFocused();
+    await expect(dark).toHaveAttribute('aria-selected', 'true');
+
+    const primary = page.getByTestId('input-darkPrimaryColor');
+    const secondary = page.getByTestId('input-darkSecondaryColor');
+    await primary.fill('#ffffff');
+    await secondary.fill('#000000');
+    await page.getByTestId('input-darkBackgroundColor').fill('#fefefe');
+    await page.getByTestId('input-darkSurfaceColor').fill('#111111');
+    const preview = page.getByRole('region', { name: 'Vista previa · Oscuro' });
+    await expect(preview).toHaveCSS('background-color', 'rgb(254, 254, 254)');
+    await expect(preview.getByRole('button', { name: 'Secundario' })).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-campus-theme',
+      'light',
+    );
+    await page.getByTestId('btn-save-branding').click();
+    await expect.poll(() => state.config.darkSurfaceColor).toBe('#111111');
+
+    await page.goto('/app/profile');
+    await page.getByRole('radio', { name: 'Oscuro' }).click();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-campus-theme',
+      'dark',
+    );
+    await page.goto('/app/superadmin/config');
+    await dark.click();
+    await expect(page.locator('html')).toHaveCSS('--surface-card', '#111111');
+    await expect(page.locator('html')).toHaveCSS('--primary-color', '#ffffff');
+    await secondary.fill('');
+    await page.getByTestId('btn-save-branding').click();
+    await expect.poll(() => state.config.darkSecondaryColor).toBeNull();
+    await expect(page.locator('html')).toHaveCSS(
+      '--secondary-color',
+      defaultConfig.secondaryColor,
+    );
+
+    state.config = {
+      ...state.config,
+      darkPrimaryColor: '#aa2244',
+      updatedAt: '2026-09-11T00:00:00Z',
+    };
+    await primary.fill('#abcdef');
+    await page.getByTestId('btn-save-branding').click();
+    await expect(primary).toHaveValue('#aa2244');
+    await expect(page.locator('html')).toHaveCSS('--primary-color', '#aa2244');
   });
 
   test('toggle SIMULACROS OFF → al recargar el menú no muestra Simulacros', async ({

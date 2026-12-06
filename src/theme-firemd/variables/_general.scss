@@ -30,15 +30,8 @@ $highlightTextColor: var(--primary-color-text);
 
 /// Background of a highlighted item in focus state
 /// @group general
-// WL refactor: SCSS rgba() no acepta var() como input. Usamos color-mix
-// CSS native (Baseline 2023, soportado en Chrome 111+/Safari 16.2+/Firefox 113+).
-// SCSS pasa la cadena tal cual al CSS compilado porque no reconoce color-mix
-// como función SCSS.
-$highlightFocusBg: color-mix(
-  in srgb,
-  var(--primary-color) 24%,
-  transparent
-) !default;
+// Conserva el contraste del texto seleccionado al mover el foco.
+$highlightFocusBg: var(--primary-color) !default;
 
 /// Radius of the corners
 /// @group general
@@ -116,7 +109,7 @@ $inputFocusOutlineOffset: $focusOutlineOffset;
 
 /// Box shadow of a focused element
 /// @group general
-$focusShadow: 0 0 0 0.2rem $focusOutlineColor;
+$focusShadow: var(--focus-ring);
 
 /// Width of an action icon
 /// @group general

@@ -845,6 +845,10 @@ test.describe('Hidráulica · aula nativa', () => {
 
     // Un único iframe que llena el viewport; el padre no scrollea.
     await expect(page.getByTestId('hidraulica-iframe')).toHaveCount(1);
+    const contenido = page.frameLocator('[data-testid="hidraulica-iframe"]').locator('html');
+    await expect(contenido).toHaveAttribute('data-campus-theme', 'light');
+    await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
+    await expect(contenido).toHaveAttribute('data-campus-theme', 'dark');
     const caja = await page.getByTestId('hidraulica-iframe').boundingBox();
     expect(caja).not.toBeNull();
     expect(caja!.width).toBeLessThanOrEqual(390);

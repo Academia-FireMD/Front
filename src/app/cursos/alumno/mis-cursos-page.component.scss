@@ -124,7 +124,7 @@
   align-self: flex-start;
   margin-top: 0.6rem;
   gap: 0.45rem;
-  background: var(--cursos-brand);
+  background: var(--primary-color, var(--cursos-brand));
   border-color: var(--cursos-brand);
 }
 

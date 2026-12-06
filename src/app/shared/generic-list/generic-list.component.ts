@@ -3,16 +3,32 @@ import {
   ChangeDetectorRef,
   Component,
   computed,
+  ElementRef,
   EventEmitter,
   Input,
+  inject,
+  DestroyRef,
   OnDestroy,
   OnInit,
   Output,
+  Signal,
   TemplateRef,
+  ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom, tap } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { isEqual } from 'lodash';
+import {
+  asapScheduler,
+  defer,
+  distinctUntilChanged,
+  map,
+  Observable,
+  observeOn,
+  tap,
+} from 'rxjs';
+import { PaginatedResult, PaginationFilter } from '../models/pagination.model';
 import { Rol } from '../models/user.model';
 import { PrimengModule } from '../primeng.module';
 import { SharedGridComponent } from '../shared-grid/shared-grid.component';
@@ -30,6 +46,7 @@ export interface FilterConfig {
   type:
     | 'dropdown'
     | 'calendar'
+    | 'date'
     | 'text'
     | 'tema-select'
     | 'dificultad-dropdown'
@@ -38,6 +55,7 @@ export interface FilterConfig {
     | 'toggle';
   options?: FilterOption[];
   placeholder?: string;
+  hideInSelection?: boolean;
   defaultValue?: any;
   dateConfig?: {
     selectionMode: 'single' | 'multiple' | 'range';
@@ -50,12 +68,27 @@ export interface FilterConfig {
 
 export type GenericListMode = 'overview' | 'selection';
 
+export interface BulkListAction {
+  id: string;
+  label: string;
+  icon?: string;
+  severity?: 'danger';
+  // El consumidor puede validar también los IDs de otras páginas.
+  canRun?: (selectedIds: readonly (string | number)[]) => boolean;
+}
+
 @Component({
   selector: 'app-generic-list',
   standalone: true,
   imports: [CommonModule, FormsModule, PrimengModule, SharedModule],
+  host: { '[class.bulk-selection-host]': 'isBulkSelection' },
   template: `
-    <div class="shared-grid grid">
+    @let loadedPage = internalFetch$() | async;
+    <div
+      class="shared-grid grid"
+      [class.bulk-selection-active]="isBulkSelection"
+      [class.bulk-selection-ready]="hasBulkActions"
+    >
       <!-- Top Action Bar -->
       <div class="col-12">
         <div
@@ -64,12 +97,35 @@ export type GenericListMode = 'overview' | 'selection';
           [class.selection-mode]="stackActionsOnMobile && mode === 'selection'"
         >
           <!-- Left Actions - Siempre visible -->
-          <div class="left-actions">
-            <ng-content select="[left-actions]"></ng-content>
+          <div
+            class="left-actions"
+            [class.with-bulk-activator]="hasBulkActions"
+          >
+            <button
+              *ngIf="hasBulkActions"
+              #bulkActivator
+              pButton
+              type="button"
+              class="p-button-icon-only bulk-activator"
+              [class.p-button-outlined]="!isBulkSelection"
+              icon="pi pi-check-square"
+              [attr.aria-label]="
+                isBulkSelection ? 'Salir de selección' : 'Seleccionar'
+              "
+              [pTooltip]="
+                isBulkSelection ? 'Salir de selección' : 'Seleccionar'
+              "
+              [attr.aria-pressed]="isBulkSelection"
+              [disabled]="bulkBusy"
+              (click)="toggleBulkSelection()"
+            ></button>
+            <div class="search-content">
+              <ng-content select="[left-actions]"></ng-content>
+            </div>
           </div>
           <div
-            *ngIf="mode === 'selection' && !singleSelection"
-            class="select-page-control flex align-items-center gap-2 ml-2"
+            *ngIf="mode === 'selection' && !isBulkSelection && !singleSelection"
+            class="select-page-control flex align-items-center gap-2"
           >
             <p-checkbox
               [binary]="true"
@@ -98,8 +154,8 @@ export type GenericListMode = 'overview' | 'selection';
           </div>
 
           <!-- Botón de filtros - Siempre visible si hay filtros -->
-          <div *ngIf="filters?.length" class="filter-actions">
-            <div class="filter-button-wrapper">
+          <div *ngIf="filters?.length || hasBulkActions" class="filter-actions">
+            <div *ngIf="filters?.length" class="filter-button-wrapper">
               <p-button
                 icon="pi pi-filter"
                 styleClass="p-button-outlined"
@@ -120,51 +176,123 @@ export type GenericListMode = 'overview' | 'selection';
         </div>
       </div>
 
+      <div *ngIf="isBulkSelection" class="col-12 bulk-page">
+        <div class="bulk-page-header">
+          <label class="bulk-page-label">
+            <span class="bulk-checkbox">
+              <input
+                #pageCheckbox
+                type="checkbox"
+                aria-label="Seleccionar página"
+                [defaultChecked]="isAllSelected()"
+                [checked]="isAllSelected()"
+                [indeterminate]="isPagePartiallySelected"
+                [attr.aria-checked]="isPagePartiallySelected ? 'mixed' : null"
+                [disabled]="!canSelectPage"
+                (change)="changePageCheckbox(pageCheckbox)"
+              />
+              <span aria-hidden="true"></span>
+            </span>
+            Seleccionar página
+          </label>
+          <span class="bulk-page-count">
+            <ng-content select="[bulk-selection-scope]"></ng-content>
+            {{ eligiblePageItems.length }} disponibles en esta página
+          </span>
+        </div>
+        <ng-content select="[bulk-selection-extra]"></ng-content>
+      </div>
+
       <!-- List Content -->
-      <div class="col-12 list-generic">
+      <div
+        class="col-12 list-generic"
+        [attr.aria-busy]="isBulkSelection && !hasCurrentPage ? 'true' : null"
+      >
         <ng-content select="[list-notice]"></ng-content>
-        <p-dataView #dv [value]="(internalFetch$() | async)?.data ?? []">
+        <p-dataView #dv [value]="loadedPage?.data ?? []">
           <ng-template pTemplate="list" let-data>
             <div class="grid grid-nogutter">
               <div
                 class="col-12 item-container"
                 [ngClass]="{
-                  pointer: mode === 'overview',
-                  'selection-mode': mode === 'selection',
+                  pointer: displayMode === 'overview',
+                  'selection-mode': displayMode === 'selection',
                   'auto-item-height': autoItemHeight,
                 }"
+                [class.bulk-row-selected]="
+                  isBulkSelection && isItemSelected(item)
+                "
+                [class.bulk-row-selectable]="
+                  isBulkSelection && canToggleBulkItem(item)
+                "
                 *ngFor="let item of data"
+                [attr.role]="
+                  displayMode === 'overview' && hasBulkActions ? 'button' : null
+                "
+                [attr.tabindex]="
+                  displayMode === 'overview' && hasBulkActions ? 0 : null
+                "
                 (click)="handleItemClick(item, $event)"
+                (keydown)="handleItemKeydown(item, $event)"
               >
-                <!-- Checkbox para modo selección -->
-                <div
-                  *ngIf="mode === 'selection'"
-                  class="selection-checkbox-container"
+                <label
+                  *ngIf="isBulkSelection; else legacyCheckbox"
+                  class="bulk-checkbox"
+                  data-prevent-item-click
                 >
-                  <p-checkbox
-                    [binary]="true"
-                    [ariaLabel]="getSelectionLabel(item)"
-                    [ngModel]="isItemSelected(item)"
-                    [disabled]="selectionDisabled"
-                    (ngModelChange)="toggleItemSelection(item)"
-                    (click)="$event.stopPropagation()"
-                    styleClass="item-selection-checkbox"
+                  <input
+                    #rowCheckbox
+                    type="checkbox"
+                    [attr.aria-label]="getSelectionLabel(item)"
+                    [attr.aria-description]="
+                      getSelectionBlockReason(item) ?? null
+                    "
+                    [defaultChecked]="isItemSelected(item)"
+                    [checked]="isItemSelected(item)"
+                    [disabled]="!canToggleBulkItem(item)"
+                    (change)="changeItemCheckbox(rowCheckbox, item)"
+                    (keydown.enter)="selectWithEnter($event, item)"
                   />
-                </div>
+                  <span aria-hidden="true"></span>
+                </label>
+                <ng-template #legacyCheckbox>
+                  <div
+                    *ngIf="mode === 'selection'"
+                    class="selection-checkbox-container"
+                  >
+                    <p-checkbox
+                      [binary]="true"
+                      [ariaLabel]="getSelectionLabel(item)"
+                      [ngModel]="isItemSelected(item)"
+                      [disabled]="selectionDisabled"
+                      (ngModelChange)="toggleItemSelection(item)"
+                      (click)="$event.stopPropagation()"
+                      styleClass="item-selection-checkbox"
+                    />
+                  </div>
+                </ng-template>
 
                 <div
                   class="item-content"
-                  [ngClass]="{ 'with-checkbox': mode === 'selection' }"
+                  [ngClass]="{ 'with-checkbox': displayMode === 'selection' }"
                 >
                   <ng-container
                     [ngTemplateOutlet]="itemTemplate"
                     [ngTemplateOutletContext]="{
                       $implicit: item,
-                      mode: mode,
+                      mode: displayMode,
                       isSelected: isItemSelected(item),
                     }"
                   >
                   </ng-container>
+                  <span
+                    *ngIf="
+                      isBulkSelection && getSelectionBlockReason(item) as reason
+                    "
+                    class="bulk-row-reason"
+                  >
+                    <i class="pi pi-lock" aria-hidden="true"></i> {{ reason }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -189,6 +317,55 @@ export type GenericListMode = 'overview' | 'selection';
           </p-paginator>
         </div>
       </div>
+      <div
+        *ngIf="isBulkSelection && selectionIds.length"
+        class="col-12 bulk-dock"
+      >
+        <div
+          class="bulk-action-bar"
+          role="group"
+          aria-label="Acciones de la selección"
+          [attr.aria-busy]="bulkBusy"
+        >
+          <div class="bulk-summary" role="status">
+            <strong>
+              {{ selectionIds.length }}
+              {{ selectionIds.length === 1 ? 'seleccionada' : 'seleccionadas' }}
+            </strong>
+            <span *ngIf="hasCurrentPage">
+              {{ selectedInPage }} en esta página<ng-container
+                *ngIf="selectionIds.length > selectedInPage"
+              >
+                · {{ selectionIds.length - selectedInPage }} en otras
+                vistas</ng-container
+              >
+            </span>
+          </div>
+          <div class="bulk-buttons">
+            <button
+              type="button"
+              [disabled]="bulkBusy"
+              (click)="clearBulkSelection()"
+            >
+              Desmarcar
+            </button>
+            <button
+              *ngFor="let action of bulkActions"
+              type="button"
+              [class.bulk-danger]="action.severity === 'danger'"
+              [disabled]="!canRunBulkAction(action)"
+              (click)="runBulkAction(action)"
+            >
+              <i
+                *ngIf="action.icon"
+                [class]="action.icon"
+                aria-hidden="true"
+              ></i>
+              {{ action.label }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Diálogo de filtros - Siempre disponible si hay filtros -->
@@ -202,11 +379,16 @@ export type GenericListMode = 'overview' | 'selection';
       [draggable]="false"
       [resizable]="false"
     >
-      <div class="flex flex-column gap-3">
-        <div *ngFor="let filter of filters" class="field">
-          <label class="block text-sm font-medium mb-2">{{
-            filter.label
-          }}</label>
+      <div
+        class="flex flex-column gap-3"
+        [class.compact-filters]="stackActionsOnMobile"
+      >
+        <div *ngFor="let filter of visibleFilters" class="field">
+          <label
+            class="block text-sm font-medium mb-2"
+            [attr.for]="'filtro-' + filter.key"
+            >{{ filter.label }}</label
+          >
 
           <!-- Dropdown Filter -->
           <ng-container
@@ -216,6 +398,7 @@ export type GenericListMode = 'overview' | 'selection';
             "
           >
             <p-dropdown
+              [inputId]="'filtro-' + filter.key"
               [options]="filter.options"
               [formControl]="control"
               optionLabel="label"
@@ -242,6 +425,17 @@ export type GenericListMode = 'overview' | 'selection';
             [selectionMode]="filter.dateConfig?.selectionMode ?? 'single'"
             tabindex="-1"
           ></p-calendar>
+
+          <input
+            *ngIf="
+              filter.type === 'date' && getFilterControl(filter.key) as control
+            "
+            pInputText
+            type="date"
+            [id]="'filtro-' + filter.key"
+            [formControl]="control"
+            class="w-full"
+          />
 
           <!-- Tema Select Filter -->
           <app-tema-select
@@ -327,41 +521,104 @@ export class GenericListComponent<T>
   extends SharedGridComponent<T>
   implements OnInit, OnDestroy
 {
-  @Input() autoItemHeight = false;
   @Input() itemTemplate!: TemplateRef<any>;
   @Input() showPagination: boolean = true;
+  @Input() autoItemHeight = false;
+  @Input() syncRouteFilters = false;
+  @Input() stackActionsOnMobile = false;
   @Input() filters?: FilterConfig[];
   @Input() mode: GenericListMode = 'overview';
   @Input() singleSelection = false;
-  @Input() stackActionsOnMobile = false;
   @Input() selectionDisabled = false;
+  @Input() bulkActions: readonly BulkListAction[] = [];
+  // El controlador publica su selección en el mismo gesto en que la acepta.
+  @Input() bulkSelectionIds?: Signal<readonly (string | number)[]>;
+  @Input() bulkSelectionActive = false;
+  @Input() bulkBusy = false;
+  @Input() getSelectionBlockReason: (item: T) => string | undefined = () =>
+    undefined;
   @Input() rowsPerPageOptions?: number[];
   @Input() selectedItemIds: (string | number)[] = [];
-  @Input() getItemId: (item: T) => string | number = (item: any) => item.id;
   @Input() getSelectionLabel: (item: T) => string = (item) =>
     `Seleccionar elemento ${this.getItemId(item)}`;
+  @Input() getItemId: (item: T) => string | number = (item: any) => item.id;
   @Input() set sharedPagination(value: typeof this.pagination) {
-    this.pagination = value;
+    if (value) this.pagination = value;
   }
   @Output() onItemClick = new EventEmitter<T>();
   @Output() filtersChanged = new EventEmitter<any>();
+  @Output() filtersRestored = new EventEmitter<
+    Record<string, unknown> | undefined
+  >();
   @Output() selectionChange = new EventEmitter<(string | number)[]>();
+  @Output() bulkSelectionActiveChange = new EventEmitter<boolean>();
+  @Output() bulkAction = new EventEmitter<string>();
+  @ViewChild('pageCheckbox')
+  private pageCheckbox?: ElementRef<HTMLInputElement>;
+  @ViewChild('bulkActivator')
+  private bulkActivator?: ElementRef<HTMLButtonElement>;
 
   public showFiltersDialog = false;
   private fb = new FormBuilder();
+  private readonly destroyRef = inject(DestroyRef);
   filterControls: Map<string, FormControl> = new Map();
   public Rol = Rol;
+  private loadedSource?: Observable<PaginatedResult<T> | null>;
+  private loadedRequest?: PaginationFilter;
+
+  get hasBulkActions(): boolean {
+    return (
+      this.mode === 'overview' &&
+      !this.singleSelection &&
+      !!this.bulkSelectionIds &&
+      this.bulkActions.length > 0
+    );
+  }
+
+  get isBulkSelection(): boolean {
+    return this.hasBulkActions && this.bulkSelectionActive;
+  }
+
+  get displayMode(): GenericListMode {
+    return this.isBulkSelection ? 'selection' : this.mode;
+  }
+
+  get selectionIds(): readonly (string | number)[] {
+    return this.isBulkSelection && this.bulkSelectionIds
+      ? this.bulkSelectionIds()
+      : this.selectedItemIds;
+  }
+
+  get hasCurrentPage(): boolean {
+    return (
+      this.loadedSource === this.fetchItems$() &&
+      this.loadedRequest === this.pagination()
+    );
+  }
+
+  get visibleFilters() {
+    return this.displayMode === 'selection'
+      ? this.filters?.filter((filter) => !filter.hideInSelection)
+      : this.filters;
+  }
 
   // Envuelve el fetch entrante para actualizar el total en el paginador
   public internalFetch$ = computed(() => {
     const source$ = this.fetchItems$();
-    return source$.pipe(
-      tap((res) => {
-        if (res) {
-          this.lastLoadedPagination = res as any;
-        }
-      }),
-    );
+    return defer(() => {
+      const request = this.pagination();
+      return source$.pipe(
+        tap((res) => {
+          if (res) {
+            this.lastLoadedPagination = res;
+            this.loadedSource = source$;
+            this.loadedRequest = request;
+          } else {
+            this.loadedRequest = undefined;
+          }
+        }),
+      );
+    });
   });
 
   constructor(
@@ -373,26 +630,41 @@ export class GenericListComponent<T>
   }
 
   override ngOnInit() {
-    super.ngOnInit();
     this.initializeFilters();
+    if (!this.routeSyncEnabled) return;
+    if (this.syncRouteFilters) {
+      // El dueño de sharedPagination restaura su página y búsqueda.
+      this.route.queryParamMap
+        .pipe(
+          map((params) =>
+            Object.fromEntries(
+              (this.filters ?? []).map(({ key }) => [key, params.get(key)]),
+            ),
+          ),
+          distinctUntilChanged(isEqual),
+          observeOn(asapScheduler),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((params) => {
+          this.restoreFilterControls({ get: (key) => params[key] ?? null });
+          this.filtersRestored.emit(this.collectFilters());
+        });
+      return;
+    }
+    super.ngOnInit();
+    setTimeout(() => this.loadFiltersFromQueryParams(), 0);
+  }
 
-    // Suscribirse a cambios en queryParams para recargar filtros automáticamente
-    firstValueFrom(this.route.queryParams).then((params) => {
-      // Solo recargar si hay parámetros de filtros
-      const hasFilterParams = Object.keys(params).some((key) =>
-        this.filterControls.has(key),
+  private restoreFilterControls(params: Pick<ParamMap, 'get'>) {
+    for (const filter of this.filters ?? []) {
+      const value = params.get(filter.key);
+      this.getFilterControl(filter.key).setValue(
+        value === null
+          ? (filter.defaultValue ?? null)
+          : this.decodeFilterValue(filter, value),
+        { emitEvent: false },
       );
-
-      if (hasFilterParams) {
-        // Solo cargar los valores en los controles, sin aplicar automáticamente
-        this.loadFiltersFromQueryParams();
-      }
-    });
-
-    // Usar setTimeout para asegurar que los controles estén inicializados
-    setTimeout(() => {
-      this.loadFiltersFromQueryParams();
-    }, 0);
+    }
   }
 
   private initializeFilters() {
@@ -426,32 +698,7 @@ export class GenericListComponent<T>
     if (hasLoadedFilters) {
       // Usar setTimeout para asegurar que los controles estén inicializados
       setTimeout(() => {
-        const where: any = {};
-        this.filterControls.forEach((control, key) => {
-          const value = control.value;
-          if (value !== null && value !== undefined && value !== '') {
-            const filter = this.filters?.find((f) => f.key === key);
-            if (filter?.filterInterpolation) {
-              const processedValue = filter.filterInterpolation(value);
-              if (Object.keys(processedValue).length > 0) {
-                Object.assign(where, processedValue);
-              }
-            } else if (filter?.specialCaseKey) {
-              const processedValue = this.processSpecialCase(filter, value);
-              if (Object.keys(processedValue).length > 0) {
-                Object.assign(where, processedValue);
-              }
-            } else {
-              where[key] = value;
-            }
-          }
-        });
-
-        // Emitir los filtros al componente padre
-        this.filtersChanged.emit(
-          Object.keys(where).length > 0 ? where : undefined,
-        );
-
+        this.updateFilters();
         this.forceControlSync();
       }, 100);
     }
@@ -526,6 +773,8 @@ export class GenericListComponent<T>
         .filter((v) => v !== null);
     }
 
+    if (filter.type === 'toggle') return encodedValue === 'true';
+
     // Dropdown simple - devolver valor único
     if (filter.type === 'dropdown') {
       if (encodedValue === 'null' || encodedValue === '') return null;
@@ -552,6 +801,7 @@ export class GenericListComponent<T>
   }
 
   private saveFiltersToQueryParams(where: any) {
+    if (!this.routeSyncEnabled) return;
     const queryParams: any = { ...this.route.snapshot.queryParams };
 
     // Limpiar TODOS los filtros anteriores (no solo los que están en filterControls)
@@ -574,6 +824,7 @@ export class GenericListComponent<T>
   }
 
   updateQueryParamsFilters(queryParams: any) {
+    if (!this.routeSyncEnabled) return;
     const currentQueryParams = { ...this.route.snapshot.queryParams };
 
     // Limpiar TODOS los filtros anteriores
@@ -588,6 +839,10 @@ export class GenericListComponent<T>
       }
     });
 
+    if (this.syncRouteFilters) {
+      const { skip, take, searchTerm } = this.pagination();
+      Object.assign(currentQueryParams, { skip, take, searchTerm });
+    }
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: currentQueryParams,
@@ -600,6 +855,10 @@ export class GenericListComponent<T>
   }
 
   updateFilters() {
+    this.filtersChanged.emit(this.collectFilters());
+  }
+
+  private collectFilters(): Record<string, unknown> | undefined {
     const where: any = {};
     let hasFilters = false;
 
@@ -629,8 +888,7 @@ export class GenericListComponent<T>
       }
     });
 
-    // Emitir los cambios de filtros al componente padre
-    this.filtersChanged.emit(hasFilters ? where : undefined);
+    return hasFilters ? where : undefined;
   }
 
   applyFilters() {
@@ -671,38 +929,18 @@ export class GenericListComponent<T>
   }
 
   clearFilters() {
-    // Limpiar todos los controles
-    this.filterControls.forEach((control) => {
-      control.setValue(null);
-    });
-
-    // Aplicar los cambios (esto emitirá filtros vacíos)
-    this.updateFilters();
-
-    // Limpiar TODOS los queryParams relacionados con filtros
-    const queryParams: any = { ...this.route.snapshot.queryParams };
-    this.filterControls.forEach((_, key) => {
-      delete queryParams[key];
-    });
-
-    this.updateQueryParamsFilters(queryParams);
-
-    // Cerrar el diálogo
-    this.showFiltersDialog = false;
+    this.visibleFilters?.forEach(({ key }) =>
+      this.filterControls.get(key)?.setValue(null),
+    );
+    this.applyFilters();
   }
 
   getActiveFiltersCount(): number {
-    return Array.from(this.filterControls.values()).filter((control) => {
-      const value = control.value;
-      if (value === null || value === undefined || value === '') {
-        return false;
-      }
-      // Si es un array, verificar que tenga elementos
-      if (Array.isArray(value)) {
-        return value.length > 0;
-      }
-      // Para otros tipos, considerar válido si no está vacío
-      return true;
+    return (this.visibleFilters ?? []).filter(({ key, type }) => {
+      const value = this.filterControls.get(key)?.value;
+      if (value === false && type === 'toggle') return false;
+      if (value === null || value === undefined || value === '') return false;
+      return !Array.isArray(value) || value.length > 0;
     }).length;
   }
 
@@ -736,17 +974,29 @@ export class GenericListComponent<T>
     if (event.defaultPrevented) return true;
 
     const target = event.target;
-    return (
-      target instanceof Element &&
-      target.closest(this.itemClickIgnoreSelector) !== null
-    );
+    if (!(target instanceof Element)) return false;
+    const interactive = target.closest(this.itemClickIgnoreSelector);
+    return interactive !== null && interactive !== event.currentTarget;
+  }
+
+  handleItemKeydown(item: T, event: KeyboardEvent): void {
+    if (
+      this.displayMode !== 'overview' ||
+      !this.hasBulkActions ||
+      event.target !== event.currentTarget ||
+      (event.key !== 'Enter' && event.key !== ' ')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.onItemClick.emit(item);
   }
 
   // Métodos para modo selección
   handleItemClick(item: T, event?: MouseEvent) {
     if (event && this.isNestedInteractiveClick(event)) return;
 
-    if (this.mode === 'selection') {
+    if (this.displayMode === 'selection') {
       this.toggleItemSelection(item);
     } else {
       this.onItemClick.emit(item);
@@ -754,9 +1004,14 @@ export class GenericListComponent<T>
   }
 
   toggleItemSelection(item: T) {
-    if (this.selectionDisabled) return;
+    if (
+      this.displayMode !== 'selection' ||
+      this.selectionDisabled ||
+      (this.isBulkSelection && !this.canToggleBulkItem(item))
+    )
+      return;
     const itemId = this.getItemId(item);
-    const currentSelection = [...this.selectedItemIds];
+    const currentSelection = [...this.selectionIds];
     const index = currentSelection.indexOf(itemId);
 
     if (this.singleSelection) {
@@ -773,43 +1028,114 @@ export class GenericListComponent<T>
   }
 
   isItemSelected(item: T): boolean {
+    if (this.isBulkSelection && this.getSelectionBlockReason(item))
+      return false;
     const itemId = this.getItemId(item);
-    return this.selectedItemIds.includes(itemId);
+    return this.selectionIds.includes(itemId);
+  }
+
+  get eligiblePageItems(): T[] {
+    if (!this.isBulkSelection) return this.lastLoadedPagination?.data ?? [];
+    if (!this.hasCurrentPage) return [];
+    return this.lastLoadedPagination.data.filter(
+      (item) => !this.getSelectionBlockReason(item),
+    );
+  }
+
+  get selectedInPage(): number {
+    return this.eligiblePageItems.filter((item) => this.isItemSelected(item))
+      .length;
+  }
+
+  get isPagePartiallySelected(): boolean {
+    const selected = this.selectedInPage;
+    return selected > 0 && selected < this.eligiblePageItems.length;
+  }
+
+  get canSelectPage(): boolean {
+    return (
+      this.displayMode === 'selection' &&
+      !this.singleSelection &&
+      !this.selectionDisabled &&
+      !this.bulkBusy &&
+      this.eligiblePageItems.length > 0
+    );
   }
 
   isAllSelected(): boolean {
-    const currentData = this.lastLoadedPagination?.data || [];
-    if (currentData.length === 0) return false;
-
-    return currentData.every((item: T) => this.isItemSelected(item));
+    const eligible = this.eligiblePageItems;
+    return (
+      eligible.length > 0 && eligible.every((item) => this.isItemSelected(item))
+    );
   }
 
   toggleSelectAll() {
-    if (this.selectionDisabled) return;
-    const currentData = this.lastLoadedPagination?.data || [];
-    const allSelected = this.isAllSelected();
+    if (!this.canSelectPage) return;
+    const pageIds = new Set(
+      this.eligiblePageItems.map((item) => this.getItemId(item)),
+    );
+    const selection = this.isAllSelected()
+      ? this.selectionIds.filter((id) => !pageIds.has(id))
+      : [...new Set([...this.selectionIds, ...pageIds])];
+    this.selectionChange.emit(selection);
+  }
 
-    let newSelection = [...this.selectedItemIds];
-
-    if (allSelected) {
-      // Deseleccionar todos los elementos de la página actual
-      currentData.forEach((item: T) => {
-        const itemId = this.getItemId(item);
-        const index = newSelection.indexOf(itemId);
-        if (index > -1) {
-          newSelection.splice(index, 1);
-        }
-      });
-    } else {
-      // Seleccionar todos los elementos de la página actual
-      currentData.forEach((item: T) => {
-        const itemId = this.getItemId(item);
-        if (!newSelection.includes(itemId)) {
-          newSelection.push(itemId);
-        }
-      });
+  toggleBulkSelection(): void {
+    if (this.hasBulkActions && !this.bulkBusy) {
+      this.bulkSelectionActiveChange.emit(!this.isBulkSelection);
     }
+  }
 
-    this.selectionChange.emit(newSelection);
+  clearBulkSelection(): void {
+    if (!this.isBulkSelection || this.bulkBusy || !this.selectionIds.length)
+      return;
+    const focusTarget = this.canSelectPage
+      ? this.pageCheckbox
+      : this.bulkActivator;
+    focusTarget?.nativeElement.focus();
+    this.selectionChange.emit([]);
+  }
+
+  canToggleBulkItem(item: T): boolean {
+    return (
+      this.hasCurrentPage &&
+      !this.bulkBusy &&
+      !this.selectionDisabled &&
+      !this.getSelectionBlockReason(item)
+    );
+  }
+
+  canRunBulkAction(action: BulkListAction): boolean {
+    return (
+      this.isBulkSelection &&
+      this.bulkActions.includes(action) &&
+      !this.bulkBusy &&
+      this.selectionIds.length > 0 &&
+      (action.canRun?.(this.selectionIds) ?? true)
+    );
+  }
+
+  runBulkAction(action: BulkListAction): void {
+    if (this.canRunBulkAction(action)) this.bulkAction.emit(action.id);
+  }
+
+  changeItemCheckbox(checkbox: HTMLInputElement, item: T): void {
+    // Restaura lo dibujado antes del gesto. El siguiente repintado refleja
+    // sólo el estado que haya aceptado el consumidor.
+    checkbox.checked = checkbox.defaultChecked;
+    this.toggleItemSelection(item);
+  }
+
+  changePageCheckbox(checkbox: HTMLInputElement): void {
+    checkbox.checked = checkbox.defaultChecked;
+    checkbox.indeterminate = checkbox.getAttribute('aria-checked') === 'mixed';
+    this.toggleSelectAll();
+  }
+
+  selectWithEnter(event: Event, item: T): void {
+    event.preventDefault();
+    if (!(event instanceof KeyboardEvent && event.repeat)) {
+      this.toggleItemSelection(item);
+    }
   }
 }

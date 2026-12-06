@@ -67,9 +67,40 @@ iframe {
 }
 .visor-aviso {
   margin: 0;
-  background: #fff4d7;
-  color: #2a2113;
+  background: color-mix(in srgb, #f3b544 16%, var(--visor-superficie));
+  color: var(--visor-texto);
   padding: 0.4rem 0.85rem;
+}
+
+@media screen {
+  :host-context([data-campus-theme="dark"]) {
+    --visor-acento: var(
+      --campus-accent,
+      color-mix(in srgb, var(--primary-color) 48%, var(--visor-texto))
+    );
+
+    .p-button.p-button-text,
+    .p-button.p-button-outlined {
+      color: var(--visor-acento);
+    }
+
+    .p-button.p-button-outlined {
+      border-color: var(--visor-acento);
+    }
+
+    .visor-sync span::before {
+      background: #e8bb67;
+    }
+
+    .visor-sync span[data-estado="saved"]::before,
+    .visor-sync span[data-estado="ready"]::before {
+      background: #76c79f;
+    }
+
+    .visor-sync span[data-estado="error"]::before {
+      background: #ffa09e;
+    }
+  }
 }
 
 @media (max-width: 640px) {

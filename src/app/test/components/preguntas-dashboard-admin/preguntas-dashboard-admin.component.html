@@ -1,14 +1,15 @@
-<p-confirmDialog></p-confirmDialog>
-
 <app-eliminacion-masiva-banco
   #masiva
   banco="preguntas"
-  [habilitado]="expectedRole === Rol.ADMIN"
-  [filtro]="pagination()"
+  [actor]="actor()"
+  [soloAcademia]="expectedRole === Rol.ADMIN"
+  [filtro]="pagination"
   [resultado]="lastLoadedPagination"
+  [solicitudCargada]="solicitudCargada"
   [obtenerIds]="obtenerIdsEliminacion"
   [revisar]="revisarEliminacion"
   [borrar]="eliminarMasivamente"
+  (modoCambiado)="cambiarModoEliminacion($event)"
   (actualizarListado)="recargarTrasEliminacionMasiva()"
 />
 
@@ -17,17 +18,21 @@
   [itemTemplate]="preguntaItemTemplate"
   [filters]="filters"
   [sharedPagination]="pagination"
-  [stackActionsOnMobile]="expectedRole === Rol.ADMIN"
+  [syncRouteFilters]="true"
+  [stackActionsOnMobile]="true"
   [rowsPerPageOptions]="expectedRole === Rol.ADMIN ? tamanosPagina : undefined"
-  [mode]="masiva.activo ? 'selection' : 'overview'"
-  [selectedItemIds]="masiva.ids"
+  [bulkActions]="masiva.habilitado ? accionesMasivas : []"
+  [bulkSelectionActive]="masiva.activo"
+  [bulkBusy]="masiva.bloqueado"
+  [getSelectionBlockReason]="masiva.motivoNoEliminable"
+  (bulkSelectionActiveChange)="masiva.cambiarModo($event)"
+  (bulkAction)="masiva.abrirRevision()"
+  [bulkSelectionIds]="masiva.ids"
   [getSelectionLabel]="etiquetaSeleccion"
-  [selectionDisabled]="
-    masiva.activo && (masiva.ocupado || !masiva.paginaVigente)
-  "
   (selectionChange)="masiva.cambiarSeleccion($event)"
   (onItemClick)="navigateToDetailview($any($event).id)"
   (filtersChanged)="onFiltersChanged($event)"
+  (filtersRestored)="onFiltersChanged($event, true)"
 >
   <div left-actions>
     <p-iconField iconPosition="left">
@@ -47,6 +52,7 @@
     <div class="flex gap-2">
       <p-button
         *ngIf="expectedRole == 'ADMIN'"
+        ariaLabel="Descargar preguntas de alumnos"
         label="{{
           viewportService.screenWidth == 'xs'
             ? undefined
@@ -58,6 +64,7 @@
       ></p-button>
 
       <p-button
+        ariaLabel="Ficheros"
         label="{{
           viewportService.screenWidth == 'xs' ? undefined : 'Ficheros'
         }}"
@@ -66,6 +73,7 @@
         (click)="abrirDialogoFicheros()"
       ></p-button>
       <p-button
+        ariaLabel="Crear nueva pregunta"
         label="{{
           viewportService.screenWidth == 'xs' ? undefined : 'Crear nueva'
         }}"
@@ -75,11 +83,11 @@
     </div>
   </div>
 
-  <ng-container filter-actions>
-    <ng-container *ngTemplateOutlet="masiva.activador"></ng-container>
+  <ng-container bulk-selection-scope
+    >{{ expectedRole === Rol.ADMIN ? "Academia" : "Banco propio" }} ·
   </ng-container>
-  <ng-container list-notice>
-    <ng-container *ngTemplateOutlet="masiva.barra"></ng-container>
+  <ng-container bulk-selection-extra>
+    <ng-container *ngTemplateOutlet="masiva.resultados"></ng-container>
   </ng-container>
 
   <div empty-template>
@@ -275,7 +283,7 @@
 <ng-template #preguntaItemTemplate let-item let-mode="mode">
   <div class="flex flex-row align-items-between">
     <div class="flex flex-column py-2 col-9 left-side truncate-flex-content">
-      <div class="text-lg font-medium flex gap-2 align-items-center">
+      <div class="text-lg font-medium flex flex-wrap gap-2 align-items-center">
         <div class="flex gap-1">
           <strong
             class="identifier"
@@ -302,6 +310,13 @@
             </span>
           }
         </div>
+        @if (mode === "overview" && expectedRole === Rol.ADMIN) {
+          @if (origenEntrada(item); as origen) {
+            <span class="badge badge-origen">{{
+              origen === "ACADEMIA" ? "Academia" : "Alumnos"
+            }}</span>
+          }
+        }
       </div>
       <span
         class="descripcion"
@@ -326,14 +341,15 @@
           }}"
           tooltipPosition="top"
         >
-          {{ item.createdAt | date: "short" }}</span
+          {{ item.createdAt | date: "dd/MM/yy" }}</span
         >
         <p-button
-          *ngIf="mode === 'overview'"
+          *ngIf="mode === 'overview' && !masiva.motivoNoEliminable(item)"
+          [disabled]="masiva.bloqueado"
           (click)="
             $event.stopPropagation();
             $event.preventDefault();
-            eliminarPregunta(item.id, $event)
+            masiva.abrirRevisionIndividual(item)
           "
           icon="pi pi-trash"
           ariaLabel="Eliminar pregunta"
@@ -341,12 +357,14 @@
           styleClass="p-button-danger"
         ></p-button>
         <p-button
+          *ngIf="mode === 'overview'"
           (click)="
             $event.stopPropagation();
             $event.preventDefault();
             navigateToDetailview(item.id)
           "
           icon="pi pi-pencil"
+          ariaLabel="Editar pregunta"
           pTooltip="Editar pregunta"
         ></p-button>
       </div>

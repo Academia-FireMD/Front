@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 
 /** Identidad mínima del JWT que define una sesión autenticada. */
 export interface AuthIdentity {
@@ -34,6 +35,8 @@ export interface AuthSessionSnapshot {
 export class AuthSessionService {
   private generation = 0;
   private current: AuthSessionSnapshot = this.crearSnapshot(null);
+  private readonly changes = new BehaviorSubject(this.current);
+  readonly changes$ = this.changes.asObservable();
 
   snapshot(): AuthSessionSnapshot {
     return this.current;
@@ -42,6 +45,7 @@ export class AuthSessionService {
   /** Inicia una sesión nueva; siempre invalida el trabajo de la anterior. */
   start(identity: AuthIdentity): AuthSessionSnapshot {
     this.current = this.crearSnapshot(identity);
+    this.changes.next(this.current);
     return this.current;
   }
 
@@ -64,6 +68,7 @@ export class AuthSessionService {
   /** Cierra la sesión actual; el trabajo anterior deja de ser aplicable. */
   invalidate(): AuthSessionSnapshot {
     this.current = this.crearSnapshot(null);
+    this.changes.next(this.current);
     return this.current;
   }
 

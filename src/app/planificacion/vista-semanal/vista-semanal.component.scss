@@ -6,7 +6,7 @@
   pointer-events: auto;
 }
 .drag-over {
-  background-color: #eee;
+  background-color: var(--campus-module-subtle, #eee);
 }
 
 .list-bloques {
@@ -108,12 +108,12 @@
   &--active {
     border-color: var(--secondary-color);
     background: var(--secondary-color);
-    color: var(--primary-color-text, #fff);
+    color: var(--secondary-color-text, #fff);
 
     &:hover {
       border-color: var(--secondary-color);
       background: var(--secondary-color);
-      color: var(--primary-color-text, #fff);
+      color: var(--secondary-color-text, #fff);
       filter: brightness(1.15);
     }
   }
@@ -378,7 +378,7 @@ app-event-overflow-content.event-overflow-content--compact
   margin-top: 0;
   border: 2px solid currentColor;
   border-radius: 4px;
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   font-size: 10px;
   line-height: 1;
 }
@@ -425,8 +425,8 @@ app-event-overflow-content.event-overflow-content--compact {
   flex-direction: column;
   align-items: center;
   padding: 5px;
-  background-color: #f5f5f5;
-  border-bottom: 1px solid #ddd;
+  background-color: var(--campus-module-subtle, #f5f5f5);
+  border-bottom: 1px solid var(--campus-module-edge, #ddd);
 }
 
 .progress-container {
@@ -439,8 +439,8 @@ app-event-overflow-content.event-overflow-content--compact {
   font-size: 11px;
   font-weight: 600;
   border-radius: 12px;
-  background-color: #fdeaa8;
-  color: #5c4a12;
+  background-color: var(--campus-module-warning, #fdeaa8);
+  color: var(--campus-module-text, #5c4a12);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -473,12 +473,12 @@ app-event-overflow-content.event-overflow-content--compact {
 
 small {
   font-size: 12px;
-  color: #555;
+  color: var(--campus-module-muted, #555);
 }
 
 /* Contenedor con fondo gris */
 .progress-bar-background {
-  background-color: #e0e0e0; /* Gris claro */
+  background-color: var(--campus-module-subtle, #e0e0e0); /* Gris claro */
   border-radius: 5px;
   overflow: hidden;
   height: 10px;
@@ -584,8 +584,8 @@ small {
 
 .event-sheet__chip--done {
   border-color: #a5d6a7;
-  background: #e8f5e9;
-  color: #1b5e20;
+  background: var(--campus-module-success, #e8f5e9);
+  color: var(--campus-module-text, #1b5e20);
 }
 
 .event-sheet__when {
@@ -732,11 +732,11 @@ small {
 }
 
 .event-sheet__feedback--error {
-  color: #b3261e;
+  color: var(--campus-module-text, #b3261e);
 }
 
 .event-sheet__ok {
-  color: #2e7d32;
+  color: var(--campus-module-text, #2e7d32);
   font-size: 0.8rem;
 }
 
@@ -745,8 +745,8 @@ small {
   padding: 0.7rem 0.8rem;
   border: 1px solid #f0c36d;
   border-radius: 8px;
-  background: #fff8e1;
-  color: #5c4a12;
+  background: var(--campus-module-warning, #fff8e1);
+  color: var(--campus-module-text, #5c4a12);
   font-size: 0.88rem;
   line-height: 1.4;
 }

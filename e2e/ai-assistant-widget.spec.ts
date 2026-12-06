@@ -82,6 +82,8 @@ test.describe('AI assistant widget integration', () => {
       .toBeDefined();
 
     const boot = await page.evaluate(() => (window as any).__widgetBoot);
+    const temaCampus = await page.locator('html').getAttribute('data-campus-theme');
+    await expect(page.locator('script[data-mode="floating"]')).toHaveAttribute('data-theme', temaCampus!);
     expect(boot.apiUrl).toMatch(/:3100\/api$/);
     expect(boot.embedToken).toBeTruthy();
     expect(boot.preAuthToken).toBe('eyTEST.preAuthJwtMock.SIG');

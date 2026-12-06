@@ -11,6 +11,23 @@
   min-width: 0; // Permite que el flex item se encoja
 }
 
+.with-bulk-activator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .search-content {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+.bulk-activator.p-button {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+}
+
 .right-actions {
   display: flex;
   align-items: center;
@@ -68,6 +85,25 @@
       font-weight: 500;
     }
   }
+
+  .compact-filters .field {
+    margin-bottom: 0;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1199px) {
+  .top-action-bar.mobile-stack-actions:not(.selection-mode) {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    .left-actions {
+      flex: 0 0 100%;
+    }
+
+    .filter-actions {
+      margin-left: auto;
+    }
+  }
 }
 
 // Mejoras responsive para los filtros
@@ -84,6 +120,7 @@
 
     .left-actions {
       flex: 1;
+      align-self: center;
     }
 
     .right-actions {
@@ -102,7 +139,26 @@
     }
   }
 
+  .bulk-selection-ready .top-action-bar.mobile-stack-actions {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+
+    .left-actions {
+      flex-basis: 100%;
+    }
+
+    .right-actions {
+      width: auto;
+    }
+
+    .filter-actions {
+      margin-inline-start: auto;
+    }
+  }
+
   .top-action-bar.selection-mode {
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
@@ -114,6 +170,10 @@
 
     .select-page-control {
       min-height: 44px;
+    }
+
+    .right-actions {
+      display: none;
     }
 
     .filter-actions {
@@ -136,7 +196,11 @@
     border-radius: 8px;
     margin-bottom: 0.75rem;
     padding: 0.75rem;
-    transition: all 0.2s ease;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 
     // Altura más compacta para todos los items
@@ -152,6 +216,11 @@
       border-color: var(--primary-color);
       box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
       transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
 
     .left-side {
@@ -247,4 +316,384 @@
 .list-generic .item-container.auto-item-height {
   max-height: none;
   overflow: visible;
+}
+
+// La columna de selección mantiene un tamaño estable y hace clicable toda el área.
+.list-generic .item-container.selection-mode {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.selection-checkbox-container {
+  display: flex;
+  flex: 0 0 44px;
+  width: 44px;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+}
+
+:host ::ng-deep .selection-checkbox-container .p-checkbox {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+}
+
+:host ::ng-deep .selection-checkbox-container .p-checkbox .p-checkbox-box {
+  position: relative;
+}
+
+:host
+  ::ng-deep
+  .selection-checkbox-container
+  .p-checkbox
+  .p-checkbox-box::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.item-container.selection-mode .item-content.with-checkbox {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  align-items: center;
+}
+
+:host ::ng-deep .item-container.selection-mode .item-content > * {
+  min-width: 0;
+  width: 100%;
+}
+
+:host ::ng-deep .item-container.selection-mode .truncate-flex-content {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+:host ::ng-deep .item-container.selection-mode .text-lg {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .item-container.selection-mode .identifier {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:host ::ng-deep .item-container.selection-mode .descripcion {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: none;
+  overflow: hidden;
+}
+
+@media (max-width: 575px) {
+  :host
+    ::ng-deep
+    .item-container.selection-mode
+    .item-content
+    > .flex.flex-row {
+    flex-wrap: wrap;
+  }
+
+  :host ::ng-deep .item-container.selection-mode .left-side.col-9 {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  :host ::ng-deep .item-container.selection-mode .right-side.col-3 {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+:host(.bulk-selection-host) {
+  display: block;
+  block-size: 100%;
+}
+
+.bulk-selection-ready {
+  margin: 0;
+
+  .top-action-bar {
+    margin-bottom: 0;
+  }
+}
+
+.bulk-selection-active {
+  --bulk-row-gutter: 0.5rem;
+  display: flex;
+  flex-flow: column nowrap;
+  block-size: 100%;
+
+  > .col-12 {
+    flex: 0 0 auto;
+  }
+
+  > .list-generic {
+    flex: 1 1 auto;
+    min-block-size: 7rem;
+    max-block-size: none;
+    overflow: auto;
+    padding-block: 0.25rem;
+    scrollbar-gutter: stable;
+  }
+
+  .item-container.selection-mode {
+    gap: 0.25rem;
+    padding-inline-start: var(--bulk-row-gutter);
+  }
+
+  .item-content.with-checkbox {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  .item-container.bulk-row-selectable {
+    cursor: pointer;
+  }
+
+  .item-container.bulk-row-selected {
+    --campus-accent: var(--campus-card-text, var(--text-color));
+    background: color-mix(
+      in srgb,
+      var(--campus-card-accent, var(--primary-color)) 8%,
+      var(--surface-card)
+    );
+    border-color: var(--campus-card-accent, var(--primary-color));
+  }
+}
+
+.bulk-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: var(--bulk-row-gutter) 0.75rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--campus-card-text, var(--text-color));
+}
+
+.bulk-page-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bulk-page-count,
+.bulk-row-reason {
+  color: var(--campus-card-muted, var(--text-color-secondary));
+  font-size: 0.8125rem;
+}
+
+.bulk-page-count {
+  text-align: end;
+}
+
+.bulk-row-reason {
+  padding-inline: 0.5rem;
+  padding-block-end: 0.25rem;
+}
+
+.bulk-checkbox {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  place-items: center;
+  color: var(--campus-card-text, var(--text-color));
+
+  input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:focus-visible + span {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+
+    &:checked + span,
+    &:indeterminate + span {
+      border-color: currentColor;
+      background: currentColor;
+    }
+
+    &:checked + span::before {
+      inline-size: 0.55rem;
+      block-size: 0.35rem;
+      border: solid var(--surface-card);
+      border-width: 0 0 2px 2px;
+      content: "";
+      transform: translateY(-1px) rotate(-45deg);
+    }
+
+    &:indeterminate + span::before {
+      inline-size: 0.6rem;
+      border-block-start: 2px solid var(--surface-card);
+      content: "";
+    }
+
+    &:disabled + span {
+      opacity: 0.55;
+    }
+  }
+
+  > span {
+    display: grid;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    place-items: center;
+    border: 1.5px solid var(--campus-card-border, var(--surface-border));
+    border-radius: 0.25rem;
+    background: var(--surface-card);
+    pointer-events: none;
+  }
+}
+
+.bulk-dock {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  padding-block-end: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.bulk-action-bar {
+  --bulk-dock-background: color-mix(
+    in srgb,
+    #1c2938 80%,
+    var(--secondary-color)
+  );
+  --bulk-dock-text: #f1f5f9;
+  --bulk-dock-muted: #d3dce8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-inline-size: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--campus-overlay-border, var(--surface-border));
+  border-radius: 0.75rem;
+  background: var(--bulk-dock-background);
+  color: var(--bulk-dock-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+:host-context(html[data-campus-theme="dark"]) .bulk-action-bar {
+  --bulk-dock-background: var(--surface-overlay);
+  --bulk-dock-text: var(--campus-overlay-text, var(--text-color));
+  --bulk-dock-muted: var(--campus-overlay-muted, var(--text-color-secondary));
+}
+
+.bulk-summary {
+  display: grid;
+  gap: 0.125rem;
+
+  span {
+    color: var(--bulk-dock-muted, var(--bulk-dock-text));
+    font-size: 0.8125rem;
+  }
+}
+
+.bulk-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.bulk-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:enabled:hover {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.bulk-buttons button:not(.bulk-danger) {
+  border-color: transparent;
+}
+
+.bulk-buttons .bulk-danger {
+  border-color: #9c282c;
+  background: #9c282c;
+  color: white;
+
+  &:focus-visible {
+    outline-color: var(--bulk-dock-text);
+  }
+}
+
+@media (forced-colors: active) {
+  .bulk-checkbox {
+    input {
+      position: static;
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+      opacity: 1;
+    }
+
+    > span {
+      display: none;
+    }
+  }
 }

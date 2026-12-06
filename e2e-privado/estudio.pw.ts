@@ -514,3 +514,25 @@ test('Psicotécnicos en escritorio conserva el selector de perfil y el cuadernil
   );
   await page.emulateMedia({ media: 'screen' });
 });
+
+test('Psicotécnicos adapta el documento abierto al tema del sistema sin recargar ni perder la sección', async ({ context }) => {
+  const backend = servidorEstudio();
+  const page = await backend.preparar(context);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await abrirPsico(page);
+  const frame = visor(page);
+  await nav(page, 'practicar').click();
+  const documento = await frame.locator('html').elementHandle();
+  const fondo = () => frame.locator('html').evaluate((raiz) => getComputedStyle(raiz).getPropertyValue('--campus-fondo').trim());
+  const claro = await fondo();
+  expect(claro).not.toBe('');
+  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'dark');
+  await expect.poll(fondo).not.toBe(claro);
+  await expect(nav(page, 'practicar')).toHaveAttribute('aria-current', 'page');
+  expect(await documento!.evaluate((el) => el.isConnected)).toBe(true);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'light');
+  await expect.poll(fondo).toBe(claro);
+});

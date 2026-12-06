@@ -18,6 +18,7 @@ import { AccesoConCurso } from '../cursos/models/curso.model';
 import { CursosAlumnoService } from '../cursos/services/cursos-alumno.service';
 import { ExamenesService } from '../examen/servicios/examen.service';
 import { AppConfigService } from '../services/app-config.service';
+import { AppearanceService } from '../services/appearance.service';
 import { AuthService } from '../services/auth.service';
 import {
   MotivoBaja,
@@ -71,6 +72,12 @@ import {
   ],
 })
 export class ProfileComponent implements OnInit, OnDestroy {
+  readonly appearance = inject(AppearanceService);
+  readonly appearanceOptions = [
+    { label: 'Claro', value: 'light', icon: 'pi pi-sun' },
+    { label: 'Oscuro', value: 'dark', icon: 'pi pi-moon' },
+    { label: 'Sistema', value: 'system', icon: 'pi pi-desktop' },
+  ];
   get initialesPerfil(): string {
     return (
       [this.user?.nombre, this.user?.apellidos]

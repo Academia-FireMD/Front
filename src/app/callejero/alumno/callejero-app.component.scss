@@ -38,7 +38,7 @@
 }
 
 .cj-brand {
-  background: var(--ink);
+  background: var(--cj-header, var(--ink));
   color: #fff;
   padding: 16px 18px 13px;
   border-bottom: 3px solid var(--rojo);
@@ -114,7 +114,7 @@
   padding: 7px 9px;
   border: 1.5px solid var(--linea);
   border-radius: 8px;
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   font-size: 14px;
   &--sm {
     width: auto;
@@ -129,7 +129,7 @@
 .cj-chip {
   flex: 1;
   border: 1px solid var(--linea);
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   border-radius: 8px;
   padding: 7px 4px;
   font-family: var(--cond);
@@ -140,7 +140,7 @@
   color: var(--gris);
   cursor: pointer;
   &.act {
-    background: var(--ink);
+    background: var(--cj-header, var(--ink));
     color: #fff;
     border-color: var(--ink);
   }
@@ -252,7 +252,7 @@
     color: #fff;
   }
   &--linea {
-    background: #fff;
+    background: var(--campus-module-surface, #fff);
     border: 1px solid var(--linea);
     color: var(--ink);
   }
@@ -272,7 +272,7 @@
 }
 .cj-stat {
   flex: 1;
-  background: #f6f8fb;
+  background: var(--campus-module-subtle, #f6f8fb);
   border-radius: 9px;
   padding: 9px 6px;
   text-align: center;
@@ -304,7 +304,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 1150;
-  background: var(--ink);
+  background: var(--cj-header, var(--ink));
   color: #fff;
   padding: 8px 16px;
   border-radius: 8px;
@@ -317,7 +317,7 @@
   left: 12px;
   z-index: 1150;
   border: 0;
-  background: var(--ink);
+  background: var(--cj-header, var(--ink));
   color: #fff;
   border-radius: 10px;
   padding: 9px 13px;
@@ -345,7 +345,7 @@
   backdrop-filter: blur(4px);
 
   &__card {
-    background: #fff;
+    background: var(--campus-module-surface, #fff);
     border-radius: 16px;
     box-shadow: var(--sombra);
     max-width: 380px;
@@ -361,7 +361,7 @@
       margin: 6px 0 8px;
     }
     p {
-      color: #57514a;
+      color: var(--campus-module-muted, #57514a);
       font-size: 14.5px;
       margin: 0 0 16px;
     }
@@ -404,7 +404,7 @@
     justify-content: space-between;
     align-items: flex-start;
     padding: 13px 14px;
-    background: var(--ink);
+    background: var(--cj-header, var(--ink));
     color: #fff;
     border-radius: 13px 13px 0 0;
   }
@@ -445,7 +445,7 @@
     button {
       width: 100%;
       border: 1px solid var(--linea);
-      background: #fff;
+      background: var(--campus-module-surface, #fff);
       border-radius: 8px;
       padding: 8px;
       cursor: pointer;
@@ -486,7 +486,7 @@
     font-size: 14.5px;
     &.peque {
       font-size: 13px;
-      color: #57514a;
+      color: var(--campus-module-muted, #57514a);
     }
   }
 }
@@ -499,7 +499,7 @@
   transform: translateX(-50%);
   z-index: 1100;
   width: min(620px, calc(100% - 24px));
-  background: var(--ink);
+  background: var(--cj-header, var(--ink));
   color: #fff;
   border-radius: 13px;
   box-shadow: var(--sombra);
@@ -581,7 +581,7 @@
   padding: 16px;
 }
 .cj-resumen {
-  background: #fff;
+  background: var(--campus-module-surface, #fff);
   border-radius: 15px;
   width: min(560px, 100%);
   max-height: 88%;
@@ -638,7 +638,7 @@
   }
 }
 .cj-tuyo {
-  background: #eff6ff;
+  background: var(--campus-module-info, #eff6ff);
   font-weight: 600;
 }
 .cj-vacio {
@@ -666,7 +666,7 @@
 
 /* tooltips de POIs */
 :host ::ng-deep .poi-tip {
-  background: var(--ink);
+  background: var(--cj-header, var(--ink));
   color: #fff;
   border: 0;
   font-size: 12px;

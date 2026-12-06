@@ -18,6 +18,11 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  EntradaBanco,
+  motivoNoEliminableBanco,
+} from '../../../shared/eliminacion-masiva-banco/filtros-banco';
 import { Editor } from '@toast-ui/editor';
 import { debounce, Memoize } from 'lodash-decorators';
 import { ToastrService } from 'ngx-toastr';
@@ -33,7 +38,10 @@ import { Oposicion } from '../../../shared/models/subscription.model';
 import { MetodoCalificacion, Rol } from '../../../shared/models/user.model';
 import { RealizarTestComponent } from '../../../shared/realizar-test/realizar-test.component';
 import { AppState } from '../../../store/app.state';
-import { selectUserMetodoCalificacion } from '../../../store/user/user.selectors';
+import {
+  selectCurrentUser,
+  selectUserMetodoCalificacion,
+} from '../../../store/user/user.selectors';
 import {
   calcular100,
   calcular100y50,
@@ -71,6 +79,9 @@ export class ExamenesDashboardAdminDetailviewComponent {
   cdr = inject(ChangeDetectorRef);
   store = inject(Store<AppState>);
   public expectedRole: Rol = Rol.ADMIN;
+  private readonly actorBanco = toSignal(this.store.select(selectCurrentUser), {
+    initialValue: null,
+  });
   crearOtroControl = new FormControl(false);
 
   // Selector para obtener el método de calificación del usuario
@@ -1324,7 +1335,15 @@ export class ExamenesDashboardAdminDetailviewComponent {
     window.open(url, '_blank');
   }
 
-  public eliminarPreguntaColaborativa(pregunta: any) {
+  public puedeEliminarPreguntaColaborativa(pregunta: EntradaBanco): boolean {
+    // Este botón destruye la pregunta global; no es la acción de desvincular.
+    return !motivoNoEliminableBanco(pregunta, this.actorBanco(), true);
+  }
+
+  public eliminarPreguntaColaborativa(
+    pregunta: EntradaBanco & { id: number; identificador: string },
+  ) {
+    if (!this.puedeEliminarPreguntaColaborativa(pregunta)) return;
     this.confirmationService.confirm({
       header: 'Eliminar pregunta colaborativa',
       message: `Esta acción eliminará la pregunta "${pregunta.identificador}" de la base de datos. ¿Deseas continuar?`,
@@ -1333,6 +1352,7 @@ export class ExamenesDashboardAdminDetailviewComponent {
       rejectButtonStyleClass: 'p-button-outlined',
       accept: async () => {
         try {
+          if (!this.puedeEliminarPreguntaColaborativa(pregunta)) return;
           await firstValueFrom(
             this.preguntasService.deletePregunta$(pregunta.id),
           );

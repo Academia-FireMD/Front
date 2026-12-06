@@ -7,9 +7,14 @@
 .list-item-titulo,
 .identifier {
   font-weight: 600;
-  color: var(--primary-color);
+  color: var(--campus-accent, var(--primary-color));
   font-size: 0.95rem;
   line-height: 1.2;
+}
+
+.p-tag.p-tag-success,
+.badge:is(.bg-green-500, .bg-orange-500, .bg-yellow-500, .bg-cyan-600) {
+  color: #171717;
 }
 
 // Estilos base para badges
@@ -22,6 +27,7 @@
 
   &.bg-primary {
     background-color: var(--primary-color) !important;
+    color: var(--primary-color-text) !important;
   }
 
   &.bg-success {
@@ -58,7 +64,7 @@
 // Estilos específicos para chips de planificación
 .p-chip {
   background-color: var(--primary-color) !important;
-  color: white !important;
+  color: var(--primary-color-text) !important;
   font-size: 0.7rem;
   font-weight: 600;
   padding: 0.2rem 0.4rem;

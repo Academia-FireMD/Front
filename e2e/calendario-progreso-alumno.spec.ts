@@ -1,3 +1,4 @@
+import { comprobarSuperficieNocturna } from './helpers/superficie-tema.helper';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -407,6 +408,7 @@ for (const viewport of [
       ),
     ).toBe(true);
 
+    await comprobarSuperficieNocturna(page, page.locator('.cal-week-view').first());
     // Refresco del padre con instancias nuevas y un flag cambiado para la
     // misma id: al salir debe conservarse el valor vigente, no el antiguo.
     await page.evaluate(() => {

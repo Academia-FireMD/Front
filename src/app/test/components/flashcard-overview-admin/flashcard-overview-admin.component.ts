@@ -5,16 +5,27 @@ import {
   inject,
   ViewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { ConfirmationService } from 'primeng/api';
-import { combineLatest, filter, firstValueFrom, switchMap, tap } from 'rxjs';
+import { Store } from '@ngrx/store';
+import { isEqual } from 'lodash';
+import { firstValueFrom, tap } from 'rxjs';
 import { FlashcardDataService } from '../../../services/flashcards.service';
-import { FilterConfig } from '../../../shared/generic-list/generic-list.component';
+import {
+  filtroOrigenBanco,
+  filtrosBanco,
+  filtrosFechaCreacion,
+  origenEntradaBanco,
+} from '../../../shared/eliminacion-masiva-banco/filtros-banco';
+import {
+  BulkListAction,
+  FilterConfig,
+} from '../../../shared/generic-list/generic-list.component';
 import { FlashcardData } from '../../../shared/models/flashcard.model';
 import { PaginationFilter } from '../../../shared/models/pagination.model';
 import { Dificultad } from '../../../shared/models/pregunta.model';
 import { Rol } from '../../../shared/models/user.model';
+import { selectCurrentUser } from '../../../store/user/user.selectors';
 import { SharedGridComponent } from '../../../shared/shared-grid/shared-grid.component';
 import {
   getAlumnoDificultad,
@@ -28,12 +39,27 @@ import {
 })
 export class FlashcardOverviewAdminComponent extends SharedGridComponent<FlashcardData> {
   public Rol = Rol;
-  confirmationService = inject(ConfirmationService);
   flashcardService = inject(FlashcardDataService);
-  activatedRoute = inject(ActivatedRoute);
   @ViewChild('fileInput') fileInput!: ElementRef;
   public uploadingFile = false;
-  public expectedRole: Rol = Rol.ALUMNO;
+  readonly expectedRole =
+    this.route.snapshot.data['expectedRole'] === Rol.ADMIN
+      ? Rol.ADMIN
+      : Rol.ALUMNO;
+  readonly actor = toSignal(inject(Store).select(selectCurrentUser), {
+    initialValue: null,
+  });
+  readonly accionesMasivas: readonly BulkListAction[] = [
+    {
+      id: 'eliminar',
+      label: 'Eliminar',
+      icon: 'pi pi-trash',
+      severity: 'danger',
+    },
+  ];
+  solicitudCargada?: PaginationFilter;
+  private filtrosAplicados?: Record<string, unknown>;
+  private seleccionActiva = false;
   public getStarsBasedOnDifficulty = getStarsBasedOnDifficulty;
   public getAlumnoDificultad = getAlumnoDificultad;
   private fb = inject(FormBuilder);
@@ -96,7 +122,7 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
     },
     {
       key: 'generadoPorIA',
-      label: 'Origen',
+      label: 'Generación',
       type: 'dropdown',
       placeholder: 'Todas',
       options: [
@@ -107,51 +133,62 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
         generadoPorIA: value,
       }),
     },
+    ...filtrosFechaCreacion,
+    ...(this.expectedRole === Rol.ADMIN ? [filtroOrigenBanco] : []),
   ];
-
-  commMap = (pagination: PaginationFilter) => {
-    return {
-      ADMIN: this.flashcardService
-        .getFlashcards$(this.pagination())
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-      ALUMNO: this.flashcardService
-        .getFlashcardsAlumno$(pagination)
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-    };
-  };
 
   constructor() {
     super();
     this.fetchItems$ = computed(() => {
-      return this.getFlashcards({ ...this.pagination() });
+      const pagination = this.pagination();
+      const listado =
+        this.expectedRole === Rol.ADMIN
+          ? this.flashcardService.getFlashcards$(pagination)
+          : this.flashcardService.getFlashcardsAlumno$(pagination);
+      return listado.pipe(
+        tap((resultado) => {
+          if (pagination === this.pagination()) {
+            this.lastLoadedPagination = resultado;
+            this.solicitudCargada = pagination;
+          }
+        }),
+      );
     });
   }
 
-  private getFlashcards(pagination: PaginationFilter) {
-    return combineLatest([
-      this.activatedRoute.data,
-      this.activatedRoute.queryParams,
-    ]).pipe(
-      filter((e) => !!e),
-      switchMap((e) => {
-        const [data, queryParams] = e;
-        const { expectedRole, type } = data;
-        this.expectedRole = expectedRole;
-        // SUPERADMIN no aplica aquí (componente solo Admin/Alumno).
-        return this.commMap(pagination)[
-          this.expectedRole as 'ADMIN' | 'ALUMNO'
-        ];
-      }),
+  public onFiltersChanged(where?: Record<string, unknown>, restaurado = false) {
+    this.filtrosAplicados = where;
+    const actual = this.pagination();
+    const siguiente = {
+      ...actual,
+      where: this.whereBanco(),
+      skip: restaurado ? actual.skip : 0,
+    };
+    if (
+      !isEqual(actual.where, siguiente.where) ||
+      actual.skip !== siguiente.skip
+    ) {
+      this.pagination.set(siguiente);
+    }
+  }
+
+  public cambiarModoEliminacion(activo: boolean) {
+    this.seleccionActiva = activo;
+    const where = this.whereBanco();
+    if (!isEqual(this.pagination().where, where)) {
+      this.updatePaginationSafe({ where, skip: 0 });
+    }
+  }
+
+  private whereBanco() {
+    return filtrosBanco(
+      this.filtrosAplicados,
+      this.expectedRole === Rol.ADMIN,
+      this.seleccionActiva,
     );
   }
 
-  public onFiltersChanged(where: any) {
-    // Actualizar la paginación con los nuevos filtros usando el método seguro
-    this.updatePaginationSafe({
-      where: where,
-      skip: 0, // Resetear a la primera página cuando cambian los filtros
-    });
-  }
+  readonly origenEntrada = origenEntradaBanco;
 
   onFileChosen(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -209,26 +246,6 @@ export class FlashcardOverviewAdminComponent extends SharedGridComponent<Flashca
       this.router.navigate(['/app/test/alumno/flashcards/' + id]);
     }
   };
-
-  public eliminarFlashcard(id: number, event: Event) {
-    this.confirmationService.confirm({
-      target: event.target as EventTarget,
-      message: `Vas a eliminar la flashcard con el ID ${id}, ¿estás seguro?`,
-      header: 'Confirmación',
-      icon: 'pi pi-exclamation-triangle',
-      acceptIcon: 'none',
-      acceptLabel: 'Sí',
-      rejectLabel: 'No',
-      rejectIcon: 'none',
-      rejectButtonStyleClass: 'p-button-text',
-      accept: async () => {
-        await firstValueFrom(this.flashcardService.deleteFlashcard$(id));
-        this.toast.info('Flashcard eliminada exitosamente');
-        this.refresh();
-      },
-      reject: () => {},
-    });
-  }
 
   public descargarFlashcardsDeAlumnos() {
     firstValueFrom(

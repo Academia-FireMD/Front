@@ -320,6 +320,12 @@ export class AiAssistantWidgetComponent implements OnInit, OnDestroy {
     this.scriptElement.setAttribute('data-embed-token', this.getEmbedToken());
     this.scriptElement.setAttribute('data-token', preAuthToken);
     this.scriptElement.setAttribute('data-mode', 'floating');
+    this.scriptElement.setAttribute(
+      'data-theme',
+      this.document.documentElement.dataset['campusTheme'] === 'dark'
+        ? 'dark'
+        : 'light',
+    );
     this.document.body.appendChild(this.scriptElement);
   }
 

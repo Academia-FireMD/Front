@@ -1,3 +1,4 @@
+import { CampusChartThemeService } from '../../shared/campus-chart-theme.service';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -133,6 +134,7 @@ interface GrupoMarcasVista {
   styleUrl: './planificacion-fisica-marcas.component.scss',
 })
 export class PlanificacionFisicaMarcasComponent implements OnInit {
+  private readonly chartTheme = inject(CampusChartThemeService);
   private svc = inject(PlanificacionFisicaService);
   private toast = inject(ToastrService);
   private confirmationService = inject(ConfirmationService);
@@ -676,6 +678,10 @@ export class PlanificacionFisicaMarcasComponent implements OnInit {
   }
 
   private crearChartOptions(unidad: string, mejorEsMenor: boolean): unknown {
+    const palette = this.chartTheme.palette();
+    const axis = palette
+      ? { ticks: { color: palette.text }, grid: { color: palette.edge } }
+      : {};
     return {
       responsive: true,
       maintainAspectRatio: false,
@@ -691,11 +697,14 @@ export class PlanificacionFisicaMarcasComponent implements OnInit {
         },
       },
       scales: {
+        x: axis,
         y: {
+          ...axis,
           reverse: mejorEsMenor,
           title: {
             display: true,
             text: unidad,
+            ...(palette && { color: palette.text }),
           },
         },
       },

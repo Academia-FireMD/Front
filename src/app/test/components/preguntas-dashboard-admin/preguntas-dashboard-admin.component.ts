@@ -5,15 +5,26 @@ import {
   inject,
   ViewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { ConfirmationService } from 'primeng/api';
-import { combineLatest, filter, firstValueFrom, switchMap, tap } from 'rxjs';
+import { Store } from '@ngrx/store';
+import { isEqual } from 'lodash';
+import { firstValueFrom, tap } from 'rxjs';
 import { PreguntasService } from '../../../services/preguntas.service';
-import { FilterConfig } from '../../../shared/generic-list/generic-list.component';
+import {
+  filtroOrigenBanco,
+  filtrosBanco,
+  filtrosFechaCreacion,
+  origenEntradaBanco,
+} from '../../../shared/eliminacion-masiva-banco/filtros-banco';
+import {
+  BulkListAction,
+  FilterConfig,
+} from '../../../shared/generic-list/generic-list.component';
 import { PaginationFilter } from '../../../shared/models/pagination.model';
 import { Dificultad, Pregunta } from '../../../shared/models/pregunta.model';
 import { Rol } from '../../../shared/models/user.model';
+import { selectCurrentUser } from '../../../store/user/user.selectors';
 import { SharedGridComponent } from '../../../shared/shared-grid/shared-grid.component';
 import {
   getAlumnoDificultad,
@@ -28,8 +39,6 @@ import {
 export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregunta> {
   public Rol = Rol;
   preguntasService = inject(PreguntasService);
-  confirmationService = inject(ConfirmationService);
-  activatedRoute = inject(ActivatedRoute);
   public getAlumnoDificultad = getAlumnoDificultad;
   @ViewChild('fileInput') fileInput!: ElementRef;
   public uploadingFile = false;
@@ -46,7 +55,24 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
     formato: ['excel' as 'excel' | 'word', [Validators.required]],
   });
   public selectedFile: File | null = null;
-  public expectedRole: Rol = Rol.ALUMNO;
+  readonly expectedRole =
+    this.route.snapshot.data['expectedRole'] === Rol.ADMIN
+      ? Rol.ADMIN
+      : Rol.ALUMNO;
+  readonly actor = toSignal(inject(Store).select(selectCurrentUser), {
+    initialValue: null,
+  });
+  readonly accionesMasivas: readonly BulkListAction[] = [
+    {
+      id: 'eliminar',
+      label: 'Eliminar',
+      icon: 'pi pi-trash',
+      severity: 'danger',
+    },
+  ];
+  solicitudCargada?: PaginationFilter;
+  private filtrosAplicados?: Record<string, unknown>;
+  private seleccionActiva = false;
   public exportando = false;
   readonly tamanosPagina = [10, 25, 50];
   readonly obtenerIdsEliminacion = (
@@ -93,7 +119,7 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
     },
     {
       key: 'generadoPorIA',
-      label: 'Origen',
+      label: 'Generación',
       type: 'dropdown',
       placeholder: 'Todas',
       options: [
@@ -104,43 +130,62 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
         generadoPorIA: value,
       }),
     },
+    ...filtrosFechaCreacion,
+    ...(this.expectedRole === Rol.ADMIN ? [filtroOrigenBanco] : []),
   ];
-
-  commMap = (pagination: PaginationFilter) => {
-    return {
-      ADMIN: this.preguntasService
-        .getPreguntas$(pagination)
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-      ALUMNO: this.preguntasService
-        .getPreguntasAlumno$(pagination)
-        .pipe(tap((entry) => (this.lastLoadedPagination = entry))),
-    };
-  };
 
   constructor() {
     super();
     this.fetchItems$ = computed(() => {
-      return this.getPreguntas({ ...this.pagination() });
+      const pagination = this.pagination();
+      const listado =
+        this.expectedRole === Rol.ADMIN
+          ? this.preguntasService.getPreguntas$(pagination)
+          : this.preguntasService.getPreguntasAlumno$(pagination);
+      return listado.pipe(
+        tap((resultado) => {
+          if (pagination === this.pagination()) {
+            this.lastLoadedPagination = resultado;
+            this.solicitudCargada = pagination;
+          }
+        }),
+      );
     });
   }
 
-  private getPreguntas(pagination: PaginationFilter) {
-    return combineLatest([
-      this.activatedRoute.data,
-      this.activatedRoute.queryParams,
-    ]).pipe(
-      filter((e) => !!e),
-      switchMap((e) => {
-        const [data, queryParams] = e;
-        const { expectedRole, type } = data;
-        this.expectedRole = expectedRole;
-        // SUPERADMIN no aplica aquí (componente solo Admin/Alumno).
-        return this.commMap(pagination)[
-          this.expectedRole as 'ADMIN' | 'ALUMNO'
-        ];
-      }),
+  public onFiltersChanged(where?: Record<string, unknown>, restaurado = false) {
+    this.filtrosAplicados = where;
+    const actual = this.pagination();
+    const siguiente = {
+      ...actual,
+      where: this.whereBanco(),
+      skip: restaurado ? actual.skip : 0,
+    };
+    if (
+      !isEqual(actual.where, siguiente.where) ||
+      actual.skip !== siguiente.skip
+    ) {
+      this.pagination.set(siguiente);
+    }
+  }
+
+  public cambiarModoEliminacion(activo: boolean) {
+    this.seleccionActiva = activo;
+    const where = this.whereBanco();
+    if (!isEqual(this.pagination().where, where)) {
+      this.updatePaginationSafe({ where, skip: 0 });
+    }
+  }
+
+  private whereBanco() {
+    return filtrosBanco(
+      this.filtrosAplicados,
+      this.expectedRole === Rol.ADMIN,
+      this.seleccionActiva,
     );
   }
+
+  readonly origenEntrada = origenEntradaBanco;
 
   public getStarsBasedOnDifficulty = getStarsBasedOnDifficulty;
 
@@ -151,14 +196,6 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
       this.router.navigate(['/app/test/alumno/preguntas/' + id]);
     }
   };
-
-  public onFiltersChanged(where: any) {
-    // Actualizar la paginación con los nuevos filtros usando el método seguro
-    this.updatePaginationSafe({
-      where: where,
-      skip: 0, // Resetear a la primera página cuando cambian los filtros
-    });
-  }
 
   public descargarPreguntasDeAlumnos() {
     firstValueFrom(
@@ -309,25 +346,5 @@ export class PreguntasDashboardAdminComponent extends SharedGridComponent<Pregun
     } finally {
       this.exportando = false;
     }
-  }
-
-  public eliminarPregunta(id: number, event: Event) {
-    this.confirmationService.confirm({
-      target: event.target as EventTarget,
-      message: `Vas a eliminar la pregunta con el ID ${id}, ¿estás seguro?`,
-      header: 'Confirmación',
-      icon: 'pi pi-exclamation-triangle',
-      acceptIcon: 'none',
-      acceptLabel: 'Sí',
-      rejectLabel: 'No',
-      rejectIcon: 'none',
-      rejectButtonStyleClass: 'p-button-text',
-      accept: async () => {
-        await firstValueFrom(this.preguntasService.deletePregunta$(id));
-        this.toast.info('Pregunta eliminada exitosamente');
-        this.refresh();
-      },
-      reject: () => {},
-    });
   }
 }

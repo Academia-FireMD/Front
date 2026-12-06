@@ -52,6 +52,7 @@ $colors: (
   --text-color-secondary: #{lighten($primaryDarkColor, 20%)};
   --secondary-color: #{$primaryDarkColor};
   --primary-color: #bb292a; // Color primario personalizado
+  --secondary-color-text: #ffffff;
   --primary-color-text: #ffffff; // Texto sobre fondo primario
   --surface-0: #ffffff;
   --surface-50: #fafafa;
@@ -76,7 +77,7 @@ $colors: (
   --maskbg: #{$maskBg};
   --highlight-bg: #{$highlightBg};
   --highlight-text-color: #{$highlightTextColor};
-  --focus-ring: #{$focusShadow};
+  --focus-ring: 0 0 0 0.2rem #{$focusOutlineColor};
 
   color-scheme: light;
 }

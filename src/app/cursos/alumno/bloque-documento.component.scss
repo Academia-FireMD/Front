@@ -1,3 +1,5 @@
+@use "../../estudio/papel-nocturno" as papel;
+
 .bloque-documento {
   display: flex;
   flex-direction: column;
@@ -47,6 +49,19 @@
 }
 
 .doc-visor {
+  &__original {
+    display: none;
+  }
+  @media screen {
+    :host-context([data-campus-theme="dark"]) &__original {
+      display: inline-flex;
+      color: var(--campus-accent);
+    }
+    :host-context([data-campus-theme="dark"]) &__frame:not(&__frame--original) {
+      color-scheme: light;
+      @include papel.tinta-nocturna;
+    }
+  }
   border: 1px solid var(--surface-border);
   border-radius: 12px;
   overflow: hidden;

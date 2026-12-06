@@ -1,5 +1,6 @@
 import { Oposicion } from '../shared/models/subscription.model';
 import { GRUPO_COMUNIDAD_VALENCIANA, oposiciones } from '../utils/consts';
+import { AparienciaEstudio } from './estudio-frame-runtime';
 
 /** Reglas ya compiladas del tema activo, sin recursos externos para el iframe. */
 export function reglasTemaEstudio(): string {
@@ -34,15 +35,69 @@ export function reglasTemaEstudio(): string {
   return reglas.join('\n');
 }
 
-export function colorSuperficie(nombre: string, fallback: string): string {
-  const valor = getComputedStyle(document.documentElement)
-    .getPropertyValue(nombre)
-    .trim();
-  return /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\(\s*[0-9.,%\s/-]+\))$/i.test(
-    valor,
-  )
-    ? valor
-    : fallback;
+export function aparienciaEstudio(): AparienciaEstudio {
+  const raiz = document.documentElement;
+  const estilos = getComputedStyle(raiz);
+  const tema = raiz.dataset['campusTheme'] === 'dark' ? 'dark' : 'light';
+  const oscuro = tema === 'dark';
+  const color = (token: string, fallback: string) => {
+    const valor = estilos.getPropertyValue(token).trim();
+    return CSS.supports('color', valor) ? valor : fallback;
+  };
+  return {
+    tema,
+    colores: {
+      '--primary-color': color('--primary-color', '#bb292a'),
+      '--secondary-color': color('--secondary-color', '#a72122'),
+      '--primary-color-text': color('--primary-color-text', '#fff'),
+      '--secondary-color-text': color('--secondary-color-text', '#fff'),
+      '--primary-color-darker': color('--primary-color-darker', '#a72122'),
+      '--campus-primary-active-text': color(
+        '--campus-primary-active-text',
+        '#fff',
+      ),
+      '--campus-acento': color(
+        '--campus-accent',
+        oscuro
+          ? 'color-mix(in srgb, var(--primary-color) 48%, var(--campus-texto))'
+          : 'var(--primary-color)',
+      ),
+      '--campus-tarjeta-texto': color(
+        '--campus-card-text',
+        oscuro ? '#f1f5f9' : '#2c2c2c',
+      ),
+      '--campus-tarjeta-secundario': color(
+        '--campus-card-muted',
+        oscuro ? '#c1ccda' : '#555f6e',
+      ),
+      '--campus-tarjeta-acento': color(
+        '--campus-card-accent',
+        oscuro ? '#f1f5f9' : '#2c2c2c',
+      ),
+      '--campus-tarjeta-borde': color(
+        '--campus-card-border',
+        oscuro ? '#778290' : '#868e96',
+      ),
+      '--campus-fondo': color(
+        '--surface-ground',
+        oscuro ? '#14171d' : '#f4f6f8',
+      ),
+      '--campus-superficie': color(
+        '--surface-card',
+        oscuro ? '#1c2028' : '#fff',
+      ),
+      '--campus-suave': color('--surface-100', oscuro ? '#252a34' : '#f4f6f8'),
+      '--campus-texto': color('--text-color', oscuro ? '#f0f2f5' : '#1f2429'),
+      '--campus-secundario': color(
+        '--text-color-secondary',
+        oscuro ? '#b1bac8' : '#6b7280',
+      ),
+      '--campus-borde': color(
+        '--surface-border',
+        oscuro ? '#3d4553' : '#d9dde2',
+      ),
+    },
+  };
 }
 
 let imagenes: Promise<Record<'cv' | 'cam', string>> | undefined;

@@ -180,9 +180,9 @@
   line-height: 1.7;
 }
 .ficha-notice {
-  background: #eef4ff;
+  background: var(--campus-module-info, #eef4ff);
   border: 1px solid #d5e2f5;
-  color: #315fa0;
+  color: var(--campus-module-text, #315fa0);
   border-radius: 8px;
   padding: 15px 16px;
   display: flex;
@@ -197,9 +197,9 @@
   margin-top: 4px;
 }
 .ficha-warning {
-  background: #fff7e5;
+  background: var(--campus-module-warning, #fff7e5);
   border-color: #f2ddb2;
-  color: #87590f;
+  color: var(--campus-module-text, #87590f);
 }
 .ficha-danger-zone {
   border-color: #ecd6d2;
@@ -356,7 +356,7 @@
 }
 .ficha-form-error {
   font-size: 13px;
-  color: #b42318;
+  color: var(--campus-module-text, #b42318);
   line-height: 1.7;
   margin-top: 18px;
 }

@@ -9,6 +9,8 @@
   >
     <button
       class="p-button p-button-text p-button-icon-only"
+      type="button"
+      aria-label="Abrir menú del campus"
       (click)="toggleMenu()"
     >
       <i class="pi pi-bars"></i>
@@ -193,6 +195,7 @@
             [queryParams]="item.queryParams"
             routerLinkActive="router-link-active"
             [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
             (click)="handleMenuItemClick($event, item)"
             [pTooltip]="
               item.state?.locked ? 'Mejora tu suscripción para acceder' : ''

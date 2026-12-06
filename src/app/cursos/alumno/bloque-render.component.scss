@@ -82,7 +82,7 @@
 .bloque-test-cta {
   align-self: flex-start;
   gap: 0.45rem;
-  background: var(--cursos-brand, #bb292a);
+  background: var(--primary-color, var(--cursos-brand));
   border-color: var(--cursos-brand, #bb292a);
 }
 

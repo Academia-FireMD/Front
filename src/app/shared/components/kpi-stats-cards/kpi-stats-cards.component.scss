@@ -1,6 +1,8 @@
 :host ::ng-deep {
   .stats-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
 
     &:hover {
       transform: translateY(-2px);
@@ -11,28 +13,28 @@
       .stats-icon {
         background: linear-gradient(135deg, #4caf50, #45a049);
       }
-      background: #d5ffd7;
+      background: var(--campus-module-success, #d5ffd7);
     }
 
     &.incorrectas {
       .stats-icon {
         background: linear-gradient(135deg, #f44336, #d32f2f);
       }
-      background: #ffd7d7;
+      background: var(--campus-module-error, #ffd7d7);
     }
 
     &.no-contestadas {
       .stats-icon {
         background: linear-gradient(135deg, #9e9e9e, #757575);
       }
-      background: #f0f0f0;
+      background: var(--campus-module-subtle, #f0f0f0);
     }
 
     &.repasar {
       .stats-icon {
         background: linear-gradient(135deg, #ff9800, #f57c00);
       }
-      background: #fff3e0;
+      background: var(--campus-module-warning, #fff3e0);
     }
   }
 }
@@ -55,12 +57,11 @@
 .stats-number {
   font-size: 3rem;
   font-weight: bold;
-  color: #2c3e50;
+  color: var(--campus-module-text, #2c3e50);
 }
 
 .stats-label {
   font-size: 0.9rem;
-  color: #7f8c8d;
+  color: var(--campus-module-muted, #7f8c8d);
   font-weight: 500;
 }
-

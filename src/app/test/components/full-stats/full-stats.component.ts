@@ -1,3 +1,4 @@
+import { CampusChartThemeService } from '../../../shared/campus-chart-theme.service';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -39,6 +40,7 @@ import {
   styleUrl: './full-stats.component.scss',
 })
 export class FullStatsComponent {
+  readonly chartTheme = inject(CampusChartThemeService).echarts;
   public type: 'TESTS' | 'FLASHCARDS' = 'TESTS';
   public from!: Date;
   public to!: Date;
@@ -57,28 +59,33 @@ export class FullStatsComponent {
   public keys = Object.keys;
   public toPascalCase = toPascalCase;
   // Variable para almacenar el método actual
-  private currentMetodoCalificacion: MetodoCalificacion = MetodoCalificacion.A1_E1_3_B0;
+  private currentMetodoCalificacion: MetodoCalificacion =
+    MetodoCalificacion.A1_E1_3_B0;
 
   // Variable para controlar la visibilidad de las secciones
   public showIndividualConfidence = false;
 
   constructor() {
     // Suscribirse al método de calificación del usuario
-    this.userMetodoCalificacion$.subscribe(metodo => {
+    this.userMetodoCalificacion$.subscribe((metodo) => {
       this.currentMetodoCalificacion = metodo;
     });
   }
 
   public calcular100 = (rawStats: any, numPreguntas: number) => {
     const statsParsed = getStats(rawStats);
-    return calcular100(statsParsed.stats100, numPreguntas, this.currentMetodoCalificacion);
+    return calcular100(
+      statsParsed.stats100,
+      numPreguntas,
+      this.currentMetodoCalificacion,
+    );
   };
   public calcular75 = (rawStats: any, numPreguntas: number) => {
     const statsParsed = getStats(rawStats);
     return calcular75(
       statsParsed.stats75,
       numPreguntas,
-      this.currentMetodoCalificacion
+      this.currentMetodoCalificacion,
     );
   };
   public calcular50 = (rawStats: any, numPreguntas: number) => {
@@ -86,7 +93,7 @@ export class FullStatsComponent {
     return calcular50(
       statsParsed.stats50,
       numPreguntas,
-      this.currentMetodoCalificacion
+      this.currentMetodoCalificacion,
     );
   };
 
@@ -110,7 +117,7 @@ export class FullStatsComponent {
         { color: colorFlashcardsCorrectas, value: 0, porcentaje: 0 },
         { color: colorFlashcardsIncorretas, value: 0, porcentaje: 0 },
         { color: colorFlashcardsRevisar, value: 0, porcentaje: 0 },
-      ]
+      ],
     );
 
     // Calcular el total global de todas las flashcards
@@ -128,7 +135,7 @@ export class FullStatsComponent {
 
   @Memoize()
   public getFlashcardBarData(
-    flashcardsBlock: Array<FlashcardTest & { stats: any }>
+    flashcardsBlock: Array<FlashcardTest & { stats: any }>,
   ) {
     const labels = [] as Array<string>;
     const bienData = [] as Array<{ value: number; id: number }>;
@@ -153,7 +160,8 @@ export class FullStatsComponent {
       const temas = obtenerTemas(flashcard, this.type, true); // Obtener los temas de la flashcard
 
       // Crear etiqueta más corta y legible para flashcards
-      const temasCortos = temas.length > 15 ? temas.substring(0, 15) + '...' : temas;
+      const temasCortos =
+        temas.length > 15 ? temas.substring(0, 15) + '...' : temas;
       labels.push(`${tipo}\n${temasCortos}`);
     });
 
@@ -175,7 +183,7 @@ export class FullStatsComponent {
           interval: 0,
           rotate: 45, // Rotar las etiquetas 45 grados
           fontSize: 10, // Reducir el tamaño de la fuente
-          formatter: function(value: string) {
+          formatter: function (value: string) {
             // Truncar texto muy largo
             return value.length > 15 ? value.substring(0, 15) + '...' : value;
           },
@@ -296,26 +304,33 @@ export class FullStatsComponent {
 
       dataSet100.push(
         Number(
-          this.calcular100(test.stats, test.testPreguntas?.length ?? 0).toFixed(2)
-        )
+          this.calcular100(test.stats, test.testPreguntas?.length ?? 0).toFixed(
+            2,
+          ),
+        ),
       );
 
       dataSet75.push(
         Number(
-          this.calcular75(test.stats, test.testPreguntas?.length ?? 0).toFixed(2)
-        )
+          this.calcular75(test.stats, test.testPreguntas?.length ?? 0).toFixed(
+            2,
+          ),
+        ),
       );
 
       dataSet50.push(
         Number(
-          this.calcular50(test.stats, test.testPreguntas?.length ?? 0).toFixed(2)
-        )
+          this.calcular50(test.stats, test.testPreguntas?.length ?? 0).toFixed(
+            2,
+          ),
+        ),
       );
 
       // Crear etiqueta más corta y legible
       const tipo = obtenerTipoDeTest(test, this.type);
       const temas = obtenerTemas(test, this.type, true);
-      const temasCortos = temas.length > 20 ? temas.substring(0, 20) + '...' : temas;
+      const temasCortos =
+        temas.length > 20 ? temas.substring(0, 20) + '...' : temas;
 
       labels.push(`${tipo}\n${temasCortos}`);
     });
@@ -345,7 +360,7 @@ export class FullStatsComponent {
           interval: 0,
           rotate: 45, // Rotar las etiquetas 45 grados
           fontSize: 10, // Reducir el tamaño de la fuente
-          formatter: function(value: string) {
+          formatter: function (value: string) {
             // Truncar texto muy largo
             return value.length > 15 ? value.substring(0, 15) + '...' : value;
           },
@@ -367,7 +382,7 @@ export class FullStatsComponent {
           position: 'right',
           min: 0,
           max: 10,
-        }
+        },
       ],
       grid: {
         containLabel: true,
@@ -454,23 +469,29 @@ export class FullStatsComponent {
 
   @Memoize()
   public obtainAllTests(stats: any): Array<Test & { stats: any }> {
-    const allTests = Object.keys(stats).reduce((prev, next) => {
-      prev = [...prev, ...stats[next]];
-      return prev;
-    }, [] as Array<Test & { stats: any }>);
+    const allTests = Object.keys(stats).reduce(
+      (prev, next) => {
+        prev = [...prev, ...stats[next]];
+        return prev;
+      },
+      [] as Array<Test & { stats: any }>,
+    );
     return allTests;
   }
-
 
   @Memoize()
-  public obtainAllTestsFlashcards(stats: any): Array<FlashcardTest & { stats: any }> {
-    const allTests = Object.keys(stats).reduce((prev, next) => {
-      prev = [...prev, ...stats[next]];
-      return prev;
-    }, [] as Array<FlashcardTest & { stats: any }>);
+  public obtainAllTestsFlashcards(
+    stats: any,
+  ): Array<FlashcardTest & { stats: any }> {
+    const allTests = Object.keys(stats).reduce(
+      (prev, next) => {
+        prev = [...prev, ...stats[next]];
+        return prev;
+      },
+      [] as Array<FlashcardTest & { stats: any }>,
+    );
     return allTests;
   }
-
 
   @Memoize()
   public getDataFromFlashcards(stats: any) {
@@ -601,23 +622,49 @@ export class FullStatsComponent {
     };
   }
 
-  public obtainTotalPreguntasPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public obtainTotalPreguntasPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     return tests.reduce((total, test) => {
       const stats = getStats(test.stats);
       if (nivelSeguridad === 100) {
-        return total + stats.stats100.correctas + stats.stats100.incorrectas + stats.stats100.noRespondidas;
+        return (
+          total +
+          stats.stats100.correctas +
+          stats.stats100.incorrectas +
+          stats.stats100.noRespondidas
+        );
       } else if (nivelSeguridad === 75) {
-        return total + stats.stats75.correctas + stats.stats75.incorrectas + stats.stats75.noRespondidas;
+        return (
+          total +
+          stats.stats75.correctas +
+          stats.stats75.incorrectas +
+          stats.stats75.noRespondidas
+        );
       } else if (nivelSeguridad === 50) {
-        return total + stats.stats50.correctas + stats.stats50.incorrectas + stats.stats50.noRespondidas;
+        return (
+          total +
+          stats.stats50.correctas +
+          stats.stats50.incorrectas +
+          stats.stats50.noRespondidas
+        );
       } else if (nivelSeguridad === 0) {
-        return total + stats.stats0.correctas + stats.stats0.incorrectas + stats.stats0.noRespondidas;
+        return (
+          total +
+          stats.stats0.correctas +
+          stats.stats0.incorrectas +
+          stats.stats0.noRespondidas
+        );
       }
       return total;
     }, 0);
   }
 
-  public obtainNoContestadasPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public obtainNoContestadasPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     return tests.reduce((total, test) => {
       const stats = getStats(test.stats);
       if (nivelSeguridad === 100) {
@@ -633,13 +680,20 @@ export class FullStatsComponent {
     }, 0);
   }
 
-  public obtainAccuracyPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public obtainAccuracyPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     let correctas = this.obtainCorrectasPorSeguridad(tests, nivelSeguridad);
-    let total = correctas + this.obtainIncorrectasPorSeguridad(tests, nivelSeguridad);
+    let total =
+      correctas + this.obtainIncorrectasPorSeguridad(tests, nivelSeguridad);
     return total > 0 ? Math.round((correctas / total) * 100) : 0;
   }
 
-  public calcularMediaPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public calcularMediaPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     let totalCorrectas = 0;
     let totalPreguntas = 0;
 
@@ -663,7 +717,10 @@ export class FullStatsComponent {
     return totalPreguntas > 0 ? (totalCorrectas / totalPreguntas) * 10 : 0;
   }
 
-  public obtainCorrectasPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public obtainCorrectasPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     return tests.reduce((total, test) => {
       const stats = getStats(test.stats);
       if (nivelSeguridad === 100) {
@@ -679,7 +736,10 @@ export class FullStatsComponent {
     }, 0);
   }
 
-  public obtainIncorrectasPorSeguridad(tests: Array<Test & { stats: any }>, nivelSeguridad: number): number {
+  public obtainIncorrectasPorSeguridad(
+    tests: Array<Test & { stats: any }>,
+    nivelSeguridad: number,
+  ): number {
     return tests.reduce((total, test) => {
       const stats = getStats(test.stats);
       if (nivelSeguridad === 100) {
@@ -759,7 +819,7 @@ export class FullStatsComponent {
         correctas: 0,
         incorrectas: 0,
         omitidas: 0,
-      }
+      },
     );
     return blockStats;
   }
@@ -773,7 +833,7 @@ export class FullStatsComponent {
     let combinedStats = {
       stats100: { correctas: 0, incorrectas: 0 },
       stats75: { correctas: 0, incorrectas: 0 },
-      stats50: { correctas: 0, incorrectas: 0 }
+      stats50: { correctas: 0, incorrectas: 0 },
     };
 
     tests.forEach((test) => {
@@ -794,13 +854,20 @@ export class FullStatsComponent {
       totalTests: totalTests,
       total75: this.calcular75Combinado(combinedStats.stats75, totalPreguntas),
       total50: this.calcular50Combinado(combinedStats.stats50, totalPreguntas),
-      total100: this.calcular100Combinado(combinedStats.stats100, totalPreguntas),
-      total100y50: this.calcular100y50Combinado(combinedStats.stats100, combinedStats.stats50, totalPreguntas),
+      total100: this.calcular100Combinado(
+        combinedStats.stats100,
+        totalPreguntas,
+      ),
+      total100y50: this.calcular100y50Combinado(
+        combinedStats.stats100,
+        combinedStats.stats50,
+        totalPreguntas,
+      ),
       total100y75y50: this.calcular100y75y50Combinado(
         combinedStats.stats100,
         combinedStats.stats75,
         combinedStats.stats50,
-        totalPreguntas
+        totalPreguntas,
       ),
       totalPreguntas: totalPreguntas ?? 0,
       blockStats,
@@ -808,15 +875,28 @@ export class FullStatsComponent {
   };
 
   // Métodos para calcular estadísticas combinadas
-  private calcular100Combinado(stats100: { correctas: number; incorrectas: number }, totalPreguntas: number): number {
-    return calcular100(stats100, totalPreguntas, this.currentMetodoCalificacion);
+  private calcular100Combinado(
+    stats100: { correctas: number; incorrectas: number },
+    totalPreguntas: number,
+  ): number {
+    return calcular100(
+      stats100,
+      totalPreguntas,
+      this.currentMetodoCalificacion,
+    );
   }
 
-  private calcular75Combinado(stats75: { correctas: number; incorrectas: number }, totalPreguntas: number): number {
+  private calcular75Combinado(
+    stats75: { correctas: number; incorrectas: number },
+    totalPreguntas: number,
+  ): number {
     return calcular75(stats75, totalPreguntas, this.currentMetodoCalificacion);
   }
 
-  private calcular50Combinado(stats50: { correctas: number; incorrectas: number }, totalPreguntas: number): number {
+  private calcular50Combinado(
+    stats50: { correctas: number; incorrectas: number },
+    totalPreguntas: number,
+  ): number {
     return calcular50(stats50, totalPreguntas, this.currentMetodoCalificacion);
   }
 
@@ -824,17 +904,28 @@ export class FullStatsComponent {
     stats100: { correctas: number; incorrectas: number },
     stats75: { correctas: number; incorrectas: number },
     stats50: { correctas: number; incorrectas: number },
-    totalPreguntas: number
+    totalPreguntas: number,
   ): number {
-    return calcular100y75y50(stats100, stats75, stats50, totalPreguntas, this.currentMetodoCalificacion);
+    return calcular100y75y50(
+      stats100,
+      stats75,
+      stats50,
+      totalPreguntas,
+      this.currentMetodoCalificacion,
+    );
   }
 
   private calcular100y50Combinado(
     stats100: { correctas: number; incorrectas: number },
     stats50: { correctas: number; incorrectas: number },
-    totalPreguntas: number
+    totalPreguntas: number,
   ): number {
-    return calcular100y50(stats100, stats50, totalPreguntas, this.currentMetodoCalificacion);
+    return calcular100y50(
+      stats100,
+      stats50,
+      totalPreguntas,
+      this.currentMetodoCalificacion,
+    );
   }
 
   private getStats(statsRaw: any) {
@@ -866,8 +957,6 @@ export class FullStatsComponent {
     };
   };
 
-
-
   // Métodos para mapear datos a los componentes reutilizables
   getKpiStatsForTests(mediaBloque: any): KpiStat[] {
     return [
@@ -875,37 +964,43 @@ export class FullStatsComponent {
         value: mediaBloque.blockStats.correctas,
         label: 'Correctas',
         type: 'correctas',
-        icon: 'pi-check'
+        icon: 'pi-check',
       },
       {
         value: mediaBloque.blockStats.incorrectas,
         label: 'Incorrectas',
         type: 'incorrectas',
-        icon: 'pi-times'
+        icon: 'pi-times',
       },
       {
         value: mediaBloque.blockStats.omitidas,
         label: 'Sin Contestar',
         type: 'no-contestadas',
-        icon: 'pi-minus'
-      }
+        icon: 'pi-minus',
+      },
     ];
   }
 
   getKpiStatsForFlashcards(blocks: any[]): KpiStat[] {
     const labels = ['Aprendidas', 'Con Dificultad', 'Para Repasar'];
-    const types: ('correctas' | 'incorrectas' | 'repasar')[] = ['correctas', 'incorrectas', 'repasar'];
+    const types: ('correctas' | 'incorrectas' | 'repasar')[] = [
+      'correctas',
+      'incorrectas',
+      'repasar',
+    ];
     const icons = ['pi-check', 'pi-times', 'pi-refresh'];
 
     return blocks.map((block, i) => ({
       value: block.value,
       label: labels[i],
       type: types[i],
-      icon: icons[i]
+      icon: icons[i],
     }));
   }
 
-  getConfidenceAnalysisForTests(tests: Array<Test & { stats: any }>): ConfidenceAnalysis[] {
+  getConfidenceAnalysisForTests(
+    tests: Array<Test & { stats: any }>,
+  ): ConfidenceAnalysis[] {
     return [
       {
         id: 'cien',
@@ -916,7 +1011,7 @@ export class FullStatsComponent {
         correctas: this.obtainCorrectasPorSeguridad(tests, 100),
         incorrectas: this.obtainIncorrectasPorSeguridad(tests, 100),
         noContestadas: this.obtainNoContestadasPorSeguridad(tests, 100),
-        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 100)
+        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 100),
       },
       {
         id: 'setenta-cinco',
@@ -927,7 +1022,7 @@ export class FullStatsComponent {
         correctas: this.obtainCorrectasPorSeguridad(tests, 75),
         incorrectas: this.obtainIncorrectasPorSeguridad(tests, 75),
         noContestadas: this.obtainNoContestadasPorSeguridad(tests, 75),
-        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 75)
+        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 75),
       },
       {
         id: 'cincuenta',
@@ -938,7 +1033,7 @@ export class FullStatsComponent {
         correctas: this.obtainCorrectasPorSeguridad(tests, 50),
         incorrectas: this.obtainIncorrectasPorSeguridad(tests, 50),
         noContestadas: this.obtainNoContestadasPorSeguridad(tests, 50),
-        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 50)
+        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 50),
       },
       {
         id: 'cero',
@@ -949,17 +1044,19 @@ export class FullStatsComponent {
         correctas: this.obtainCorrectasPorSeguridad(tests, 0),
         incorrectas: this.obtainIncorrectasPorSeguridad(tests, 0),
         noContestadas: this.obtainNoContestadasPorSeguridad(tests, 0),
-        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 0)
-      }
+        accuracyPercentage: this.obtainAccuracyPorSeguridad(tests, 0),
+      },
     ];
   }
 
-  getCombinedConfidenceAnalysisForTests(tests: Array<Test & { stats: any }>): ConfidenceAnalysis[] {
+  getCombinedConfidenceAnalysisForTests(
+    tests: Array<Test & { stats: any }>,
+  ): ConfidenceAnalysis[] {
     // Acumular estadísticas combinadas de todos los tests
     let combinedStats = {
       stats100: { correctas: 0, incorrectas: 0 },
       stats75: { correctas: 0, incorrectas: 0 },
-      stats50: { correctas: 0, incorrectas: 0 }
+      stats50: { correctas: 0, incorrectas: 0 },
     };
 
     let totalPreguntas = 0;
@@ -985,7 +1082,8 @@ export class FullStatsComponent {
         icon: '⭐',
         tipos: ['CIEN_POR_CIENTO'],
         stats: combinedStats.stats100,
-        calcularNota: () => this.calcular100Combinado(combinedStats.stats100, totalPreguntas)
+        calcularNota: () =>
+          this.calcular100Combinado(combinedStats.stats100, totalPreguntas),
       },
       {
         id: 'combined-100-50',
@@ -993,36 +1091,66 @@ export class FullStatsComponent {
         icon: '🎯',
         tipos: ['CIEN_POR_CIENTO', 'CINCUENTA_POR_CIENTO'],
         stats: {
-          correctas: combinedStats.stats100.correctas + combinedStats.stats50.correctas,
-          incorrectas: combinedStats.stats100.incorrectas + combinedStats.stats50.incorrectas
+          correctas:
+            combinedStats.stats100.correctas + combinedStats.stats50.correctas,
+          incorrectas:
+            combinedStats.stats100.incorrectas +
+            combinedStats.stats50.incorrectas,
         },
-        calcularNota: () => this.calcular100y50Combinado(combinedStats.stats100, combinedStats.stats50, totalPreguntas)
+        calcularNota: () =>
+          this.calcular100y50Combinado(
+            combinedStats.stats100,
+            combinedStats.stats50,
+            totalPreguntas,
+          ),
       },
       {
         id: 'combined-100-75-50',
         title: '100% + 75% + 50% Seguro',
         icon: '📈',
-        tipos: ['CIEN_POR_CIENTO', 'SETENTA_Y_CINCO_POR_CIENTO', 'CINCUENTA_POR_CIENTO'],
+        tipos: [
+          'CIEN_POR_CIENTO',
+          'SETENTA_Y_CINCO_POR_CIENTO',
+          'CINCUENTA_POR_CIENTO',
+        ],
         stats: {
-          correctas: combinedStats.stats100.correctas + combinedStats.stats75.correctas + combinedStats.stats50.correctas,
-          incorrectas: combinedStats.stats100.incorrectas + combinedStats.stats75.incorrectas + combinedStats.stats50.incorrectas
+          correctas:
+            combinedStats.stats100.correctas +
+            combinedStats.stats75.correctas +
+            combinedStats.stats50.correctas,
+          incorrectas:
+            combinedStats.stats100.incorrectas +
+            combinedStats.stats75.incorrectas +
+            combinedStats.stats50.incorrectas,
         },
-        calcularNota: () => this.calcular100y75y50Combinado(combinedStats.stats100, combinedStats.stats75, combinedStats.stats50, totalPreguntas)
-      }
+        calcularNota: () =>
+          this.calcular100y75y50Combinado(
+            combinedStats.stats100,
+            combinedStats.stats75,
+            combinedStats.stats50,
+            totalPreguntas,
+          ),
+      },
     ];
 
-    return combinations.map(combination => ({
+    return combinations.map((combination) => ({
       id: combination.id,
       title: combination.title,
       icon: combination.icon,
       score: combination.calcularNota(),
-      totalPreguntas: combination.stats.correctas + combination.stats.incorrectas,
+      totalPreguntas:
+        combination.stats.correctas + combination.stats.incorrectas,
       correctas: combination.stats.correctas,
       incorrectas: combination.stats.incorrectas,
       noContestadas: 0, // En este contexto no hay no contestadas porque son combinaciones
-      accuracyPercentage: combination.stats.correctas + combination.stats.incorrectas > 0
-        ? Math.round((combination.stats.correctas / (combination.stats.correctas + combination.stats.incorrectas)) * 100)
-        : 0,
+      accuracyPercentage:
+        combination.stats.correctas + combination.stats.incorrectas > 0
+          ? Math.round(
+              (combination.stats.correctas /
+                (combination.stats.correctas + combination.stats.incorrectas)) *
+                100,
+            )
+          : 0,
       buttonLabel: 'Ver Detalles',
       buttonDisabled: true,
     }));
@@ -1046,7 +1174,7 @@ export class FullStatsComponent {
         return this.commMap(new Date(from), new Date(to), this.temas)[
           this.expectedRole
         ][this.type];
-      })
+      }),
     );
   }
 
@@ -1068,7 +1196,7 @@ export class FullStatsComponent {
         queryParams: {
           goBack: true,
         },
-      }
+      },
     );
   }
 }

@@ -9,6 +9,7 @@
       <div class="nota-final-container mb-3">
         <div class="nota-final-chart">
           <echarts
+            [theme]="chartTheme()"
             [options]="chartOptions"
             [autoResize]="true"
             [id]="chartId"

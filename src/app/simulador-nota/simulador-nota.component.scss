@@ -54,14 +54,14 @@ h1 {
 
 .notice--error {
   border-color: #b42318;
-  background: #fff4f2;
-  color: #7a271a;
+  background: var(--campus-module-error, #fff4f2);
+  color: var(--campus-module-text, #7a271a);
 }
 
 .notice--conflict {
   border-color: #b54708;
-  background: #fffaeb;
-  color: #7a2e0e;
+  background: var(--campus-module-warning, #fffaeb);
+  color: var(--campus-module-text, #7a2e0e);
 }
 
 .actions {
@@ -93,7 +93,7 @@ h1 {
   width: 100%;
   min-height: min(78vh, 1100px);
   border: 0;
-  background: #f5f2f0;
+  background: var(--campus-module-subtle, #f5f2f0);
 }
 
 @media (max-width: 640px) {

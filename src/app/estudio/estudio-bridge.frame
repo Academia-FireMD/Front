@@ -10,6 +10,23 @@ function iniciarPuenteEstudio(config) {
       { instance: config.instance, ...message },
       config.origin,
     );
+  const colores = Object.keys(config.apariencia.colores);
+  const estiloTema = document.getElementById("estudio-campus-tema").sheet
+    .cssRules[0].style;
+  function aplicarApariencia(apariencia) {
+    if (
+      (apariencia?.tema !== "light" && apariencia?.tema !== "dark") ||
+      !colores.every((token) => {
+        const valor = apariencia.colores?.[token];
+        return typeof valor === "string" && CSS.supports("color", valor);
+      })
+    )
+      return;
+    for (const token of colores)
+      estiloTema.setProperty(token, apariencia.colores[token]);
+    document.documentElement.dataset.campusTheme = apariencia.tema;
+  }
+  aplicarApariencia(config.apariencia);
   function call(type, args) {
     return new Promise((resolve, reject) => {
       const id = ++seq;
@@ -57,6 +74,8 @@ function iniciarPuenteEstudio(config) {
       const resolve = requests.get(message.id);
       requests.delete(message.id);
       resolve?.(message);
+    } else if (message.type === "appearance") {
+      aplicarApariencia(message.apariencia);
     } else if (message.type === "retry") {
       actions?.retry();
     } else if (message.type === "flush") {
@@ -66,6 +85,7 @@ function iniciarPuenteEstudio(config) {
       );
     }
   });
+  send({ type: "appearance-ready" });
   return {
     request: (args) => call("api", args),
     read: (key) => {

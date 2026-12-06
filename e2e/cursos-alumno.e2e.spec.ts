@@ -1,3 +1,4 @@
+import { comprobarSuperficieNocturna } from './helpers/superficie-tema.helper';
 /**
  * E2E — Módulo Cursos (alumno) — QA 2026-05-21.
  *
@@ -319,6 +320,7 @@ test.describe('Cursos alumno — flujo completo', () => {
     await expect(page.getByText('Curso QA Test')).toBeVisible();
     const comprarBtn = page.getByRole('button', { name: /Comprar/i }).first();
     await expect(comprarBtn).toBeEnabled();
+    await comprobarSuperficieNocturna(page, page.locator('article.curso-card').first());
     expect(state.catalogoCount).toBeGreaterThan(0);
   });
 
@@ -711,4 +713,60 @@ test.describe('Cursos alumno — flujo completo', () => {
       )
       .toBe(true);
   });
+});
+
+test('el visor PDF de cursos cambia el papel y permite recuperar los colores originales sin recargar el documento', async ({ page, context, baseURL }) => {
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return url.origin === new URL(baseURL!).origin
+      ? route.continue()
+      : route.fulfill({ json: [] });
+  });
+  await setupAppConfigStubs(page);
+  await setupCursosAlumnoInterceptors(page, freshState());
+  let descargas = 0;
+  await page.route(/\/lecciones\/100(\?.*)?$/, (route) =>
+    route.fulfill({json:{leccion:{id:100,seccionId:10,titulo:'Documento de prueba',orden:0,tipo:'DOCUMENTO',bloques:[{id:900,leccionId:100,orden:0,tipo:'DOCUMENTO',documentoNombre:'prueba.pdf',documentoMime:'application/pdf'}]},playbackUrls:{}}}),
+  );
+  // Documento mínimo válido con offsets calculados, sin servicios externos.
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R >>',
+    '<< /Length 0 >>\nstream\n\nendstream',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((obj,i) => {
+    const offset = pdf.length;
+    pdf += `${i+1} 0 obj\n${obj}\nendobj\n`;
+    return offset;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10,'0')} 00000 n \n`).join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  await page.route('**/cursos/bloques/900/documento', (route) => {
+    descargas++;
+    return route.fulfill({contentType:'application/pdf',body:pdf});
+  });
+  await loginAsAlumno(page);
+  await page.goto(`/app/cursos/${cursoDetailFixture.slug}/leccion/100`);
+  await page.emulateMedia({colorScheme:'light'});
+  await page.getByTestId('documento-ver').click();
+  const iframe = page.getByTitle('Visor de PDF');
+  const original = page.getByRole('button',{name:'Ver colores originales'});
+  await expect(iframe).toBeVisible();
+  await expect(iframe).toHaveCSS('filter','none');
+  await expect(original).toBeHidden();
+  const src = await iframe.getAttribute('src');
+  await page.emulateMedia({colorScheme:'dark'});
+  await expect(iframe).toHaveCSS('filter','invert(1) hue-rotate(180deg) contrast(0.8)');
+  await expect(original).toBeVisible();
+  await original.click();
+  await expect(original).toHaveAttribute('aria-pressed','true');
+  await expect(iframe).toHaveCSS('filter','none');
+  await original.click();
+  await expect(iframe).toHaveCSS('filter','invert(1) hue-rotate(180deg) contrast(0.8)');
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(iframe).toHaveCSS('filter','none');
+  await expect(iframe).toHaveAttribute('src',src!);
+  expect(descargas).toBe(1);
 });

@@ -47,7 +47,7 @@
     cursor: pointer;
     padding: 0.5rem 0.9rem;
     border-radius: var(--cursos-radius-sm, 8px);
-    background: var(--cursos-brand, #bb292a);
+    background: var(--primary-color, var(--cursos-brand));
     color: #fff;
     font-size: 0.9rem;
     font-weight: 600;

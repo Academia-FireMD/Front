@@ -31,10 +31,19 @@
 
   @if (esPdf() && safePdfUrl()) {
     <div class="doc-visor" data-testid="documento-visor">
+      <button
+        type="button"
+        class="doc-visor__original p-button p-button-text"
+        [attr.aria-pressed]="coloresOriginales()"
+        (click)="coloresOriginales.set(!coloresOriginales())"
+      >
+        Ver colores originales
+      </button>
       <iframe
         [src]="safePdfUrl()"
         title="Visor de PDF"
         class="doc-visor__frame"
+        [class.doc-visor__frame--original]="coloresOriginales()"
       ></iframe>
     </div>
   }
