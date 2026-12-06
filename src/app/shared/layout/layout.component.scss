@@ -399,8 +399,13 @@
   text-overflow: ellipsis;
 }
 
-// El lector R12 ocupa el espacio disponible, respetando la franja del campus.
-:host ::ng-deep .layout-content:has(> app-estudio-workspace.visor-r12) {
+// El lector ocupa el espacio disponible, respetando la franja del campus.
+:host
+  ::ng-deep
+  .layout-content:has(
+    app-estudio-workspace.visor-r12,
+    .contenido-librillo.lector-comun
+  ) {
   // El motor calcula la hoja al abrir. Una transición desde ancho cero
   // puede guardar como progreso una hoja que el alumno no ha leído.
   transition: none;
