@@ -1,20 +1,38 @@
 @let vista = seleccion();
 @let tema = vista.tema;
+@let muestraPractica =
+  practicaDisponible() || (previaAdmin() && lectorPdfActivo());
 
-<header class="cabecera" aria-labelledby="titulo-temario">
-  @if (!esBiblioteca()) {
+<header
+  class="cabecera"
+  [class.cabecera-estudio]="!esBiblioteca() && lectorPdfActivo()"
+  [class.cabecera-r12]="!esBiblioteca() && lectorR12Activo()"
+  aria-labelledby="titulo-temario"
+>
+  @if (!esBiblioteca() && lectorPdfActivo()) {
+    <img class="marca-estudio" src="/white_logo.png" alt="Técnika Fire" />
+  }
+  @if (!esBiblioteca() && !lectorR12Activo()) {
     <button
       pButton
       type="button"
       class="p-button-text volver-biblioteca"
-      aria-label="Volver a Mis documentos"
+      [attr.aria-label]="
+        previaAdmin() ? 'Volver a Documentación' : 'Volver a Mis documentos'
+      "
       (click)="volverABiblioteca()"
     >
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      Mis documentos
+      <span>{{ previaAdmin() ? "Documentación" : "Mis documentos" }}</span>
     </button>
   }
-  <h1 #tituloTemario id="titulo-temario" class="titulo-temario" tabindex="-1">
+  <h1
+    #tituloTemario
+    id="titulo-temario"
+    class="titulo-temario"
+    [class.sr-only]="!esBiblioteca() && lectorR12Activo()"
+    tabindex="-1"
+  >
     @if (esBiblioteca()) {
       <i class="pi pi-book" aria-hidden="true"></i>
       Mis documentos
@@ -22,6 +40,101 @@
       {{ tituloLectura() }}
     }
   </h1>
+  @if (
+    !esBiblioteca() &&
+    !lectorR12Activo() &&
+    tema &&
+    librillosActivos() &&
+    vista.documento?.librillo?.edicion === "R12"
+  ) {
+    <a
+      pButton
+      [id]="'librillo-edicion-' + vista.documento?.id"
+      class="p-button-sm p-button-outlined accion-edicion accion-edicion-cabecera"
+      aria-label="Abrir edición interactiva"
+      [routerLink]="[]"
+      [queryParams]="{
+        tema: tema.id,
+        doc: vista.documento?.id,
+        vista: 'librillo',
+        pagina: null,
+        referencia: null,
+      }"
+      queryParamsHandling="merge"
+      ><i class="pi pi-book" aria-hidden="true"></i
+      ><span>Edición interactiva</span></a
+    >
+  } @else if (
+    !esBiblioteca() &&
+    !lectorR12Activo() &&
+    tema &&
+    !previaAdmin() &&
+    librillosActivos() &&
+    vista.documento?.isDownloadable &&
+    vista.documento?.librillo
+  ) {
+    <a
+      pButton
+      [id]="'librillo-edicion-' + vista.documento?.id"
+      class="p-button-sm p-button-outlined accion-edicion accion-edicion-cabecera"
+      aria-label="Abrir edición interactiva"
+      [routerLink]="['/app/documentacion/alumno/librillo', vista.documento?.id]"
+      [queryParams]="{
+        tema: tema.id,
+        desde: origenBiblioteca,
+        vista: 'librillo',
+        original: lectorPdfActivo() ? 'pdf' : null,
+      }"
+      [state]="estadoRetornoBiblioteca()"
+      ><i class="pi pi-book" aria-hidden="true"></i
+      ><span>Edición interactiva</span></a
+    >
+  }
+  @if (!esBiblioteca() && lectorR12Activo()) {
+    <details class="salida-r12">
+      <summary
+        aria-label="Opciones de navegación del librillo"
+        title="Opciones de navegación del librillo"
+      >
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      </summary>
+      <div class="acciones-r12">
+        @if (previaAdmin()) {
+          <span class="indicador-previa-admin"
+            >Vista previa administrativa</span
+          >
+        }
+        <button
+          type="button"
+          class="volver-r12"
+          [attr.aria-label]="
+            previaAdmin() ? 'Volver a Documentación' : 'Volver a Mis documentos'
+          "
+          (click)="volverABiblioteca()"
+        >
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+          {{ previaAdmin() ? "Documentación" : "Mis documentos" }}
+        </button>
+        @if (pdfOriginalDisponible() && tema) {
+          <a
+            [routerLink]="[]"
+            [queryParams]="{
+              tema: tema.id,
+              doc: vista.documento?.id,
+              vista: 'pdf',
+              pagina: null,
+              referencia: null,
+            }"
+            queryParamsHandling="merge"
+          >
+            <i class="pi pi-file-pdf" aria-hidden="true"></i> Abrir PDF original
+          </a>
+        }
+      </div>
+    </details>
+  } @else if (!esBiblioteca() && previaAdmin()) {
+    <span class="indicador-previa-admin">Vista previa administrativa</span>
+  }
 </header>
 
 @if (esBiblioteca()) {
@@ -297,181 +410,179 @@
   <section class="panel-lectura" aria-labelledby="titulo-temario">
     @if (tema) {
       @for (recurso of recursosMontados(); track recurso) {
-        @if (
-          librillosActivos() &&
-          (vista.documento?.isDownloadable ||
-            vista.documento?.librillo?.edicion === "R12") &&
-          vista.documento?.librillo
-        ) {
-          <a
-            pButton
-            [id]="'librillo-edicion-' + vista.documento?.id"
-            class="p-button-sm p-button-outlined accion-edicion"
-            [routerLink]="[
-              '/app/documentacion/alumno/librillo',
-              vista.documento?.id,
-            ]"
-            [queryParams]="{
-              tema: tema.id,
-              desde: origenBiblioteca,
-              vista: 'librillo',
-              original: lectorPdfActivo() ? 'pdf' : null,
-            }"
-            [state]="estadoRetornoBiblioteca()"
-            >Abrir edición interactiva</a
-          >
-        }
-        @if (!practicaDisponible() && parametrosPractica(); as parametros) {
-          <div class="practica" aria-label="Práctica del tema en el campus">
-            @if (testActivo()) {
-              <a
-                pButton
-                class="p-button-sm p-button-outlined"
-                routerLink="/app/test/alumno/realizar-test"
-                [queryParams]="parametros"
-              >
-                <i class="pi pi-list" aria-hidden="true"></i>
-                <span>Hacer test</span>
-              </a>
-            }
-            @if (flashcardsActivas()) {
-              <a
-                pButton
-                class="p-button-sm"
-                routerLink="/app/test/alumno/realizar-flash-cards-test"
-                [queryParams]="parametros"
-              >
-                <i class="pi pi-clone" aria-hidden="true"></i>
-                <span>Repasar flashcards</span>
-              </a>
-            }
-          </div>
-        }
-        @if (practicaDisponible() && lectorPdfActivo()) {
-          <nav
-            class="pestanas-librillo navegacion-movil"
-            aria-label="Vista del Temario"
-          >
-            <button
-              #tabLectura
-              type="button"
-              class="pestana-movil"
-              [attr.aria-pressed]="pestana() === 'lectura'"
-              aria-controls="librillo-lectura"
-              (click)="pestana.set('lectura')"
-            >
-              Lectura
-            </button>
-            <button
-              type="button"
-              class="pestana-movil"
-              [attr.aria-pressed]="pestana() === 'practica'"
-              aria-controls="librillo-practica"
-              (click)="pestana.set('practica')"
-            >
-              Práctica
-            </button>
-            <button
-              type="button"
-              [attr.aria-pressed]="pestana() === 'anotaciones'"
-              aria-controls="librillo-lectura"
-              (click)="
-                pestana.set(
-                  pestana() === 'anotaciones' ? 'lectura' : 'anotaciones'
-                )
-              "
-            >
-              Anotaciones
-            </button>
-          </nav>
-        }
-
-        @if (panelPractica()?.regreso(); as regreso) {
-          <div class="regreso-practica">
-            <button
-              #botonRegreso
-              pButton
-              type="button"
-              class="p-button-outlined p-button-sm"
-              (click)="volverAPractica()"
-            >
-              <i class="pi pi-arrow-left" aria-hidden="true"></i>
-              {{ regreso }}
-            </button>
-            @if (errorReferencia()) {
-              <span role="alert">No se pudo abrir el fragmento.</span>
-            }
-          </div>
-        }
-
-        <div
-          class="contenido-librillo"
-          [class.con-pdf-y-practica]="practicaDisponible() && lectorPdfActivo()"
-          [class.con-practica]="practicaDisponible()"
-          [class.pestana-practica]="pestana() === 'practica'"
-          [class.pestana-anotaciones]="pestana() === 'anotaciones'"
-        >
-          <div id="librillo-lectura" class="lectura-librillo">
-            @if (arbolCargando()) {
-              <p class="aviso" role="status">Cargando documentos…</p>
-            } @else if (vista.documentoInaccesible && arbolDisponible()) {
-              <p class="aviso" role="alert">
-                Este documento no está disponible en el tema seleccionado.
-              </p>
-            } @else if (vista.documento) {
-              @for (documento of [vista.documento]; track documento.id) {
-                @if (
-                  !documento.isDownloadable &&
-                  !(librillosActivos() && documento.librillo?.edicion === "R12")
-                ) {
-                  <p class="aviso">
-                    Tu suscripción permite consultar el tema. Este documento
-                    está bloqueado.
-                  </p>
-                } @else if (lectorPdfActivo()) {
-                  <app-previa-librillos-pdf
-                    [documento]="documento"
-                    [attr.data-practica-disponible]="
-                      practicaDisponible() ? true : null
-                    "
-                  />
-                } @else if (documento.isDownloadable) {
-                  <div class="aviso">
-                    <p>
-                      {{ documento.identificador }} está disponible para
-                      descargar.
-                    </p>
-                  </div>
-                } @else {
-                  <p class="aviso">
-                    Este documento está disponible en su edición interactiva.
-                  </p>
-                }
+        @if (lectorR12Activo() && vista.documento; as documentoR12) {
+          <app-estudio-workspace
+            class="librillo-r12-integrado"
+            [documentoIntegrado]="documentoR12.id"
+            [previaAdmin]="previaAdmin()"
+            [tituloIntegrado]="documentoR12.librillo?.titulo"
+          />
+        } @else {
+          @if (!practicaDisponible() && parametrosPractica(); as parametros) {
+            <div class="practica" aria-label="Práctica del tema en el campus">
+              @if (testActivo()) {
+                <a
+                  pButton
+                  class="p-button-sm p-button-outlined"
+                  routerLink="/app/test/alumno/realizar-test"
+                  [queryParams]="parametros"
+                >
+                  <i class="pi pi-list" aria-hidden="true"></i>
+                  <span>Hacer test</span>
+                </a>
               }
-            } @else if (arbolDisponible()) {
-              <p class="aviso" role="status">
-                Este tema todavía no tiene un PDF disponible.
-              </p>
+              @if (flashcardsActivas()) {
+                <a
+                  pButton
+                  class="p-button-sm"
+                  routerLink="/app/test/alumno/realizar-flash-cards-test"
+                  [queryParams]="parametros"
+                >
+                  <i class="pi pi-clone" aria-hidden="true"></i>
+                  <span>Repasar flashcards</span>
+                </a>
+              }
+            </div>
+          }
+          @if (panelPractica()?.regreso(); as regreso) {
+            <div class="regreso-practica">
+              <button
+                #botonRegreso
+                pButton
+                type="button"
+                class="p-button-outlined p-button-sm"
+                (click)="volverAPractica()"
+              >
+                <i class="pi pi-arrow-left" aria-hidden="true"></i>
+                {{ regreso }}
+              </button>
+              @if (errorReferencia()) {
+                <span role="alert">No se pudo abrir el fragmento.</span>
+              }
+            </div>
+          }
+
+          <div
+            class="contenido-librillo"
+            [class.lector-comun]="lectorPdfActivo()"
+            [class.con-pdf-y-practica]="muestraPractica && lectorPdfActivo()"
+            [class.con-practica]="muestraPractica"
+            [class.pestana-practica]="pestana() === 'practica'"
+            [class.pestana-anotaciones]="pestana() === 'anotaciones'"
+          >
+            <div id="librillo-lectura" class="lectura-librillo">
+              @if (arbolCargando()) {
+                <p class="aviso" role="status">Cargando documentos…</p>
+              } @else if (vista.documentoInaccesible && arbolDisponible()) {
+                <p class="aviso" role="alert">
+                  Este documento no está disponible en el tema seleccionado.
+                </p>
+              } @else if (vista.documento) {
+                @for (documento of [vista.documento]; track documento.id) {
+                  @if (
+                    !previaAdmin() &&
+                    !documento.isDownloadable &&
+                    !(
+                      librillosActivos() &&
+                      documento.librillo?.edicion === "R12"
+                    )
+                  ) {
+                    <p class="aviso">
+                      Tu suscripción permite consultar el tema. Este documento
+                      está bloqueado.
+                    </p>
+                  } @else if (lectorPdfActivo()) {
+                    <app-previa-librillos-pdf
+                      [documento]="documento"
+                      [vistaLibrillo]="true"
+                      [previaAdmin]="previaAdmin()"
+                      [attr.data-practica-disponible]="
+                        muestraPractica ? true : null
+                      "
+                    />
+                  } @else if (documento.isDownloadable) {
+                    <div class="aviso">
+                      <p>
+                        {{ documento.identificador }} está disponible para
+                        descargar.
+                      </p>
+                    </div>
+                  } @else {
+                    <p class="aviso">
+                      Este documento está disponible en su edición interactiva.
+                    </p>
+                  }
+                }
+              } @else if (arbolDisponible()) {
+                <p class="aviso" role="status">
+                  Este tema todavía no tiene un PDF disponible.
+                </p>
+              }
+            </div>
+            @if (muestraPractica) {
+              <app-librillo-practica
+                id="librillo-practica"
+                [temaId]="tema.id"
+                [vistaLibrillo]="lectorPdfActivo()"
+                [previaAdmin]="previaAdmin()"
+                [temas]="temasDePractica()"
+                [documentoId]="
+                  vista.documento?.isDownloadable
+                    ? vista.documento?.id
+                    : undefined
+                "
+                [pdf]="contextoPractica()"
+                [testActivo]="previaAdmin() || testActivo()"
+                [flashcardsActivas]="previaAdmin() || flashcardsActivas()"
+                (verEnTexto)="verEnTexto($event)"
+                (enfocarLectura)="enfocarLectura()"
+              />
             }
           </div>
-          @if (practicaDisponible()) {
-            <app-librillo-practica
-              id="librillo-practica"
-              [temaId]="tema.id"
-              [temas]="temasDePractica()"
-              [documentoId]="
-                vista.documento?.isDownloadable
-                  ? vista.documento?.id
-                  : undefined
-              "
-              [pdf]="contextoPractica()"
-              [testActivo]="testActivo()"
-              [flashcardsActivas]="flashcardsActivas()"
-              (verEnTexto)="verEnTexto($event)"
-              (enfocarLectura)="enfocarLectura()"
-            />
+          @if (lectorPdfActivo()) {
+            <nav
+              class="pestanas-librillo navegacion-movil"
+              aria-label="Vista del Temario"
+            >
+              @if (muestraPractica) {
+                <button
+                  type="button"
+                  class="pestana-movil pestana-test"
+                  aria-label="Práctica"
+                  [attr.aria-pressed]="pestana() === 'practica'"
+                  aria-controls="librillo-practica"
+                  (click)="pestana.set('practica')"
+                >
+                  Test y datos
+                </button>
+              }
+              <button
+                #tabLectura
+                type="button"
+                class="pestana-movil"
+                aria-label="Lectura"
+                [attr.aria-pressed]="pestana() === 'lectura'"
+                aria-controls="librillo-lectura"
+                (click)="pestana.set('lectura')"
+              >
+                Texto
+              </button>
+              <button
+                type="button"
+                aria-label="Anotaciones"
+                [attr.aria-pressed]="pestana() === 'anotaciones'"
+                aria-controls="librillo-lectura"
+                (click)="
+                  pestana.set(
+                    pestana() === 'anotaciones' ? 'lectura' : 'anotaciones'
+                  )
+                "
+              >
+                {{ muestraPractica ? "Tarjetas y notas" : "Anotaciones" }}
+              </button>
+            </nav>
           }
-        </div>
+        }
       }
     }
   </section>

@@ -34,7 +34,9 @@ import { TabViewModule } from 'primeng/tabview';
 import {
   Subject,
   catchError,
+  distinctUntilChanged,
   firstValueFrom,
+  forkJoin,
   map,
   of,
   scan,
@@ -42,9 +44,13 @@ import {
   switchMap,
   timeout,
 } from 'rxjs';
+import { PreguntasService } from '../../services/preguntas.service';
 import { FlashcardDataService } from '../../services/flashcards.service';
 import { TestModule } from '../../test/test.module';
-import { ContextoPdfLibrillo } from './librillo-contexto-pdf.service';
+import {
+  ContextoPdfLibrillo,
+  LibrilloContextoPdfService,
+} from './librillo-contexto-pdf.service';
 import {
   AlcancePracticaLibrillo,
   ConfiguracionPracticaLibrillo,
@@ -177,6 +183,8 @@ function mismaPagina(
 })
 export class LibrilloPracticaComponent {
   readonly temaId = input.required<number>();
+  readonly previaAdmin = input(false);
+  readonly vistaLibrillo = input(false);
   readonly documentoId = input<number>();
   readonly temas = input<readonly Pick<TemaLibrillo, 'id' | 'etiqueta'>[]>([]);
   readonly pdf = input<ContextoPdfLibrillo | null>(null);
@@ -186,6 +194,10 @@ export class LibrilloPracticaComponent {
   readonly enfocarLectura = output<void>();
 
   private readonly api = inject(LibrilloPracticaService);
+  private readonly contextoPdf = inject(LibrilloContextoPdfService, {
+    optional: true,
+  });
+  private readonly preguntas = inject(PreguntasService);
   private readonly flashcards = inject(FlashcardDataService);
   private readonly documento = inject(DOCUMENT);
   private readonly destruir = inject(DestroyRef);
@@ -207,31 +219,38 @@ export class LibrilloPracticaComponent {
     foco: HTMLElement | null;
     scroll: number;
   } | null = null;
-  private focoAlCerrar: 'inicio' | 'historial' = 'inicio';
+  private focoAlCerrar: 'inicio' | 'historial' | 'tarjetas' = 'inicio';
+  private readonly botonTarjetas =
+    viewChild<ElementRef<HTMLButtonElement>>('botonTarjetas');
 
   private readonly consulta = computed(() => ({
     temaId: this.temaId(),
     pdf: this.pdf(),
+    previaAdmin: this.previaAdmin(),
   }));
 
   readonly estado = toSignal(
     toObservable(this.consulta).pipe(
-      switchMap(({ temaId, pdf }) =>
-        this.refrescar.pipe(
-          startWith(undefined),
-          switchMap(() =>
-            this.api.resumen(temaId, pdf).pipe(
-              map(
-                (datos): EstadoResumen => ({
-                  tipo: 'disponible',
-                  resumen: { temaId, pdf, datos },
-                }),
+      switchMap(({ temaId, pdf, previaAdmin }) =>
+        previaAdmin
+          ? of({ tipo: 'disponible', resumen: null } as const)
+          : this.refrescar.pipe(
+              startWith(undefined),
+              switchMap(() =>
+                this.api.resumen(temaId, pdf).pipe(
+                  map(
+                    (datos): EstadoResumen => ({
+                      tipo: 'disponible',
+                      resumen: { temaId, pdf, datos },
+                    }),
+                  ),
+                  catchError(() =>
+                    of({ tipo: 'error', resumen: null } as const),
+                  ),
+                  startWith({ tipo: 'cargando', resumen: null } as const),
+                ),
               ),
-              catchError(() => of({ tipo: 'error', resumen: null } as const)),
-              startWith({ tipo: 'cargando', resumen: null } as const),
             ),
-          ),
-        ),
       ),
       scan(
         (anterior, actual): EstadoResumen => ({
@@ -243,6 +262,7 @@ export class LibrilloPracticaComponent {
     { initialValue: { tipo: 'cargando', resumen: null } as const },
   );
   private readonly resumenDelTema = computed(() => {
+    if (this.previaAdmin()) return null;
     const resumen = this.estado().resumen;
     return resumen?.temaId === this.temaId() ? resumen : null;
   });
@@ -264,6 +284,7 @@ export class LibrilloPracticaComponent {
   });
 
   readonly intentoActual = computed(() => {
+    if (this.previaAdmin()) return null;
     const intento = this.intento();
     return intento?.origenLibrillo.temaId === this.temaId() &&
       this.tipos().includes(intento.tipo)
@@ -334,9 +355,10 @@ export class LibrilloPracticaComponent {
   });
   readonly dialogoVisible = computed(
     () =>
-      !!this.conflictoActual() ||
-      (!this.suspendida() &&
-        (!!this.intentoActual() || this.vista() === 'historial')),
+      !this.previaAdmin() &&
+      (!!this.conflictoActual() ||
+        (!this.suspendida() &&
+          (!!this.intentoActual() || this.vista() === 'historial'))),
   );
   readonly tituloDialogo = computed(() => {
     if (this.conflictoActual()) return 'Sesión pendiente';
@@ -371,7 +393,7 @@ export class LibrilloPracticaComponent {
 
   readonly tipoElegido = signal<TipoPracticaLibrillo>('test');
   readonly modo = signal<ModoPracticaLibrillo>('practica');
-  readonly alcance = signal<AlcancePracticaLibrillo>('tema');
+  readonly alcance = signal<AlcancePracticaLibrillo | null>(null);
   readonly repaso = signal<RepasoLibrillo>('todo');
   readonly repasoActual = computed(() =>
     this.tipo() === 'flashcards' && this.repaso() === 'dudas'
@@ -406,7 +428,11 @@ export class LibrilloPracticaComponent {
     );
   });
   readonly alcanceActual = computed(() =>
-    this.alcance() === 'pagina' && this.pdf() ? 'pagina' : 'tema',
+    (this.alcance() ??
+      (this.vistaLibrillo() ? this.alcancePanel(this.tipo()) : 'tema')) ===
+      'pagina' && this.pdf()
+      ? 'pagina'
+      : 'tema',
   );
   readonly disponibles = computed(() =>
     this.alcanceActual() === 'pagina'
@@ -414,7 +440,138 @@ export class LibrilloPracticaComponent {
       : this.disponiblesTema(),
   );
 
+  // El listado administrativo es una consulta del banco académico, no una
+  // sesión de alumno. Se excluye expresamente el material privado y de examen.
+  private readonly consultaAdmin = computed(() => {
+    const activa = this.previaAdmin();
+    const pdf = activa ? this.pdf() : null;
+    const publicado = activa ? this.contextoPdf?.referenciasAdmin() : null;
+    const referencias =
+      pdf && publicado?.doc === pdf.doc && publicado.revision === pdf.revision
+        ? publicado.referencias.filter((ref) => ref.pagina === pdf.pagina)
+        : [];
+    return {
+      activa,
+      temaId: this.temaId(),
+      test: this.testActivo(),
+      tarjetas: this.flashcardsActivas(),
+      preguntaIds: referencias.flatMap((ref) =>
+        ref.tipo === 'PREGUNTA' && ref.preguntaId ? [ref.preguntaId] : [],
+      ),
+      tarjetaIds: referencias.flatMap((ref) =>
+        ref.tipo === 'TARJETA' && ref.flashcardId ? [ref.flashcardId] : [],
+      ),
+    };
+  });
+  readonly bancoAdmin = toSignal(
+    toObservable(this.consultaAdmin).pipe(
+      distinctUntilChanged(
+        (a, b) =>
+          a.activa === b.activa &&
+          a.temaId === b.temaId &&
+          a.test === b.test &&
+          a.tarjetas === b.tarjetas &&
+          a.preguntaIds.join(',') === b.preguntaIds.join(',') &&
+          a.tarjetaIds.join(',') === b.tarjetaIds.join(','),
+      ),
+      switchMap(
+        ({ activa, temaId, test, tarjetas, preguntaIds, tarjetaIds }) => {
+          if (!activa) return of(null);
+          const filtro = (ids: number[]) => ({
+            take: 1,
+            skip: 0,
+            searchTerm: '',
+            where: {
+              temaId,
+              ...(ids.length ? { id: { in: ids } } : {}),
+              OR: [
+                { createdBy: { rol: { not: 'ALUMNO' } } },
+                { createdBy: null },
+              ],
+            },
+          });
+          return forkJoin({
+            temaId: of(temaId),
+            preguntasPagina: of(preguntaIds.length > 0),
+            tarjetasPagina: of(tarjetaIds.length > 0),
+            preguntas: test
+              ? this.preguntas.getPreguntas$(filtro(preguntaIds)).pipe(
+                  timeout(15000),
+                  catchError(() => of(null)),
+                )
+              : of(null),
+            tarjetas: tarjetas
+              ? this.flashcards.getFlashcards$(filtro(tarjetaIds)).pipe(
+                  timeout(15000),
+                  catchError(() => of(null)),
+                )
+              : of(null),
+          }).pipe(startWith(null));
+        },
+      ),
+    ),
+    { initialValue: null },
+  );
+  readonly muestraAdmin = computed(() => {
+    const banco = this.bancoAdmin();
+    if (banco?.temaId !== this.temaId() || !this.previaAdmin()) return null;
+    return {
+      preguntas: banco.preguntas,
+      tarjetas: banco.tarjetas,
+      preguntasPagina: banco.preguntasPagina,
+      tarjetasPagina: banco.tarjetasPagina,
+      pregunta: banco.preguntas?.data.find(
+        (item) => item.temaId === banco.temaId,
+      ),
+      tarjeta: banco.tarjetas?.data.find(
+        (item) => item.temaId === banco.temaId,
+      ),
+    };
+  });
+  readonly solucionAdminVisible = signal(false);
+
+  dificultadEstudio(dificultad: string) {
+    switch (dificultad) {
+      case 'BASICO':
+        return 'Fácil';
+      case 'INTERMEDIO':
+        return 'Media';
+      case 'DIFICIL':
+        return 'Difícil';
+      default:
+        return dificultad.replaceAll('_', ' ');
+    }
+  }
+
+  cantidadPanel(tipo: TipoPracticaLibrillo) {
+    const datos = this.resumen();
+    return (
+      (tipo === 'test' ? datos?.testPagina : datos?.flashcardsPagina) ||
+      datos?.[tipo] ||
+      0
+    );
+  }
+
+  alcancePanel(tipo: TipoPracticaLibrillo): AlcancePracticaLibrillo {
+    const datos = this.resumen();
+    return this.pdf() &&
+      (tipo === 'test' ? datos?.testPagina : datos?.flashcardsPagina)
+      ? 'pagina'
+      : 'tema';
+  }
+
+  iniciarTarjetas() {
+    return this.iniciar('flashcards');
+  }
+
   constructor() {
+    effect(
+      () => {
+        this.bancoAdmin();
+        this.solucionAdminVisible.set(false);
+      },
+      { allowSignalWrites: true },
+    );
     effect(
       () => {
         const solicitud = this.solicitud();
@@ -432,15 +589,27 @@ export class LibrilloPracticaComponent {
     this.refrescar.next();
   }
 
-  iniciar() {
-    if (this.ocupado() || !this.disponibles() || this.dialogoVisible()) return;
+  iniciar(tipoPanel?: TipoPracticaLibrillo) {
+    const disponibles = tipoPanel
+      ? this.cantidadPanel(tipoPanel)
+      : this.disponibles();
+    if (
+      this.previaAdmin() ||
+      this.ocupado() ||
+      !disponibles ||
+      this.dialogoVisible()
+    )
+      return;
 
-    const tipo = this.tipo();
-    const alcance = this.alcanceActual();
+    const tipo = tipoPanel ?? this.tipo();
+    if (!this.tipos().includes(tipo)) return;
+    const alcance = tipoPanel
+      ? this.alcancePanel(tipoPanel)
+      : this.alcanceActual();
     const pdf = this.pdf();
     const modo = tipo === 'test' ? this.modo() : 'practica';
     const cantidad = this.cantidad();
-    this.focoAlCerrar = 'inicio';
+    this.focoAlCerrar = tipoPanel === 'flashcards' ? 'tarjetas' : 'inicio';
     return this.enviarInicio({
       temaId: this.temaId(),
       documentoId: this.documentoId(),
@@ -448,8 +617,8 @@ export class LibrilloPracticaComponent {
       configuracion: {
         modo,
         alcance,
-        repaso: this.repasoActual(),
-        cantidad: cantidad === 0 ? 0 : Math.min(cantidad, this.disponibles()),
+        repaso: tipoPanel ? 'todo' : this.repasoActual(),
+        cantidad: cantidad === 0 ? 0 : Math.min(cantidad, disponibles),
         ...(pdf && alcance === 'pagina' ? pdf : {}),
         ...(modo === 'simulacro'
           ? {
@@ -474,6 +643,7 @@ export class LibrilloPracticaComponent {
     configuracion,
   }: SolicitudInicio) {
     return (
+      !this.previaAdmin() &&
       temaId === this.temaId() &&
       documentoId === this.documentoId() &&
       this.tipos().includes(tipo) &&
@@ -643,7 +813,7 @@ export class LibrilloPracticaComponent {
   }
 
   abrirHistorial() {
-    if (this.ocupado() || this.dialogoVisible()) return;
+    if (this.previaAdmin() || this.ocupado() || this.dialogoVisible()) return;
     this.limpiarVentana();
     this.focoAlCerrar = 'historial';
     this.errorAccion.set('');
@@ -665,7 +835,12 @@ export class LibrilloPracticaComponent {
     filtro: TipoPracticaLibrillo,
     cursor: number | null = null,
   ) {
-    if (this.vista() !== 'historial' || !this.tipos().includes(filtro)) return;
+    if (
+      this.previaAdmin() ||
+      this.vista() !== 'historial' ||
+      !this.tipos().includes(filtro)
+    )
+      return;
     const temaId = this.temaId();
     const anterior = this.historial();
     const carga: EstadoHistorial = {
@@ -758,7 +933,9 @@ export class LibrilloPracticaComponent {
     const boton = (
       this.focoAlCerrar === 'historial'
         ? this.botonHistorial()
-        : this.botonInicio()
+        : this.focoAlCerrar === 'tarjetas'
+          ? this.botonTarjetas()
+          : this.botonInicio()
     )?.nativeElement;
     if (!this.regreso() && boton?.getClientRects().length) {
       boton.focus({ preventScroll: true });

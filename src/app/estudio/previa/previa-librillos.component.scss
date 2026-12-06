@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -477,5 +478,254 @@
 @media (max-width: 1024px) {
   .navegacion-movil {
     display: flex;
+  }
+}
+
+// El lector común conserva el campus y deja al PDF su superficie real.
+// Las dos columnas laterales tienen la misma medida; el centro es el flexible.
+.cabecera-estudio {
+  gap: 0.65rem;
+  min-height: 3.875rem;
+  padding: 0.4rem 0.9rem;
+  color: #fff;
+  background: #151515;
+  border-bottom: 3px solid #bd2327;
+  .marca-estudio {
+    width: 7rem;
+    height: auto;
+    object-fit: contain;
+    flex: none;
+  }
+  .volver-biblioteca {
+    color: #fff;
+    border: 1px solid #353535;
+    border-radius: 0.25rem;
+  }
+  .accion-edicion-cabecera {
+    align-self: center;
+    min-height: 38px;
+    margin: 0;
+    gap: 0.4rem;
+    border: 1px solid #666;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: #fff;
+  }
+  .titulo-temario {
+    flex: 1 1 10rem;
+    min-width: 0;
+    color: #fff;
+    font-size: 1.15rem;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+  }
+}
+.indicador-previa-admin {
+  color: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.cabecera-r12 {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  .salida-r12 {
+    position: relative;
+  }
+  .salida-r12 > summary {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #666;
+    border-radius: 4px;
+    background: #222;
+    color: #fff;
+    cursor: pointer;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+  .acciones-r12 {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    width: min(240px, calc(100vw - 32px));
+    display: grid;
+    gap: 0.35rem;
+    background: var(--surface-card);
+    color: var(--text-color);
+    padding: 0.5rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--surface-border);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 20%);
+    .indicador-previa-admin {
+      color: var(--text-color-secondary);
+      padding: 0.45rem;
+    }
+    button,
+    a {
+      display: flex;
+      align-items: center;
+      text-align: left;
+      gap: 0.55rem;
+      min-height: 44px;
+      padding: 0.55rem;
+      border: 0;
+      border-radius: 0.3rem;
+      background: var(--surface-card);
+      color: var(--text-color);
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      &:hover {
+        background: var(--surface-ground);
+      }
+    }
+  }
+}
+.librillo-r12-integrado {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.contenido-librillo.lector-comun {
+  --ancho-panel-estudio: clamp(13.5rem, 22vw, 20rem);
+  --alto-tarjetas-estudio: 48%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  &.con-pdf-y-practica {
+    display: grid;
+    grid-template-columns: var(--ancho-panel-estudio) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    .lectura-librillo {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    app-librillo-practica {
+      grid-row: 1;
+      grid-column: 1;
+      min-width: 0;
+      width: 100%;
+      height: 100%;
+      align-self: stretch;
+      border-left: 0;
+      border-right: 1px solid var(--surface-border);
+      background: var(--surface-ground);
+      display: block;
+    }
+    &.pestana-anotaciones {
+      --alto-tarjetas-estudio: 0%;
+    }
+  }
+}
+.pestanas-librillo.navegacion-movil {
+  padding: 0;
+  gap: 0;
+  background: #151515;
+  border-bottom: 0;
+  button {
+    flex: 1;
+    color: #d0c8be;
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    border: 0;
+    border-radius: 0;
+    min-height: 46px;
+    padding-inline: 0.25rem;
+    letter-spacing: 0.055em;
+    box-shadow: inset 0 3px 0 transparent;
+    &[aria-pressed="true"] {
+      color: #fff;
+      background: #151515;
+      box-shadow: inset 0 3px 0 #bd2327;
+    }
+  }
+}
+@media (max-width: 1024px) {
+  .contenido-librillo.lector-comun {
+    --ancho-panel-estudio: 100%;
+    --alto-tarjetas-estudio: 45%;
+    &.con-pdf-y-practica {
+      grid-template-columns: minmax(0, 1fr);
+      .lectura-librillo {
+        grid-column: 1;
+      }
+      app-librillo-practica {
+        display: none;
+        border: 0;
+      }
+      &.pestana-practica {
+        .lectura-librillo {
+          display: none;
+        }
+        app-librillo-practica {
+          display: block;
+        }
+      }
+      &.pestana-anotaciones {
+        --alto-tarjetas-estudio: 43%;
+        app-librillo-practica {
+          display: block;
+          position: static;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+          pointer-events: none;
+          background: transparent;
+        }
+      }
+    }
+  }
+}
+@media (max-width: 600px) {
+  .cabecera-estudio {
+    padding-inline: 0.45rem;
+    gap: 0.45rem;
+    .accion-edicion-cabecera span {
+      display: none;
+    }
+    .accion-edicion-cabecera {
+      min-width: 44px;
+      justify-content: center;
+    }
+    .marca-estudio {
+      width: 4rem;
+    }
+    .volver-biblioteca span {
+      display: none;
+    }
+    .volver-biblioteca {
+      min-width: 44px;
+      justify-content: center;
+    }
+    .titulo-temario {
+      font-size: 0.9rem;
+      flex-basis: 5rem;
+    }
+    .indicador-previa-admin {
+      flex-basis: 100%;
+    }
+  }
+  .pestanas-librillo.navegacion-movil button {
+    font-size: 0.72rem;
+    letter-spacing: 0.01em;
   }
 }

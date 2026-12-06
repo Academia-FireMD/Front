@@ -2,9 +2,11 @@
   class="fotograma-pdf"
   [class.ver-notas]="vistaAnotaciones()"
   [class.editor-pdf]="editor()"
+  [class.lector-comun-pdf]="vistaLibrillo()"
+  [class.previa-admin-pdf]="previaAdmin()"
   [class.colores-originales]="coloresOriginales()"
 >
-  @if (!editor()) {
+  @if (!editor() && !vistaLibrillo()) {
     <nav class="pestanas-pdf" aria-label="Vista del documento">
       <button
         type="button"
@@ -53,7 +55,25 @@
         <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
       @if (total()) {
-        <span data-testid="pagina-librillo" aria-live="polite"
+        @if (vistaLibrillo()) {
+          <select
+            aria-label="Ir a página"
+            class="selector-pagina-pdf"
+            [value]="pagina()"
+            (change)="irAPagina(+$any($event.target).value)"
+            [disabled]="cargando()"
+          >
+            @for (numero of paginas(); track numero) {
+              <option [value]="numero">
+                Página {{ numero }} de {{ total() }}
+              </option>
+            }
+          </select>
+        }
+        <span
+          [class.sr-only]="vistaLibrillo()"
+          data-testid="pagina-librillo"
+          aria-live="polite"
           >Página {{ pagina() }} de {{ total() }}</span
         >
       }
@@ -67,7 +87,10 @@
       >
         <i class="pi pi-chevron-right" aria-hidden="true"></i>
       </button>
-      @if (edicion()) {
+      @if (vistaLibrillo() && !previaAdmin()) {
+        <app-appearance-toggle />
+      }
+      @if (edicion() || vistaLibrillo()) {
         <div class="herramientas-pdf">
           <button
             pButton
@@ -107,7 +130,7 @@
           >
             <i class="pi pi-refresh" aria-hidden="true"></i>
           </button>
-          @if (!soloLecturaEditorial()) {
+          @if (edicion() && !soloLecturaEditorial()) {
             <button
               pButton
               type="button"
@@ -124,9 +147,12 @@
               (click)="activarHerramienta('area')"
             >
               <i class="pi pi-stop" aria-hidden="true"></i>
+              @if (vistaLibrillo()) {
+                <span class="etiqueta-herramienta">Recortar</span>
+              }
             </button>
           }
-          @if (!editor()) {
+          @if (edicion() && !editor() && !previaAdmin()) {
             <button
               pButton
               type="button"
@@ -139,6 +165,9 @@
               (click)="activarHerramienta('escribir')"
             >
               <i class="pi pi-pencil" aria-hidden="true"></i>
+              @if (vistaLibrillo()) {
+                <span class="etiqueta-herramienta">Escribir</span>
+              }
             </button>
             @if (herramienta() === "escribir") {
               <label class="tinta-pdf">
@@ -164,6 +193,32 @@
               </button>
             }
           }
+          @if (vistaLibrillo() && !previaAdmin()) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text seleccion-texto-pdf"
+              aria-label="Subrayar texto"
+              pTooltip="Selecciona texto y elige un color de subrayado"
+              tooltipEvent="both"
+              tooltipPosition="bottom"
+              [attr.aria-pressed]="herramienta() === 'leer'"
+              (click)="activarHerramienta('leer')"
+            >
+              <span class="indicador-subrayar" aria-hidden="true"></span>
+              <span class="etiqueta-herramienta">Subrayar</span>
+            </button>
+          }
+          @if (vistaLibrillo()) {
+            <button
+              type="button"
+              class="restaurar-pdf"
+              aria-label="Restaurar vista"
+              (click)="restaurarVista()"
+            >
+              Restaurar
+            </button>
+          }
         </div>
       }
       <button
@@ -176,8 +231,23 @@
         Ver colores originales
       </button>
     </div>
-    @if ((!editor() || vistaPreviaEditorial()) && referencias().length) {
+    @if (
+      (!editor() || vistaPreviaEditorial()) &&
+      (referencias().length || vistaLibrillo())
+    ) {
       <nav class="capas-pdf" aria-label="Capas de lectura">
+        @if (vistaLibrillo()) {
+          <strong class="etiqueta-capas">Ver</strong>
+          @if (!previaAdmin()) {
+            <button
+              type="button"
+              [attr.aria-pressed]="mostrarSubrayados()"
+              (click)="mostrarSubrayados.set(!mostrarSubrayados())"
+            >
+              Míos
+            </button>
+          }
+        }
         @for (capa of capasDisponibles(); track capa.tipo) {
           @if (hayCapa(capa.tipo)) {
             <button
@@ -382,275 +452,308 @@
       class="notas-pdf"
       aria-label="Anotaciones del documento"
     >
-      <section aria-labelledby="titulo-notas-librillo">
-        <div class="anotaciones-titulo">
-          <h2 id="titulo-notas-librillo">Notas</h2>
-          @if (total()) {
-            <span>Página {{ pagina() }}</span>
+      @if (vistaLibrillo()) {
+        <p class="panel-titulo-pdf">Memoriza y anota</p>
+      }
+      @if (previaAdmin()) {
+        <details class="panel-notas-lectura" open>
+          <summary>Notas</summary>
+          <p>
+            Cuaderno personal no disponible en la vista previa administrativa.
+          </p>
+        </details>
+        <details class="panel-notas-lectura">
+          <summary>Mis subrayados</summary>
+          <p>
+            Los subrayados personales no se cargan ni se guardan en esta vista.
+          </p>
+        </details>
+      } @else {
+        <details
+          class="panel-notas-lectura"
+          [open]="!vistaLibrillo() || vistaAnotaciones()"
+          aria-labelledby="titulo-notas-librillo"
+        >
+          <summary>
+            <div class="anotaciones-titulo">
+              <h2 id="titulo-notas-librillo">Notas</h2>
+              @if (total()) {
+                <span>Página {{ pagina() }}</span>
+              }
+            </div>
+          </summary>
+          @if (edicion()) {
+            <nav class="capas-pdf modos-nota-pdf" aria-label="Modo de notas">
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'teclado'"
+                (click)="elegirModoNota('teclado')"
+              >
+                A teclado
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'hoja'"
+                (click)="elegirModoNota('hoja')"
+              >
+                En la hoja
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'aparte'"
+                (click)="elegirModoNota('aparte')"
+              >
+                Aparte
+              </button>
+            </nav>
           }
-        </div>
-        @if (edicion()) {
-          <nav class="capas-pdf modos-nota-pdf" aria-label="Modo de notas">
-            <button
-              type="button"
-              [attr.aria-pressed]="modoNota() === 'teclado'"
-              (click)="elegirModoNota('teclado')"
+          @if (modoNota() === "teclado" || !edicion()) {
+            <label class="sr-only" for="nota-librillo"
+              >Tu nota para esta página</label
             >
-              A teclado
-            </button>
-            <button
-              type="button"
-              [attr.aria-pressed]="modoNota() === 'hoja'"
-              (click)="elegirModoNota('hoja')"
+            <textarea
+              id="nota-librillo"
+              [value]="anotacion().nota"
+              [disabled]="
+                cargando() ||
+                !!fallo() ||
+                perfil.estado() === 'reiniciado' ||
+                perfil.estado() === 'cargando'
+              "
+              maxlength="20000"
+              (input)="editarNota($any($event.target).value)"
+              placeholder="Escribe una nota sobre esta página"
+            ></textarea>
+          } @else if (modoNota() === "aparte") {
+            <svg
+              class="nota-aparte-pdf"
+              viewBox="0 0 1000 1000"
+              preserveAspectRatio="none"
+              aria-label="Hoja aparte para escribir a mano"
+              (pointerdown)="iniciarTrazo($event, true)"
+              (pointermove)="continuarTrazo($event)"
+              (pointerup)="terminarTrazo($event)"
+              (pointercancel)="cancelarTrazo()"
             >
-              En la hoja
-            </button>
-            <button
-              type="button"
-              [attr.aria-pressed]="modoNota() === 'aparte'"
-              (click)="elegirModoNota('aparte')"
-            >
-              Aparte
-            </button>
-          </nav>
-        }
-        @if (modoNota() === "teclado" || !edicion()) {
-          <label class="sr-only" for="nota-librillo"
-            >Tu nota para esta página</label
-          >
-          <textarea
-            id="nota-librillo"
-            [value]="anotacion().nota"
-            [disabled]="
-              cargando() ||
-              !!fallo() ||
-              perfil.estado() === 'reiniciado' ||
-              perfil.estado() === 'cargando'
-            "
-            maxlength="20000"
-            (input)="editarNota($any($event.target).value)"
-            placeholder="Escribe una nota sobre esta página"
-          ></textarea>
-        } @else if (modoNota() === "aparte") {
-          <svg
-            class="nota-aparte-pdf"
-            viewBox="0 0 1000 1000"
-            preserveAspectRatio="none"
-            aria-label="Hoja aparte para escribir a mano"
-            (pointerdown)="iniciarTrazo($event, true)"
-            (pointermove)="continuarTrazo($event)"
-            (pointerup)="terminarTrazo($event)"
-            (pointercancel)="cancelarTrazo()"
-          >
-            @for (trazo of anotacion().aparte; track trazo.id) {
-              <polyline
-                [attr.points]="puntosParaDibujar(trazo.puntos)"
-                [attr.stroke]="trazo.color"
-                [attr.stroke-width]="trazo.grosor"
-              />
-            }
-            @if (borradorTrazo(); as trazo) {
-              @if (trazo.aparte) {
+              @for (trazo of anotacion().aparte; track trazo.id) {
                 <polyline
                   [attr.points]="puntosParaDibujar(trazo.puntos)"
-                  [attr.stroke]="tinta()"
-                  stroke-width="2"
+                  [attr.stroke]="trazo.color"
+                  [attr.stroke-width]="trazo.grosor"
                 />
               }
-            }
-          </svg>
-          <button
-            pButton
-            type="button"
-            class="p-button-text"
-            [disabled]="!anotacion().aparte.length"
-            (click)="deshacerTrazo(true)"
-          >
-            Deshacer último trazo
-          </button>
-        } @else {
-          <p>Escribe con el dedo, lápiz o ratón sobre el PDF.</p>
-        }
-        @if (perfil.conflictos()[pagina()]; as cambio) {
-          <div role="alert" class="cuaderno-conflicto">
-            <p>
-              Esta página cambió en otro dispositivo. Elige la versión que
-              quieres conservar.
-            </p>
-            @if (cambio.valor.nota) {
-              <blockquote>{{ cambio.valor.nota }}</blockquote>
-            }
+              @if (borradorTrazo(); as trazo) {
+                @if (trazo.aparte) {
+                  <polyline
+                    [attr.points]="puntosParaDibujar(trazo.puntos)"
+                    [attr.stroke]="tinta()"
+                    stroke-width="2"
+                  />
+                }
+              }
+            </svg>
             <button
-              type="button"
               pButton
-              class="p-button-text"
-              (click)="perfil.resolver(pagina(), true)"
-            >
-              Usar la del perfil
-            </button>
-            <button
               type="button"
-              pButton
               class="p-button-text"
-              (click)="perfil.resolver(pagina(), false)"
+              [disabled]="!anotacion().aparte.length"
+              (click)="deshacerTrazo(true)"
             >
-              Guardar la de este dispositivo
+              Deshacer último trazo
             </button>
-          </div>
-        }
-      </section>
-      <section
-        class="subrayados-pdf"
-        aria-labelledby="titulo-subrayados-librillo"
-      >
-        <div class="anotaciones-titulo">
-          <h2 id="titulo-subrayados-librillo">Mis subrayados</h2>
-          @if (subrayados().length) {
-            <span>{{ subrayados().length }}</span>
+          } @else {
+            <p>Escribe con el dedo, lápiz o ratón sobre el PDF.</p>
           }
-        </div>
-        @if (subrayados().length) {
-          <ul>
-            @for (marca of subrayados(); track marca.pagina + "-" + marca.id) {
-              <li
-                [attr.data-color]="colorEtiqueta(marca.color)"
-                [style.--marca-color]="marca.color"
+          @if (perfil.conflictos()[pagina()]; as cambio) {
+            <div role="alert" class="cuaderno-conflicto">
+              <p>
+                Esta página cambió en otro dispositivo. Elige la versión que
+                quieres conservar.
+              </p>
+              @if (cambio.valor.nota) {
+                <blockquote>{{ cambio.valor.nota }}</blockquote>
+              }
+              <button
+                type="button"
+                pButton
+                class="p-button-text"
+                (click)="perfil.resolver(pagina(), true)"
               >
-                <button
-                  type="button"
-                  class="abrir-marca"
-                  (click)="irAPagina(marca.pagina)"
-                  [attr.aria-label]="
-                    'Ir a la página ' + marca.pagina + ' de ' + marca.fragmento
-                  "
-                >
-                  <span class="muestra-marca" aria-hidden="true"></span>
-                  <span
-                    >{{ marca.fragmento
-                    }}<small>Página {{ marca.pagina }}</small></span
-                  >
-                </button>
-                <button
-                  type="button"
-                  class="quitar-marca"
-                  (click)="quitarSubrayado(marca.pagina, marca.id)"
-                  [attr.aria-label]="'Quitar subrayado ' + marca.fragmento"
-                >
-                  <i class="pi pi-times" aria-hidden="true"></i>
-                </button>
-              </li>
-            }
-          </ul>
-        } @else if (!cargando() && !fallo()) {
-          <p>Selecciona texto y elige un color para subrayarlo.</p>
-        }
-      </section>
-      @if (edicion()) {
-        <p class="estado-anotaciones" role="status">
-          @switch (perfil.estado()) {
-            @case ("guardado") {
-              Anotaciones guardadas en tu perfil.
-            }
-            @case ("cargando") {
-              Cargando tus anotaciones…
-            }
-            @case ("reiniciado") {
-              El cuaderno se reinició en otro dispositivo.
-            }
-            @case ("conflicto") {
-              Hay cambios que revisar antes de guardar.
-            }
-            @default {
-              Guardado en tu perfil pendiente.
-            }
+                Usar la del perfil
+              </button>
+              <button
+                type="button"
+                pButton
+                class="p-button-text"
+                (click)="perfil.resolver(pagina(), false)"
+              >
+                Guardar la de este dispositivo
+              </button>
+            </div>
           }
-          {{ perfil.aviso() }}
-        </p>
-        @if (
-          perfil.estado() === "pendiente" || perfil.estado() === "reiniciado"
-        ) {
-          <button
-            pButton
-            type="button"
-            class="p-button-text"
-            (click)="reintentarPerfil()"
-          >
-            {{
-              perfil.estado() === "reiniciado"
-                ? "Cargar cuaderno actualizado"
-                : "Reintentar guardado"
-            }}
-          </button>
-        }
-        @if (legado(); as anterior) {
-          <button
-            pButton
-            type="button"
-            class="p-button-text"
-            (click)="previoLegado.set(!previoLegado())"
-          >
-            {{
-              previoLegado()
-                ? "Cerrar vista previa"
-                : "Ver anotaciones anteriores"
-            }}
-          </button>
-          @if (previoLegado()) {
-            <ul class="legado-pdf">
-              @for (parte of anterior.partes; track parte.pagina) {
-                <li>
-                  <strong>Página {{ parte.pagina }}</strong>
-                  <p>{{ parte.valor.nota }}</p>
-                  <span>{{ parte.valor.subrayados.length }} subrayados</span>
+        </details>
+        <details
+          [open]="!vistaLibrillo() || vistaAnotaciones()"
+          class="subrayados-pdf panel-notas-lectura"
+          aria-labelledby="titulo-subrayados-librillo"
+        >
+          <summary>
+            <div class="anotaciones-titulo">
+              <h2 id="titulo-subrayados-librillo">Mis subrayados</h2>
+              @if (subrayados().length) {
+                <span>{{ subrayados().length }}</span>
+              }
+            </div>
+          </summary>
+          @if (subrayados().length) {
+            <ul>
+              @for (
+                marca of subrayados();
+                track marca.pagina + "-" + marca.id
+              ) {
+                <li
+                  [attr.data-color]="colorEtiqueta(marca.color)"
+                  [style.--marca-color]="marca.color"
+                >
+                  <button
+                    type="button"
+                    class="abrir-marca"
+                    (click)="irAPagina(marca.pagina)"
+                    [attr.aria-label]="
+                      'Ir a la página ' +
+                      marca.pagina +
+                      ' de ' +
+                      marca.fragmento
+                    "
+                  >
+                    <span class="muestra-marca" aria-hidden="true"></span>
+                    <span
+                      >{{ marca.fragmento
+                      }}<small>Página {{ marca.pagina }}</small></span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="quitar-marca"
+                    (click)="quitarSubrayado(marca.pagina, marca.id)"
+                    [attr.aria-label]="'Quitar subrayado ' + marca.fragmento"
+                  >
+                    <i class="pi pi-times" aria-hidden="true"></i>
+                  </button>
                 </li>
               }
             </ul>
-            <button pButton type="button" (click)="importarLegado()">
-              Importar a esta versión
-            </button>
+          } @else if (!cargando() && !fallo()) {
+            <p>Selecciona texto y elige un color para subrayarlo.</p>
           }
-        }
-        @if (
-          subrayados().length ||
-          anotacion().nota ||
-          anotacion().trazos.length ||
-          anotacion().aparte.length
-        ) {
-          @if (!confirmarBorrado()) {
+        </details>
+        @if (edicion()) {
+          <p class="estado-anotaciones" role="status">
+            @switch (perfil.estado()) {
+              @case ("guardado") {
+                Anotaciones guardadas en tu perfil.
+              }
+              @case ("cargando") {
+                Cargando tus anotaciones…
+              }
+              @case ("reiniciado") {
+                El cuaderno se reinició en otro dispositivo.
+              }
+              @case ("conflicto") {
+                Hay cambios que revisar antes de guardar.
+              }
+              @default {
+                Guardado en tu perfil pendiente.
+              }
+            }
+            {{ perfil.aviso() }}
+          </p>
+          @if (
+            perfil.estado() === "pendiente" || perfil.estado() === "reiniciado"
+          ) {
             <button
               pButton
               type="button"
               class="p-button-text"
-              (click)="confirmarBorrado.set(true)"
+              (click)="reintentarPerfil()"
             >
-              Borrar cuaderno de esta versión
+              {{
+                perfil.estado() === "reiniciado"
+                  ? "Cargar cuaderno actualizado"
+                  : "Reintentar guardado"
+              }}
             </button>
-          } @else {
-            <p>
-              Se borrarán las notas, trazos y subrayados de esta versión del
-              PDF.
-            </p>
+          }
+          @if (legado(); as anterior) {
             <button
               pButton
               type="button"
               class="p-button-text"
-              (click)="confirmarBorrado.set(false)"
+              (click)="previoLegado.set(!previoLegado())"
             >
-              Cancelar
+              {{
+                previoLegado()
+                  ? "Cerrar vista previa"
+                  : "Ver anotaciones anteriores"
+              }}
             </button>
-            <button pButton type="button" (click)="reiniciarCuaderno()">
-              Borrar cuaderno
-            </button>
+            @if (previoLegado()) {
+              <ul class="legado-pdf">
+                @for (parte of anterior.partes; track parte.pagina) {
+                  <li>
+                    <strong>Página {{ parte.pagina }}</strong>
+                    <p>{{ parte.valor.nota }}</p>
+                    <span>{{ parte.valor.subrayados.length }} subrayados</span>
+                  </li>
+                }
+              </ul>
+              <button pButton type="button" (click)="importarLegado()">
+                Importar a esta versión
+              </button>
+            }
           }
+          @if (
+            subrayados().length ||
+            anotacion().nota ||
+            anotacion().trazos.length ||
+            anotacion().aparte.length
+          ) {
+            @if (!confirmarBorrado()) {
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                (click)="confirmarBorrado.set(true)"
+              >
+                Borrar cuaderno de esta versión
+              </button>
+            } @else {
+              <p>
+                Se borrarán las notas, trazos y subrayados de esta versión del
+                PDF.
+              </p>
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                (click)="confirmarBorrado.set(false)"
+              >
+                Cancelar
+              </button>
+              <button pButton type="button" (click)="reiniciarCuaderno()">
+                Borrar cuaderno
+              </button>
+            }
+          }
+        } @else {
+          <p class="estado-anotaciones" role="status">
+            {{
+              falloGuardado()
+                ? "El navegador no pudo guardar los cambios."
+                : "Las anotaciones se guardan en este navegador."
+            }}
+          </p>
         }
-      } @else {
-        <p class="estado-anotaciones" role="status">
-          {{
-            falloGuardado()
-              ? "El navegador no pudo guardar los cambios."
-              : "Las anotaciones se guardan en este navegador."
-          }}
-        </p>
       }
     </aside>
   }

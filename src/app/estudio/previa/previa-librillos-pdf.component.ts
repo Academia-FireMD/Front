@@ -36,6 +36,7 @@ import { AuthService } from '../../services/auth.service';
 import { DocumentoTemario } from '../../shared/models/documentacion.model';
 import { ModuloApp } from '../../shared/models/modulo-app.enum';
 import { TestModule } from '../../test/test.module';
+import { AppearanceToggleComponent } from '../../shared/components/appearance-toggle/appearance-toggle.component';
 import { LibrilloContextoPdfService } from './librillo-contexto-pdf.service';
 import {
   EstadoGuardadoAlSalir,
@@ -43,6 +44,7 @@ import {
 } from './librillo-cuaderno.service';
 import {
   EdicionPdf,
+  LibrilloPdfApiService,
   PAGINA_PDF_VACIA,
   PaginaPdf,
   PuntoPdf,
@@ -100,7 +102,13 @@ interface CuadernoAnterior {
 @Component({
   selector: 'app-previa-librillos-pdf',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TooltipModule, TestModule],
+  imports: [
+    ButtonModule,
+    DialogModule,
+    TooltipModule,
+    TestModule,
+    AppearanceToggleComponent,
+  ],
   providers: [LibrilloCuadernoService],
   templateUrl: './previa-librillos-pdf.component.html',
   styleUrl: './previa-librillos-pdf.component.scss',
@@ -110,12 +118,19 @@ interface CuadernoAnterior {
 export class PreviaLibrillosPdfComponent implements AfterViewInit {
   readonly documento = input.required<DocumentoTemario>();
   readonly editor = input(false);
+  readonly previaAdmin = input(false);
+  readonly vistaLibrillo = input(false);
+  private readonly publicadoAdmin = signal<ReferenciaPdf[]>([]);
+  private readonly apiPdf = inject(LibrilloPdfApiService);
   readonly referenciasEditor = input<ReferenciaPdf[]>([]);
   readonly referenciasVistaPrevia = input<ReferenciaPdf[]>([]);
   readonly vistaPreviaEditorial = input(false);
   readonly edicionSuspendida = input(false);
   readonly soloLecturaEditorial = computed(
-    () => this.vistaPreviaEditorial() || this.edicionSuspendida(),
+    () =>
+      this.previaAdmin() ||
+      this.vistaPreviaEditorial() ||
+      this.edicionSuspendida(),
   );
   readonly edicionCargada = output<EdicionPdf>();
   readonly fragmentoEditorial = output<FragmentoPdf>();
@@ -183,6 +198,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   readonly avance = computed(
     () =>
       this.editor() ||
+      this.previaAdmin() ||
       this.config.isModuloHabilitado(ModuloApp.LIBRILLO_PDF_INTERACTIVO),
   );
   readonly testActivo = computed(() =>
@@ -192,9 +208,9 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
     this.config.isModuloHabilitado(ModuloApp.FLASHCARDS),
   );
   readonly vistaAnotaciones = computed(() =>
-    this.avance() &&
     this.contexto &&
-    (this.testActivo() || this.tarjetasActivas())
+    (this.vistaLibrillo() ||
+      (this.avance() && (this.testActivo() || this.tarjetasActivas())))
       ? this.contexto.pestana() === 'anotaciones'
       : !this.lectura(),
   );
@@ -211,7 +227,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   readonly area = signal<RectanguloPdf | null>(null);
   readonly capas = signal<CapaPdf[]>(['SUGERIDO']);
   readonly capasDisponibles = computed(() =>
-    this.vistaPreviaEditorial()
+    this.vistaPreviaEditorial() || this.previaAdmin()
       ? [
           ...capasDisponibles,
           { tipo: 'PREGUNTA', etiqueta: 'Preguntas' } as const,
@@ -232,22 +248,31 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   private readonly guardadoAlSalir = signal<EstadoGuardadoAlSalir>('guardado');
   readonly estadoGuardadoAlSalir = this.guardadoAlSalir.asReadonly();
   readonly total = signal(0);
+  readonly paginas = computed(() =>
+    Array.from({ length: this.total() }, (_, i) => i + 1),
+  );
+  readonly mostrarSubrayados = signal(true);
   readonly lectura = signal(true);
   readonly colores = COLORES;
   readonly seleccion = signal<SeleccionPdf | null>(null);
   readonly pagina = signal(1);
   readonly anotaciones = computed(() =>
-    this.edicion() && !this.editor() ? this.perfil.paginas() : this.local(),
+    this.previaAdmin()
+      ? {}
+      : this.edicion() && !this.editor()
+        ? this.perfil.paginas()
+        : this.local(),
   );
   readonly anotacion = computed(
     () => this.anotaciones()[this.pagina()] ?? PAGINA_PDF_VACIA,
   );
   readonly marcas = computed(() =>
-    this.anotacion().subrayados.flatMap(({ color, rectangulos }) =>
-      rectangulos.map((rectangulo) => ({
-        ...this.rectanguloVisible(rectangulo),
-        color,
-      })),
+    (this.mostrarSubrayados() ? this.anotacion().subrayados : []).flatMap(
+      ({ color, rectangulos }) =>
+        rectangulos.map((rectangulo) => ({
+          ...this.rectanguloVisible(rectangulo),
+          color,
+        })),
     ),
   );
   readonly subrayados = computed(() =>
@@ -263,6 +288,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
     () => Number(this.params?.()?.get('referencia')) || null,
   );
   readonly referencias = computed(() => {
+    if (this.previaAdmin()) return this.publicadoAdmin();
     if (this.vistaPreviaEditorial()) return this.referenciasVistaPrevia();
     if (this.edicionSuspendida()) return [];
     return this.editor() ? this.referenciasEditor() : this.perfil.referencias();
@@ -364,7 +390,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
       const [{ archivo, revision }, libreria] = await Promise.all([
         firstValueFrom(
           this.documentos
-            .descargarConRevision$(documento.id)
+            .descargarConRevision$(documento.id, this.previaAdmin())
             .pipe(timeout(30000), takeUntilDestroyed(this.destruir)),
         ),
         import('pdfjs-dist/legacy/build/pdf.mjs') as Promise<
@@ -381,9 +407,10 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
               (n) => n.toString(16).padStart(2, '0'),
             ).join('');
       if (!this.sesionVigente() || cargaId !== this.cargaId) return;
-      this.clave = this.editor()
-        ? undefined
-        : `previa-librillo:${usuario}:${documento.id}:${edicion}`;
+      this.clave =
+        this.editor() || this.previaAdmin()
+          ? undefined
+          : `previa-librillo:${usuario}:${documento.id}:${edicion}`;
       this.libreria = libreria;
       this.worker = crearWorkerPdf();
       this.procesador = libreria.PDFWorker.create({ port: this.worker });
@@ -415,7 +442,10 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
         const actual = { doc: documento.id, revision };
         this.edicion.set(actual);
         this.edicionCargada.emit(actual);
-        if (!this.editor()) {
+        if (this.previaAdmin()) {
+          this.publicarContexto();
+          void this.cargarReferenciasAdmin(actual);
+        } else if (!this.editor()) {
           this.claveBorradores = `librillo-pdf:${usuario}:${documento.id}:${revision}:borradores`;
           void this.cargarPerfil(actual, previo, edicion === revision);
         }
@@ -432,6 +462,38 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
       if (this.sesionVigente() && cargaId === this.cargaId)
         this.cargando.set(false);
     }
+  }
+
+  private async cargarReferenciasAdmin(edicion: EdicionPdf) {
+    try {
+      const datos = await firstValueFrom(
+        this.apiPdf
+          .editor(edicion, 'alumno')
+          .pipe(timeout(15000), takeUntilDestroyed(this.destruir)),
+      );
+      if (this.sesionVigente() && this.edicion() === edicion) {
+        const referencias = datos.referencias.filter(
+          (ref) =>
+            ref.estado === 'publicada' && ref.revision === edicion.revision,
+        );
+        this.publicadoAdmin.set(referencias);
+        this.contexto?.referenciasAdmin.set({ ...edicion, referencias });
+      }
+    } catch {
+      // La hoja sigue siendo legible aunque no estén disponibles sus vínculos.
+    }
+  }
+
+  restaurarVista() {
+    this.zoom.set(1);
+    this.rotacion.set(0);
+    this.capas.set(['SUGERIDO']);
+    this.mostrarSubrayados.set(true);
+    this.coloresOriginales.set(false);
+    this.datosRevelados.set([]);
+    this.cancelarTrazo();
+    this.herramienta.set('leer');
+    void this.mostrarPagina();
   }
 
   private recuperarCuaderno(clave: string): CuadernoAnterior | null {
@@ -541,6 +603,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   async importarLegado() {
+    if (this.previaAdmin()) return;
     const anterior = this.legado();
     if (
       anterior &&
@@ -560,7 +623,8 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   irAPagina(destino: number, actualizarUrl = true) {
-    if (destino < 1 || destino > this.total()) return;
+    if (!Number.isInteger(destino) || destino < 1 || destino > this.total())
+      return;
     this.lectura.set(true);
     this.contexto?.pestana.set('lectura');
     if (destino === this.pagina()) return;
@@ -596,6 +660,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   elegirModoNota(modo: 'teclado' | 'hoja' | 'aparte') {
+    if (this.previaAdmin()) return;
     this.modoNota.set(modo);
     this.cancelarTrazo();
     if (modo === 'hoja') {
@@ -609,6 +674,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
 
   iniciarTrazo(evento: PointerEvent, aparte = false) {
     if (
+      this.soloLecturaEditorial() ||
       !this.edicion() ||
       this.cargando() ||
       this.fallo() ||
@@ -733,6 +799,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   usarSeleccion(tipo: 'editor' | 'test' | 'flashcards') {
+    if (this.soloLecturaEditorial()) return;
     const { pagina, rectangulos, fragmento } = this.seleccion() ?? {};
     if (!pagina || !rectangulos?.length) return;
     if (tipo === 'editor') {
@@ -783,6 +850,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   async reiniciarCuaderno() {
+    if (this.previaAdmin()) return;
     this.confirmarBorrado.set(false);
     await this.perfil.reiniciar();
   }
@@ -837,6 +905,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   async guardarAntesDeSalir(): Promise<boolean> {
+    if (this.previaAdmin()) return true;
     let estado: EstadoGuardadoAlSalir = 'guardado';
     if (!this.editor() && this.edicion()) {
       estado = await this.perfil.guardarAntesDeSalir();
@@ -851,7 +920,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
 
   @HostListener('window:online')
   async reintentarPerfil() {
-    if (this.editor()) return;
+    if (this.editor() || this.previaAdmin()) return;
     await this.perfil.reintentar();
     if (this.perfil.estado() === 'guardado') this.publicarContexto();
   }
@@ -978,7 +1047,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   private actualizarPagina(pagina: number, anotacion: PaginaPdf) {
-    if (!this.sesionVigente() || this.editor()) return;
+    if (!this.sesionVigente() || this.editor() || this.previaAdmin()) return;
     if (this.edicion()) {
       this.perfil.editar(pagina, anotacion);
     } else {
@@ -989,7 +1058,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   private guardar() {
-    if (!this.clave || !this.sesionVigente()) return;
+    if (this.previaAdmin() || !this.clave || !this.sesionVigente()) return;
     try {
       if (this.edicion()) {
         localStorage.setItem(this.clave + ':pagina', String(this.pagina()));
@@ -1085,7 +1154,10 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
 
   private cerrar() {
     this.cargaId++;
-    if (!this.editor()) this.perfil.cerrar();
+    if (!this.editor() && !this.previaAdmin()) this.perfil.cerrar();
+    this.publicadoAdmin.set([]);
+    if (this.contexto?.referenciasAdmin()?.doc === this.documento().id)
+      this.contexto?.referenciasAdmin.set(null);
     this.cambiosLegado = false;
     this.copiaLegado = false;
     this.edicion.set(null);

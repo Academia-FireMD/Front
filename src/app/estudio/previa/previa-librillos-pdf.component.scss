@@ -604,3 +604,258 @@ app-previa-librillos-pdf {
     }
   }
 }
+
+// Lector común (sin alterar el editor ni los otros usos del visor de PDF).
+app-previa-librillos-pdf {
+  min-width: 0;
+  .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(
+        --ancho-panel-estudio,
+        18rem
+      );
+    .lectura-pdf {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .notas-pdf {
+      grid-column: 2;
+      grid-row: 1;
+      display: block;
+      padding: 0.75rem;
+      background: var(--surface-ground);
+    }
+    .barra-pdf,
+    .capas-pdf {
+      justify-content: flex-start;
+      gap: 0.25rem;
+      padding: 0.45rem 0.55rem;
+    }
+    .barra-pdf {
+      button {
+        min-width: 34px;
+        min-height: 34px;
+        padding: 0.3rem 0.45rem;
+        gap: 0.3rem;
+      }
+      .restaurar-pdf {
+        color: var(--text-color-secondary);
+        border: 0;
+        background: transparent;
+        text-decoration: underline;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    }
+    .selector-pagina-pdf {
+      color: var(--text-color);
+      background: var(--surface-card);
+      border: 1px solid var(--surface-border);
+      border-radius: 0.3rem;
+      padding: 0.35rem;
+      min-width: 8rem;
+      min-height: 34px;
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .herramientas-pdf {
+      justify-content: flex-start;
+      border-left: 0;
+      padding-left: 0;
+      flex: 1 1 100%;
+      gap: 0.25rem;
+      button:not(.restaurar-pdf) {
+        color: var(--text-color);
+        background: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 0.8rem;
+        font-size: 0.78rem;
+      }
+      button[aria-pressed="true"] {
+        color: var(--pdf-acento);
+        background: color-mix(
+          in srgb,
+          var(--primary-color) 14%,
+          var(--surface-card)
+        );
+        border-color: var(--pdf-acento);
+      }
+    }
+    .indicador-subrayar {
+      width: 0.75rem;
+      height: 0.75rem;
+      background: #448cfb;
+      border-radius: 50%;
+      flex: none;
+    }
+    .etiqueta-capas {
+      color: var(--text-color-secondary);
+      font-weight: 650;
+      text-transform: uppercase;
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      padding-inline-end: 0.2rem;
+    }
+    .capas-pdf button {
+      font-weight: 600;
+      border-color: var(--surface-border);
+      background: var(--surface-card);
+      min-height: 32px;
+    }
+    .capas-pdf button[aria-pressed="true"] {
+      color: #fff;
+      background: #151515;
+      border-color: #151515;
+    }
+    .hoja-pdf {
+      outline: 1px solid color-mix(in srgb, #bd2327 65%, var(--surface-border));
+      border-radius: 0.2rem;
+      box-shadow: 0 3px 10px rgb(0 0 0 / 10%);
+    }
+    .panel-titulo-pdf {
+      margin: 0 0 0.65rem;
+      padding-inline-start: 0.45rem;
+      border-inline-start: 4px solid #bd2327;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+    }
+    .panel-notas-lectura {
+      padding: 0.55rem;
+      margin: 0 0 0.5rem;
+      border: 1px solid var(--surface-border);
+      border-radius: 0.28rem;
+      background: var(--surface-card);
+      > summary {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-weight: 800;
+        font-size: 0.98rem;
+        letter-spacing: 0.035em;
+        text-transform: uppercase;
+        cursor: pointer;
+        min-height: 28px;
+        &::before {
+          content: "";
+          flex: none;
+          width: 0.45em;
+          height: 0.45em;
+          border-right: 1px solid;
+          border-bottom: 1px solid;
+          transform: rotate(-45deg);
+        }
+      }
+      &[open] > summary::before {
+        transform: rotate(45deg);
+      }
+      .anotaciones-titulo {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        margin: 0;
+      }
+      .anotaciones-titulo h2 {
+        font-size: inherit;
+      }
+      .anotaciones-titulo span {
+        text-transform: none;
+        font-size: 0.7rem;
+      }
+      .modos-nota-pdf {
+        padding: 0.25rem 0;
+      }
+      textarea {
+        min-height: 5.5rem;
+        padding: 0.5rem;
+      }
+    }
+  }
+
+  &[data-practica-disponible] {
+    .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+      grid-template:
+        var(--alto-tarjetas-estudio) minmax(0, 1fr) / minmax(0, 1fr)
+        var(--ancho-panel-estudio);
+      .lectura-pdf {
+        grid-row: 1 / 3;
+      }
+      .notas-pdf {
+        grid-row: 2;
+        border-top: 1px solid var(--surface-border);
+        display: block;
+      }
+      .panel-titulo-pdf {
+        display: none;
+      }
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      .lectura-pdf,
+      .notas-pdf {
+        grid-area: 1 / 1;
+      }
+      &:not(.ver-notas) .notas-pdf {
+        display: none;
+      }
+      &.ver-notas {
+        .lectura-pdf {
+          display: none;
+        }
+        .notas-pdf {
+          display: block;
+          border: 0;
+        }
+      }
+      .anotaciones-pdf-escritorio {
+        display: none;
+      }
+    }
+    &[data-practica-disponible] {
+      .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        .lectura-pdf,
+        .notas-pdf {
+          grid-area: 1 / 1;
+        }
+        &:not(.ver-notas) .notas-pdf {
+          display: none;
+        }
+        &.ver-notas {
+          grid-template-rows: var(--alto-tarjetas-estudio) minmax(0, 1fr);
+          .notas-pdf {
+            grid-area: 2 / 1;
+            border-top: 1px solid var(--surface-border);
+          }
+        }
+      }
+    }
+  }
+  @media (max-width: 600px) {
+    .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+      .barra-pdf button,
+      .herramientas-pdf button,
+      .selector-pagina-pdf {
+        min-height: 44px;
+      }
+      .capas-pdf button {
+        min-height: 40px;
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  app-previa-librillos-pdf .fotograma-pdf.lector-comun-pdf:not(.editor-pdf) {
+    .etiqueta-herramienta {
+      display: none;
+    }
+    .herramientas-pdf button {
+      min-width: 42px;
+      padding-inline: 0.35rem;
+    }
+  }
+}

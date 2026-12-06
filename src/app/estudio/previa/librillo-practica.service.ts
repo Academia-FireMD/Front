@@ -55,6 +55,15 @@ export interface ResumenPracticaLibrillo {
   progreso: ProgresoPracticaLibrillo;
   progresoPagina: ProgresoPracticaLibrillo | null;
   referencias: ReferenciaPracticaLibrillo[];
+  muestra?: {
+    pregunta: {
+      id: number;
+      dificultad: string;
+      descripcion: string;
+      respuestas: string[];
+    } | null;
+    tarjeta: { id: number; dificultad: string; descripcion: string } | null;
+  };
 }
 
 export interface ConfiguracionPracticaLibrillo extends Partial<ContextoPdfLibrillo> {

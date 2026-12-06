@@ -587,3 +587,233 @@ button {
     }
   }
 }
+
+.campos-practica {
+  display: grid;
+  gap: 0.35rem;
+}
+.practica-librillo:not(.vista-librillo) .ajustes-practica > summary {
+  display: none;
+}
+
+.vista-librillo,
+.tarjetas-estudio {
+  background: var(--surface-ground);
+  color: var(--text-color);
+  padding: 0.75rem;
+  font-size: 0.9rem;
+  gap: 0.55rem;
+  min-width: 0;
+  .panel-etiqueta {
+    border-inline-start: 4px solid #bd2327;
+    padding-inline-start: 0.45rem;
+    color: var(--text-color-secondary);
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+  .bloque-estudio {
+    min-width: 0;
+    > summary {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      gap: 0.35rem;
+      border: 1px solid var(--surface-border);
+      box-shadow: inset 4px 0 #bd2327;
+      border-radius: 0.3rem;
+      background: var(--surface-card);
+      padding: 0.5rem 0.55rem 0.5rem 0.8rem;
+      color: var(--text-color);
+      cursor: pointer;
+      text-transform: uppercase;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      &::before {
+        content: "";
+        flex: none;
+        width: 0.45em;
+        height: 0.45em;
+        border-right: 1px solid;
+        border-bottom: 1px solid;
+        transform: rotate(-45deg);
+      }
+      small {
+        margin-inline-start: auto;
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: normal;
+      }
+    }
+    &[open] > summary::before {
+      transform: rotate(45deg);
+    }
+  }
+  .alcance-estudio {
+    text-transform: uppercase;
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--text-color-secondary);
+    margin-block: 0.55rem;
+  }
+  .ficha-estudio {
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    border-top: 4px solid #289653;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 7%);
+    border-radius: 0.4rem;
+    padding: 0.75rem;
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    > strong {
+      font-size: 0.96rem;
+      line-height: 1.3;
+      font-weight: 750;
+    }
+    .dificultad-estudio {
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.07em;
+    }
+    .opciones-previa {
+      list-style: upper-alpha inside;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 0.35rem;
+      li {
+        padding: 0.5rem;
+        background: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 0.25rem;
+        line-height: 1.35;
+      }
+    }
+    &[data-dificultad="INTERMEDIO"] {
+      border-top-color: #d69b00;
+    }
+    &[data-dificultad="DIFICIL"] {
+      border-top-color: #ba2930;
+    }
+    &.ficha-tarjeta {
+      border-top-color: #d69b00;
+      > strong {
+        font-size: 1.1rem;
+        text-transform: uppercase;
+      }
+    }
+    .accion-estudio {
+      width: 100%;
+      border: 0;
+      border-radius: 0.25rem;
+      padding: 0.55rem;
+      background: #bd2327;
+      color: #fff;
+      font-weight: 750;
+      font-size: 0.83rem;
+      text-transform: uppercase;
+      cursor: pointer;
+      &:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    }
+  }
+  .aviso-estudio {
+    color: var(--text-color-secondary);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+}
+.vista-librillo {
+  min-height: 100%;
+  align-content: start;
+  .progreso-librillo {
+    border: 1px solid var(--surface-border);
+    padding: 0.5rem;
+    background: var(--surface-card);
+    font-size: 0.76rem;
+  }
+  .opciones-practica {
+    background: var(--surface-ground);
+    gap: 0.4rem;
+  }
+  .ajustes-practica > summary {
+    border: 1px solid var(--surface-border);
+    border-radius: 0.25rem;
+    padding: 0.5rem;
+    background: var(--surface-card);
+    font-weight: 650;
+  }
+  .opciones-practica button[type="submit"] {
+    order: -1;
+    background: #bd2327;
+    border-color: #bd2327;
+    color: #fff;
+    font-weight: 750;
+    text-transform: uppercase;
+    border-radius: 0.25rem;
+    margin-top: 0;
+  }
+}
+.tarjetas-estudio {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: var(--ancho-panel-estudio);
+  height: var(--alto-tarjetas-estudio);
+  overflow: auto;
+  z-index: 1;
+  border-left: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--surface-border);
+  pointer-events: auto;
+  .metricas-tarjetas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-top: 0.55rem;
+    > div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 0.4rem 0.15rem;
+      border: 1px solid var(--surface-border);
+      border-radius: 0.25rem;
+      background: var(--surface-card);
+      min-width: 0;
+    }
+    dd {
+      order: -1;
+      font-size: 1.15rem;
+      font-weight: 750;
+    }
+    dt {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      color: var(--text-color-secondary);
+    }
+  }
+}
+:host-context(.pestana-anotaciones) .tarjetas-estudio {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .tarjetas-estudio {
+    display: none;
+  }
+  :host-context(.pestana-anotaciones) {
+    .vista-librillo {
+      display: none;
+    }
+    .tarjetas-estudio {
+      display: block;
+      border-left: 0;
+    }
+  }
+}

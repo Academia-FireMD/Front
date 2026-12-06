@@ -17,6 +17,7 @@ const pregunta = {
 async function abrir(
   context: BrowserContext,
   pageSize: { width: number; height: number },
+  conTarjetas = false,
 ) {
   const backend = servidorEstudio();
   const page = await backend.preparar(context);
@@ -33,7 +34,7 @@ async function abrir(
   };
   const progreso = {
     preguntas: { total: 1, vistas: 0, acertadas: 0 },
-    tarjetas: { total: 0, vistas: 0, dominadas: 0 },
+    tarjetas: { total: conTarjetas ? 3 : 0, vistas: 0, dominadas: 0 },
   };
   const origenLibrillo = {
     temaId: tema.id,
@@ -129,12 +130,27 @@ async function abrir(
     route.fulfill({
       json: {
         test: 1,
-        flashcards: 0,
+        flashcards: conTarjetas ? 3 : 0,
         testPagina: 0,
         flashcardsPagina: 0,
         pendientes: { test: { id: intentoId }, flashcards: null },
         progreso,
         progresoPagina: null,
+        muestra: {
+          pregunta: {
+            id: pregunta.id,
+            dificultad: 'BASICO',
+            descripcion: pregunta.descripcion,
+            respuestas: pregunta.respuestas,
+          },
+          tarjeta: conTarjetas
+            ? {
+                id: 31,
+                dificultad: 'INTERMEDIO',
+                descripcion: 'Concepto académico de prueba',
+              }
+            : null,
+        },
         referencias: new URL(route.request().url()).searchParams.has('doc')
           ? [referencia]
           : [],
@@ -253,6 +269,79 @@ async function irAlTema(page: Page, temaId: number) {
 
 test.use({ colorScheme: 'light' });
 
+test('lector común presenta test, PDF y tarjetas en horizontal y alterna paneles en vertical sin iniciar sesiones', async ({
+  context,
+}) => {
+  test.skip(process.env['ESTUDIO_QA_VARIANTE'] !== 'staging');
+  const { page, tema, sesiones } = await abrir(
+    context,
+    { width: 1180, height: 820 },
+    true,
+  );
+  await irAlTema(page, tema.id);
+  const panel = page.getByRole('region', { name: 'Práctica', exact: true });
+  const lector = page.locator('app-previa-librillos-pdf');
+  const tarjetas = page.locator('.tarjetas-estudio');
+  const papel = lector.locator('.hoja-pdf');
+  await expect(panel.getByText(pregunta.descripcion)).toBeVisible();
+  await expect(
+    tarjetas.getByText('Concepto académico de prueba'),
+  ).toBeVisible();
+  await expect(tarjetas.getByText('Del tema', { exact: true })).toBeVisible();
+  await expect(papel).toBeVisible();
+  const [izquierda, central, derecha] = await Promise.all([
+    panel.boundingBox(),
+    lector.locator('.lectura-pdf').boundingBox(),
+    tarjetas.boundingBox(),
+  ]);
+  expect(izquierda!.x + izquierda!.width).toBeLessThanOrEqual(central!.x + 1);
+  expect(central!.x + central!.width).toBeLessThanOrEqual(derecha!.x + 1);
+  await expect(panel.getByRole('button', { name: 'Hacer test' })).toBeVisible();
+  await expect(
+    tarjetas.getByRole('button', { name: 'Repasar flashcards' }),
+  ).toBeVisible();
+  await capturarApariencia(page, 'lector-comun-1180');
+  for (const [width, height] of [
+    [820, 1180],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const pestanas = page.getByRole('navigation', {
+      name: 'Vista del Temario',
+    });
+    await expect(papel).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (await papel.boundingBox())!.width <=
+          (await lector.locator('.espacio-pdf').boundingBox())!.width,
+      )
+      .toBe(true);
+    await expect(panel).toBeHidden();
+    await expect(tarjetas).toBeHidden();
+    await capturarApariencia(page, 'lector-comun-' + width);
+    await pestanas.getByRole('button', { name: 'Práctica' }).click();
+    await expect(panel.getByText(pregunta.descripcion)).toBeVisible();
+    await expect(papel).toBeHidden();
+    await capturarApariencia(page, 'lector-comun-test-' + width);
+    await pestanas.getByRole('button', { name: 'Anotaciones' }).click();
+    await expect(
+      tarjetas.getByText('Concepto académico de prueba'),
+    ).toBeVisible();
+    await expect(
+      lector.getByPlaceholder('Escribe una nota sobre esta página'),
+    ).toHaveValue('Nota de la primera hoja');
+    await capturarApariencia(page, 'lector-comun-tarjetas-' + width);
+    await pestanas.getByRole('button', { name: 'Lectura' }).click();
+    await expect(papel).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  expect(sesiones.inicios).toBe(0);
+  expect(sesiones.finalizaciones).toBe(0);
+});
+
 test('apariencia del campus mantiene zoom, posición, nota y respuesta en el visor PDF', async ({
   context,
 }) => {
@@ -352,6 +441,7 @@ test('apariencia del campus mantiene zoom, posición, nota y respuesta en el vis
   await lector
     .getByRole('button', { name: 'Anotaciones', exact: true })
     .click();
+  await panel.getByText('Opciones de práctica', { exact: true }).click();
   const modo = panel.getByLabel('Modo', { exact: true });
   await expect(modo).toHaveCSS('background-color', 'rgb(32, 43, 59)');
   await modo.selectOption('simulacro');
@@ -393,6 +483,9 @@ test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   const panel = page.getByRole('region', { name: 'Práctica', exact: true });
   const lector = page.locator('app-previa-librillos-pdf');
   await expect(panel).toBeVisible();
+  await expect(panel.getByText(pregunta.descripcion)).toBeVisible();
+  await expect(panel.getByText('Del tema', { exact: true })).toBeVisible();
+  expect(sesiones.inicios).toBe(0);
   await expect(lector).toBeVisible();
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
   await expect(
@@ -457,7 +550,10 @@ test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   await expect(area).not.toHaveCSS('box-shadow', /inset/);
   const rectLector = (await lector.boundingBox())!;
   const rectPanel = (await panel.boundingBox())!;
-  expect(rectLector.x + rectLector.width).toBeLessThanOrEqual(rectPanel.x + 1);
+  expect(rectPanel.x + rectPanel.width).toBeLessThanOrEqual(rectLector.x + 1);
+  const rectTarjetas = (await page.locator('.tarjetas-estudio').boundingBox())!;
+  const rectHoja = (await lector.locator('.lectura-pdf').boundingBox())!;
+  expect(rectHoja.x + rectHoja.width).toBeLessThanOrEqual(rectTarjetas.x + 1);
   await expect(
     page.getByRole('link', { name: 'Abrir edición interactiva' }),
   ).toBeVisible();
@@ -556,6 +652,7 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   await pestanas.getByRole('button', { name: 'Práctica', exact: true }).click();
   await expect(lector).toBeHidden();
   await expect(panel).toBeVisible();
+  await panel.getByText('Opciones de práctica', { exact: true }).click();
   await panel.getByLabel('Modo', { exact: true }).selectOption('simulacro');
   const empezar = panel.getByRole('button', { name: 'Hacer simulacro' });
   const urlAntes = page.url();
@@ -656,6 +753,7 @@ test('el tiempo del simulacro vence mientras su ventana está cerrada', async ({
   await irAlTema(page, tema.id);
 
   const panel = page.getByRole('region', { name: 'Práctica', exact: true });
+  await panel.getByText('Opciones de práctica', { exact: true }).click();
   await panel.getByLabel('Modo', { exact: true }).selectOption('simulacro');
   await panel
     .getByLabel('Tiempo por pregunta', { exact: true })

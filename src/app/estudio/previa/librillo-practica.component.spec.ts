@@ -9,6 +9,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { TestModule } from '../../test/test.module';
+import { LibrilloContextoPdfService } from './librillo-contexto-pdf.service';
 import { LibrilloPracticaComponent } from './librillo-practica.component';
 import {
   IntentoPracticaLibrillo,
@@ -46,6 +47,7 @@ describe('Práctica del Librillo', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
+        LibrilloContextoPdfService,
       ],
     })
       .overrideComponent(LibrilloPracticaComponent, {
@@ -107,6 +109,146 @@ describe('Práctica del Librillo', () => {
     await inicio;
     fixture.detectChanges();
   }
+
+  it('la previa administrativa limita a la página solo el banco con vínculos publicados', () => {
+    fixture.componentRef.setInput('vistaLibrillo', true);
+    fixture.componentRef.setInput('previaAdmin', true);
+    fixture.componentRef.setInput('pdf', pdf);
+    TestBed.inject(LibrilloContextoPdfService).referenciasAdmin.set({
+      doc: pdf.doc,
+      revision: pdf.revision,
+      referencias: [
+        {
+          id: 4,
+          revision: pdf.revision,
+          pagina: pdf.pagina,
+          tipo: 'PREGUNTA',
+          estado: 'publicada',
+          rectangulos: [],
+          preguntaId: 914,
+        },
+      ],
+    });
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    const preguntas = http.expectOne(environment.apiUrl + '/preguntas');
+    const tarjetas = http.expectOne(environment.apiUrl + '/flashcards');
+    expect(preguntas.request.body.where).toMatchObject({
+      temaId,
+      id: { in: [914] },
+    });
+    expect(tarjetas.request.body.where).not.toHaveProperty('id');
+    preguntas.flush({ data: [], pagination: { count: 1 } });
+    tarjetas.flush({ data: [], pagination: { count: 68 } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'De esta página · Vista previa',
+    );
+    expect(fixture.nativeElement.textContent).toContain(
+      'Del tema · Vista previa',
+    );
+    http.expectNone(url);
+  });
+
+  it('previsualiza material real sin iniciar sesión y usa el alcance vinculado solo al pulsar Tarjetas', async () => {
+    fixture.componentRef.setInput('vistaLibrillo', true);
+    cargar({
+      ...resumen,
+      muestra: {
+        pregunta: {
+          id: 1,
+          dificultad: 'BASICO',
+          descripcion: 'Pregunta vinculada',
+          respuestas: ['Opción A', 'Opción B'],
+        },
+        tarjeta: {
+          id: 2,
+          dificultad: 'INTERMEDIO',
+          descripcion: 'Tarjeta vinculada',
+        },
+      },
+    });
+    expect(fixture.nativeElement.textContent).toContain('Pregunta vinculada');
+    expect(fixture.nativeElement.textContent).toContain('Tarjeta vinculada');
+    expect(panel.alcancePanel('test')).toBe('pagina');
+    expect(panel.alcancePanel('flashcards')).toBe('pagina');
+    expect(panel.alcanceActual()).toBe('pagina');
+    http.expectNone(url + '/test');
+    http.expectNone(url + '/flashcards');
+    const inicio = panel.iniciarTarjetas();
+    const request = http.expectOne(url + '/flashcards');
+    expect(request.request.body).toEqual({
+      modo: 'practica',
+      alcance: 'pagina',
+      repaso: 'todo',
+      cantidad: 1,
+      ...pdf,
+    });
+    request.flush({
+      id: 55,
+      origenLibrillo: { ...origen, alcance: 'pagina', ...pdf },
+    });
+    await inicio;
+    expect(panel.tipo()).toBe('test');
+  });
+
+  it('en la previa administrativa consulta el banco académico del tema sin resumen, sesiones ni historial de alumno', () => {
+    fixture.componentRef.setInput('vistaLibrillo', true);
+    fixture.componentRef.setInput('previaAdmin', true);
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    http.expectNone(url);
+    const preguntas = http.expectOne(environment.apiUrl + '/preguntas');
+    const tarjetas = http.expectOne(environment.apiUrl + '/flashcards');
+    for (const request of [preguntas, tarjetas]) {
+      expect(request.request.body.where).toEqual({
+        temaId,
+        OR: [{ createdBy: { rol: { not: 'ALUMNO' } } }, { createdBy: null }],
+      });
+    }
+    preguntas.flush({
+      data: [
+        {
+          id: 1,
+          temaId,
+          dificultad: 'BASICO',
+          descripcion: 'Pregunta académica',
+          respuestas: ['A', 'B'],
+        },
+      ],
+      pagination: { count: 1 },
+    });
+    tarjetas.flush({
+      data: [
+        {
+          id: 2,
+          temaId,
+          dificultad: 'INTERMEDIO',
+          descripcion: 'Tarjeta académica',
+          solucion: 'Respuesta académica',
+        },
+      ],
+      pagination: { count: 68 },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Pregunta académica');
+    expect(fixture.nativeElement.textContent).toContain('Tarjeta académica');
+    expect(fixture.nativeElement.textContent).toContain('68');
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Respuesta académica',
+    );
+    panel.solucionAdminVisible.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Respuesta académica');
+    panel.iniciar();
+    panel.iniciarTarjetas();
+    panel.abrirHistorial();
+    panel.cambiarFiltro('test');
+    expect(panel.dialogoVisible()).toBe(false);
+    http.expectNone(url + '/test');
+    http.expectNone(url + '/flashcards');
+    http.expectNone((request) => request.url.includes('/historial'));
+  });
 
   it('envía los ajustes del simulacro de página y abre su resultado aunque la nota sea nula', async () => {
     cargar();
