@@ -621,12 +621,13 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   });
   const ayuda = page.locator('#ai-widget-btn');
   await expect(ayuda).toBeVisible();
+  await expect(lector).toBeVisible();
+  await expect(ayuda).toHaveCSS('top', '0px');
   const cajaAyuda = (await ayuda.boundingBox())!;
   const barraCampus = (await page.locator('app-layout .bar').boundingBox())!;
   expect(cajaAyuda.y + cajaAyuda.height).toBeLessThanOrEqual(
     barraCampus.y + barraCampus.height + 1,
   );
-  await expect(lector).toBeVisible();
   await expect(panel).toBeHidden();
   await pestanas
     .getByRole('button', { name: 'Anotaciones', exact: true })
