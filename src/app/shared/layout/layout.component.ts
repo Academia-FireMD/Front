@@ -176,12 +176,14 @@ export class LayoutComponent {
     const actual = this.router.parseUrl(this.router.url);
     const ruta =
       actual.root.children['primary']?.segments.map(({ path }) => path) ?? [];
-    if (
-      ruta.length !== 5 ||
-      ruta.slice(0, 4).join('/') !== 'app/documentacion/alumno/librillo'
-    )
-      return;
-    const id = usuarioIdDeSubject(ruta[4]);
+    const lectorComun = ruta.join('/') === 'app/librillos';
+    const lectorAnterior =
+      ruta.length === 5 &&
+      ruta.slice(0, 4).join('/') === 'app/documentacion/alumno/librillo';
+    if (!lectorComun && !lectorAnterior) return;
+    const id = usuarioIdDeSubject(
+      lectorComun ? actual.queryParamMap.get('doc') : ruta[4],
+    );
     const historial = this.location.getState() as RetornoBiblioteca | null;
     const guardado = historial?.misDocumentos;
     const candidato =

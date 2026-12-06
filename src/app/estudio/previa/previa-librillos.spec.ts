@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Component } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,6 +11,12 @@ import { AuthService } from '../../services/auth.service';
 import { TemaService } from '../../services/tema.service';
 import { UserService } from '../../services/user.service';
 import { DocumentoTemario } from '../../shared/models/documentacion.model';
+import { ModuloApp } from '../../shared/models/modulo-app.enum';
+import { Rol } from '../../shared/models/user.model';
+import {
+  previaAdminResolver,
+  previaLibrillosGuard,
+} from './previa-librillos.guard';
 import { PreviaLibrillosPdfComponent } from './previa-librillos-pdf.component';
 import { PreviaLibrillosComponent } from './previa-librillos.component';
 import {
@@ -117,11 +124,28 @@ jest.mock('./previa-librillos-pdf.component', () => {
   })
   class PdfPrueba {
     @Input() documento!: DocumentoTemario;
+    @Input() previaAdmin = false;
     readonly guardarAntesDeSalir = jest.fn(async () => true);
     readonly estadoGuardadoAlSalir = jest.fn(() => 'guardado');
   }
 
   return { PreviaLibrillosPdfComponent: PdfPrueba };
+});
+
+jest.mock('../estudio-workspace.component', () => {
+  const { Component, Input } = jest.requireActual('@angular/core');
+  @Component({
+    selector: 'app-estudio-workspace',
+    standalone: true,
+    template: 'Lector R12',
+  })
+  class WorkspacePrueba {
+    @Input() documentoIntegrado!: number;
+    @Input() previaAdmin = false;
+    @Input() tituloIntegrado?: string;
+    readonly guardarAntesDeSalir = jest.fn(async () => undefined);
+  }
+  return { EstudioWorkspaceComponent: WorkspacePrueba };
 });
 
 describe('Navegación del Temario', () => {
@@ -148,6 +172,12 @@ describe('Navegación del Temario', () => {
   ];
   const getAllTemas$ = jest.fn(() => of([tema]));
   const getDocumentTree$ = jest.fn(() => of(arbol));
+  const getDocumentoPreviaAdmin$ = jest.fn(
+    (_doc: number, _tema: number | null) => of(arbol),
+  );
+  const getUserProfile$ = jest.fn(() => of({ suscripciones: [] }));
+  let rol = Rol.ALUMNO;
+  let r12Activo = false;
   const warning = jest.fn();
   const ruta = '/app/librillos';
 
@@ -159,6 +189,10 @@ describe('Navegación del Temario', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    rol = Rol.ALUMNO;
+    r12Activo = false;
+    @Component({ standalone: true, template: 'Gestión de documentación' })
+    class Gestion {}
     const guardar: CanDeactivateFn<PreviaLibrillosComponent> = (
       componente,
       _ruta,
@@ -172,14 +206,22 @@ describe('Navegación del Temario', () => {
           {
             path: 'app/librillos',
             component: PreviaLibrillosComponent,
+            canActivate: [previaLibrillosGuard],
+            resolve: { previaAdmin: previaAdminResolver },
             canDeactivate: [guardar],
             runGuardsAndResolvers: 'paramsOrQueryParamsChange',
           },
+          { path: 'app/documentacion', component: Gestion },
+          { path: 'acceso-denegado', component: Gestion },
         ]),
         { provide: TemaService, useValue: { getAllTemas$ } },
         {
           provide: DocumentosService,
-          useValue: { getDocumentTree$, markAsSeen$: () => of(null) },
+          useValue: {
+            getDocumentTree$,
+            getDocumentoPreviaAdmin$,
+            markAsSeen$: () => of(null),
+          },
         },
         {
           provide: AuthService,
@@ -191,15 +233,170 @@ describe('Navegación del Temario', () => {
         },
         {
           provide: UserService,
-          useValue: { getUserProfile$: () => of({ suscripciones: [] }) },
+          useValue: { getUserProfile$, getCurrentUser$: () => of({ rol }) },
         },
         {
           provide: AppConfigService,
-          useValue: { isModuloHabilitado: () => false },
+          useValue: {
+            isModuloHabilitado: (m: ModuloApp) =>
+              m === ModuloApp.DOCUMENTACION ||
+              (m === ModuloApp.LIBRILLOS && r12Activo),
+          },
         },
         { provide: ToastrService, useValue: { warning } },
       ],
     });
+  });
+
+  it.each([Rol.ADMIN, Rol.SUPERADMIN])(
+    'abre el mismo enlace compartido en previa %s sin cargar perfil, árbol o banco de alumno',
+    async (rolAdmin) => {
+      rol = rolAdmin;
+      const puentes = { ...doc, id: 46, identificador: 'Puentes', temaId: 82 };
+      getDocumentoPreviaAdmin$.mockReturnValueOnce(
+        of([
+          {
+            id: 1,
+            nombre: 'Construcción',
+            temas: [
+              {
+                id: 82,
+                numero: 5,
+                descripcion: 'Puentes',
+                documentos: [puentes],
+              },
+            ],
+          },
+        ]),
+      );
+      const enlace = ruta + '?tema=82&doc=46&vista=librillo&pagina=4';
+      const harness = await RouterTestingHarness.create(enlace);
+      const componente = harness.routeDebugElement!
+        .componentInstance as PreviaLibrillosComponent;
+      expect(TestBed.inject(Router).url).toBe(enlace);
+      expect(componente.previaAdmin()).toBe(true);
+      expect(componente.seleccion().documento?.id).toBe(46);
+      expect(componente.lectorPdfActivo()).toBe(true);
+      expect(componente.practicaDisponible()).toBe(false);
+      expect(componente.parametrosPractica()).toBeUndefined();
+      expect(getDocumentoPreviaAdmin$).toHaveBeenCalledWith(46, 82);
+      expect(getUserProfile$).not.toHaveBeenCalled();
+      expect(getDocumentTree$).not.toHaveBeenCalled();
+      expect(getAllTemas$).not.toHaveBeenCalled();
+      await componente.volverABiblioteca();
+      expect(TestBed.inject(Router).url).toBe('/app/documentacion?temaId=82');
+    },
+  );
+
+  it('mantiene la gestión para admin sin documento', async () => {
+    rol = Rol.ADMIN;
+    await RouterTestingHarness.create(ruta + '?tema=82');
+    expect(TestBed.inject(Router).url).toBe('/app/documentacion?temaId=82');
+    expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
+  });
+
+  it('selecciona la previa R12 administrativa y conserva el documento al cambiar de página', async () => {
+    rol = Rol.ADMIN;
+    r12Activo = true;
+    const r12 = {
+      ...doc,
+      id: 46,
+      isDownloadable: false,
+      librillo: { edicion: 'R12', titulo: 'Puentes R12' },
+    };
+    getDocumentoPreviaAdmin$.mockReturnValueOnce(
+      of([
+        {
+          id: 1,
+          nombre: 'Construcción',
+          temas: [
+            { id: 82, numero: 5, descripcion: 'Puentes', documentos: [r12] },
+          ],
+        },
+      ]),
+    );
+    const enlace = ruta + '?tema=82&doc=46&vista=librillo';
+    const harness = await RouterTestingHarness.create(enlace + '&pagina=4');
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    expect(componente.lectorR12Activo()).toBe(true);
+    expect(componente.lectorPdfActivo()).toBe(false);
+    expect(componente.recursosMontados()).toEqual(['82:46:r12:4']);
+    await harness.navigateByUrl(enlace + '&pagina=5');
+    expect(componente.seleccion().documento?.id).toBe(46);
+    expect(componente.recursosMontados()).toEqual(['82:46:r12:5']);
+    expect(getDocumentoPreviaAdmin$).toHaveBeenCalledTimes(1);
+    expect(getDocumentTree$).not.toHaveBeenCalled();
+  });
+
+  it('abre Puentes al alumno autorizado y permite volver si no pertenece a su catálogo', async () => {
+    const puentes = { ...doc, id: 46, identificador: 'Puentes' };
+    getDocumentTree$.mockReturnValueOnce(
+      of([
+        {
+          id: 1,
+          nombre: 'Construcción',
+          temas: [
+            {
+              id: 82,
+              numero: 5,
+              descripcion: 'Puentes',
+              documentos: [puentes],
+            },
+          ],
+        },
+      ]),
+    );
+    const enlace = ruta + '?tema=82&doc=46&vista=librillo';
+    const harness = await RouterTestingHarness.create(enlace);
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    expect(componente.previaAdmin()).toBe(false);
+    expect(visor(harness)?.documento.id).toBe(46);
+    expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
+    await componente.volverABiblioteca();
+    expect(TestBed.inject(Router).url).toContain('vista=documentos');
+  });
+
+  it('no consulta administración ni monta un lector para Alicante sin acceso', async () => {
+    getDocumentTree$.mockReturnValueOnce(of([]));
+    const harness = await RouterTestingHarness.create(
+      ruta + '?tema=82&doc=46&vista=librillo',
+    );
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    expect(componente.seleccion().documento).toBeUndefined();
+    expect(componente.seleccion().temaInaccesible).toBe(true);
+    expect(visor(harness)).toBeUndefined();
+    expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'no está disponible',
+    );
+  });
+
+  it('prefiere R12 si el árbol lo autoriza, pero conserva la elección PDF explícita', async () => {
+    r12Activo = true;
+    const r12 = {
+      ...doc,
+      librillo: { edicion: 'R12', titulo: 'Material R12' },
+    };
+    getDocumentTree$.mockReturnValueOnce(
+      of([
+        { id: 1, nombre: 'Normativa', temas: [{ ...tema, documentos: [r12] }] },
+      ]),
+    );
+    const harness = await RouterTestingHarness.create(
+      ruta + '?tema=9&doc=21&vista=pdf',
+    );
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    expect(componente.lectorR12Activo()).toBe(false);
+    expect(componente.lectorPdfActivo()).toBe(true);
+    await harness.navigateByUrl(ruta + '?tema=9&doc=21&vista=librillo');
+    expect(componente.lectorR12Activo()).toBe(true);
+    expect(componente.lectorPdfActivo()).toBe(false);
+    expect(componente.pdfOriginalDisponible()).toBe(true);
+    expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
   });
 
   it('abre el árbol sin selección incluso con una vista antigua', async () => {

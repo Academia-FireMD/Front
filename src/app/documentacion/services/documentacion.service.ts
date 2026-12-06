@@ -46,6 +46,46 @@ export class DocumentosService extends ApiBaseService {
     >;
   }
 
+  // Solo la API de administración puede localizar una ficha no publicada.
+  public getDocumentoPreviaAdmin$(
+    id: number,
+    temaId: number | null,
+  ): Observable<ModuloTemario[]> {
+    return this.getDocumentosAdministracion$({
+      skip: 0,
+      take: 1,
+      searchTerm: '',
+      where: { id, ...(temaId === null ? {} : { temaId }) },
+    }).pipe(
+      map(({ data }) => {
+        const doc = data.find(
+          (d) =>
+            d.id === id && d.tema && (temaId === null || d.tema.id === temaId),
+        );
+        if (!doc?.tema) return [];
+        return [
+          {
+            id: 0,
+            nombre: 'Documentación',
+            temas: [
+              {
+                ...doc.tema,
+                descripcion: doc.tema.descripcion ?? '',
+                documentos: [
+                  {
+                    ...doc,
+                    isNew: false,
+                    isDownloadable: !!doc.url,
+                  },
+                ],
+              },
+            ],
+          },
+        ];
+      }),
+    );
+  }
+
   public eliminarDocumento$(id: number): Observable<void> {
     return this.delete(`/${id}`) as Observable<void>;
   }
@@ -123,27 +163,33 @@ export class DocumentosService extends ApiBaseService {
 
   public descargarConRevision$(
     id: number,
+    previaAdmin = false,
   ): Observable<{ archivo: Blob; revision: string | null }> {
-    return this.http
-      .post(
-        `${environment.apiUrl + this.controllerPrefix}/${id}/download`,
-        {},
-        {
+    const url = environment.apiUrl + this.controllerPrefix + '/' + id;
+    const respuesta = previaAdmin
+      ? this.http.get(url + '/previa-pdf', {
           responseType: 'blob',
           observe: 'response',
-        },
-      )
-      .pipe(
-        map((response) => {
-          if (!response.body) {
-            throw new Error('No se pudo descargar el archivo');
-          }
-          return {
-            archivo: response.body,
-            revision: response.headers.get('X-Librillo-Revision'),
-          };
-        }),
-      );
+        })
+      : this.http.post(
+          url + '/download',
+          {},
+          {
+            responseType: 'blob',
+            observe: 'response',
+          },
+        );
+    return respuesta.pipe(
+      map((response) => {
+        if (!response.body) {
+          throw new Error('No se pudo descargar el archivo');
+        }
+        return {
+          archivo: response.body,
+          revision: response.headers.get('X-Librillo-Revision'),
+        };
+      }),
+    );
   }
 
   public createOverride$(

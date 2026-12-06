@@ -6,7 +6,10 @@ import { NavigationStatusComponent } from './shared/components/navigation-status
 import { roleGuard } from './guards/auth/role.guard';
 import type { EstudioWorkspaceComponent } from './estudio/estudio-workspace.component';
 import type { PreviaLibrillosComponent } from './estudio/previa/previa-librillos.component';
-import { previaLibrillosGuard } from './estudio/previa/previa-librillos.guard';
+import {
+  previaAdminResolver,
+  previaLibrillosGuard,
+} from './estudio/previa/previa-librillos.guard';
 import { moduloGuard } from './guards/modulo.guard';
 import { SubscriptionGuard } from './guards/subscription.guard';
 import { superadminGuard } from './guards/superadmin.guard';
@@ -35,6 +38,7 @@ const librillosRoutes: Routes = environment.librillosMenu
           previaLibrillosGuard,
         ],
         canDeactivate: [guardarSalidaTemario],
+        resolve: { previaAdmin: previaAdminResolver },
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         data: {
           expectedRole: 'ALUMNO',

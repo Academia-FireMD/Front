@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, ResolveFn, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { catchError, filter, map, of, take, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -28,16 +28,33 @@ export const previaLibrillosGuard: CanActivateFn = (ruta) => {
     timeout(12000),
     map(({ rol }) => {
       if (!auth.isSessionCurrent(sesion)) return denegado;
-      if (esAdminOSuperior(rol)) {
+      if (esAdminOSuperior(rol) && !ruta.queryParamMap.has('doc')) {
         const temaId = usuarioIdDeSubject(ruta.queryParamMap.get('tema'));
         return router.createUrlTree(['/app/documentacion'], {
           queryParams: temaId ? { temaId } : undefined,
         });
       }
-      return rol === Rol.ALUMNO || denegado;
+      return rol === Rol.ALUMNO || esAdminOSuperior(rol) || denegado;
     }),
     catchError(() => of(perfil)),
   );
+};
+
+// La elección de la API de lectura usa el rol verificado por el servidor.
+export const previaAdminResolver: ResolveFn<boolean> = () => {
+  const auth = inject(AuthService);
+  const sesion = auth.sessionSnapshot();
+  return inject(UserService)
+    .getCurrentUser$()
+    .pipe(
+      timeout(12000),
+      filter(
+        ({ rol }) =>
+          auth.isSessionCurrent(sesion) &&
+          (rol === Rol.ALUMNO || esAdminOSuperior(rol)),
+      ),
+      map(({ rol }) => esAdminOSuperior(rol)),
+    );
 };
 
 // Se ejecuta después de las guardas de acceso de Documentación.

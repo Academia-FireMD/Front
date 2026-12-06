@@ -90,6 +90,9 @@ describe('Documentos del tema', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a.doc-info')).not.toBeNull();
     expect(
+      fixture.nativeElement.querySelector('a.doc-info').getAttribute('href'),
+    ).toBe('/app/librillos?tema=47&doc=145&vista=librillo');
+    expect(
       fixture.nativeElement.querySelector('.descarga-biblioteca'),
     ).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain(

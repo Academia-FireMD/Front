@@ -149,11 +149,22 @@ export class EstudioWorkspaceComponent {
   }
 
   readonly documentoPrevia = input<number>();
+  readonly documentoIntegrado = input<number>();
+  readonly previaAdmin = input(false);
+  readonly tituloIntegrado = input<string>();
+  get integrado() {
+    return this.documentoIntegrado() !== undefined;
+  }
   get tipo(): RecursoEstudio['tipo'] {
-    return this.enPrevia ? 'librillo' : this.route.snapshot.data['recurso'];
+    return this.enPrevia || this.integrado
+      ? 'librillo'
+      : this.route.snapshot.data['recurso'];
   }
   get enPrevia() {
-    return this.documentoPrevia() !== undefined;
+    return (
+      this.documentoPrevia() !== undefined ||
+      (this.integrado && this.previaAdmin())
+    );
   }
   get visorInmersivo() {
     return (
@@ -218,7 +229,7 @@ export class EstudioWorkspaceComponent {
         if (this.active && !this.auth.isSessionCurrent(this.active.session))
           this.sesionCambiada();
       });
-    if (this.enPrevia) {
+    if (this.enPrevia || this.integrado) {
       this.cargar();
     } else {
       combineLatest([this.route.paramMap, this.route.fragment])
@@ -269,7 +280,9 @@ export class EstudioWorkspaceComponent {
       return;
     }
     const documentoId = usuarioIdDeSubject(
-      this.documentoPrevia() ?? this.route.snapshot.paramMap.get('documentoId'),
+      this.documentoIntegrado() ??
+        this.documentoPrevia() ??
+        this.route.snapshot.paramMap.get('documentoId'),
     );
     if (this.tipo === 'librillo' && documentoId === null) {
       this.fallo.set('El documento no está disponible.');
@@ -299,11 +312,17 @@ export class EstudioWorkspaceComponent {
       const recurso = data.recurso;
       const meta =
         recurso.tipo === 'librillo'
-          ? await firstValueFrom(
-              this.api
-                .librillo(recurso.documentoId)
-                .pipe(takeUntil(data.cancel), timeout(15000)),
-            )
+          ? this.integrado && data.preview
+            ? {
+                documentoId: recurso.documentoId,
+                edicion: 'R12',
+                titulo: this.tituloIntegrado(),
+              }
+            : await firstValueFrom(
+                this.api
+                  .librillo(recurso.documentoId)
+                  .pipe(takeUntil(data.cancel), timeout(15000)),
+              )
           : null;
       if (!this.vigente(data)) return;
       if (
@@ -315,9 +334,10 @@ export class EstudioWorkspaceComponent {
         throw new Error('Edición interactiva no disponible');
       data.edition = meta?.edicion;
       const html = await firstValueFrom(
-        this.api
-          .html(recurso, data.edition)
-          .pipe(takeUntil(data.cancel), timeout(15000)),
+        (this.integrado && data.preview
+          ? this.api.html(recurso, data.edition, true)
+          : this.api.html(recurso, data.edition)
+        ).pipe(takeUntil(data.cancel), timeout(15000)),
       );
       let drafts: Record<string, string> = data.preview
         ? {}
@@ -464,7 +484,7 @@ export class EstudioWorkspaceComponent {
           (aviso) => this.enviar(data, 'voz', aviso),
         );
       }
-      if (meta) {
+      if (meta?.titulo) {
         this.titulo.set(meta.titulo);
         this.edicion.set(meta.edicion);
       }
@@ -480,6 +500,11 @@ export class EstudioWorkspaceComponent {
           edition: meta?.edicion ?? '',
           drafts,
           preview: data.preview,
+          pagina: this.integrado
+            ? (usuarioIdDeSubject(
+                this.route.snapshot.queryParamMap.get('pagina'),
+              ) ?? undefined)
+            : undefined,
           apariencia: aparienciaEstudio(),
         },
         imagenes,
@@ -861,7 +886,11 @@ export class EstudioWorkspaceComponent {
     const doc = this.route.snapshot.paramMap.get('documentoId');
     if (!environment.librillosMenu || params.get('original') !== 'pdf' || !doc)
       return undefined;
-    return { doc, tema: params.get('tema'), vista: 'librillo' };
+    return {
+      doc,
+      tema: params.get('tema'),
+      vista: this.activeR12() ? 'pdf' : 'librillo',
+    };
   }
 
   async abrirPdfOriginal() {
@@ -881,7 +910,7 @@ export class EstudioWorkspaceComponent {
 
   async guardarAntesDeSalir() {
     const data = this.active;
-    if (!data || !this.url()) return;
+    if (!data || data.preview || !this.url()) return;
     data.salida ??= new Promise<void>((resolve) => {
       const finish = () => {
         clearTimeout(timer);

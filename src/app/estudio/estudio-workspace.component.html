@@ -1,4 +1,4 @@
-@if (activeR12() && !enPrevia) {
+@if (activeR12() && !enPrevia && !integrado) {
   <div class="r12-salida">
     <button
       #volverButton
@@ -17,7 +17,7 @@
   !activeR12() && (tipo === "librillo" || desdeGestion() || mostrarEstado())
 ) {
   <header class="visor-header">
-    @if ((tipo === "librillo" && !enPrevia) || desdeGestion()) {
+    @if ((tipo === "librillo" && !enPrevia && !integrado) || desdeGestion()) {
       <button
         #volverButton
         type="button"

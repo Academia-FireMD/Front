@@ -1,4 +1,6 @@
 import { Location } from '@angular/common';
+import { EstudioWorkspaceComponent } from '../estudio-workspace.component';
+import { Tema } from '../../shared/models/pregunta.model';
 import { leerResumenesR12, ResumenR12 } from '../estudio-resumen-r12';
 import {
   ChangeDetectionStrategy,
@@ -95,6 +97,7 @@ const cargando = { estado: 'cargando', datos: [] as never[] } as const;
     DocumentosDelTemaComponent,
     PreviaLibrillosPdfComponent,
     LibrilloPracticaComponent,
+    EstudioWorkspaceComponent,
     OposicionIdentidadComponent,
   ],
   providers: [LibrilloContextoPdfService],
@@ -121,6 +124,7 @@ export class PreviaLibrillosComponent {
   readonly salidaPendiente = signal<string | null>(null);
   private opcionesSalidaPendiente?: NavigationBehaviorOptions;
   private readonly visorPdf = viewChild(PreviaLibrillosPdfComponent);
+  private readonly visorR12 = viewChild(EstudioWorkspaceComponent);
   readonly panelPractica = viewChild(LibrilloPracticaComponent);
   private readonly botonRegreso =
     viewChild<ElementRef<HTMLButtonElement>>('botonRegreso');
@@ -133,6 +137,10 @@ export class PreviaLibrillosComponent {
   private readonly params = toSignal(this.ruta.queryParamMap, {
     initialValue: this.ruta.snapshot.queryParamMap,
   });
+  readonly previaAdmin = toSignal(
+    this.ruta.data.pipe(map((data) => data['previaAdmin'] === true)),
+    { initialValue: this.ruta.snapshot.data['previaAdmin'] === true },
+  );
   private readonly resultadosBiblioteca = viewChild<ElementRef<HTMLElement>>(
     'resultadosBiblioteca',
   );
@@ -144,21 +152,52 @@ export class PreviaLibrillosComponent {
   private readonly ramasCerradasConBusqueda = signal<readonly string[]>([]);
 
   private readonly fuentes = toSignal(
-    this.auth.currentIdentity$.pipe(
-      startWith(null),
-      map(() => this.auth.isSessionCurrent(this.sesion)),
-      distinctUntilChanged(),
-      switchMap((vigente) =>
-        vigente
-          ? combineLatest({
-              banco: this.cargarFuente('banco', () =>
-                this.banco.getAllTemas$(),
-              ),
-              arbol: this.cargarFuente('arbol', () =>
-                this.documentos.getDocumentTree$(),
-              ),
-            })
-          : of(null),
+    combineLatest([
+      this.auth.currentIdentity$.pipe(startWith(null)),
+      this.ruta.data,
+    ]).pipe(
+      map(([, data]) => ({
+        vigente: this.auth.isSessionCurrent(this.sesion),
+        previa: data['previaAdmin'] === true,
+      })),
+      distinctUntilChanged(
+        (a, b) => a.vigente === b.vigente && a.previa === b.previa,
+      ),
+      switchMap(({ vigente, previa }) =>
+        !vigente
+          ? of(null)
+          : previa
+            ? combineLatest({
+                banco: of<Carga<Tema>>({ estado: 'disponible', datos: [] }),
+                arbol: this.ruta.queryParamMap.pipe(
+                  map((params) => ({
+                    doc: usuarioIdDeSubject(params.get('doc')),
+                    tema: usuarioIdDeSubject(params.get('tema')),
+                    temaExplicito: params.has('tema'),
+                  })),
+                  distinctUntilChanged(
+                    (a, b) =>
+                      a.doc === b.doc &&
+                      a.tema === b.tema &&
+                      a.temaExplicito === b.temaExplicito,
+                  ),
+                  switchMap(({ doc, tema, temaExplicito }) =>
+                    this.cargarFuente('arbol', () =>
+                      doc === null || (temaExplicito && tema === null)
+                        ? of([])
+                        : this.documentos.getDocumentoPreviaAdmin$(doc, tema),
+                    ),
+                  ),
+                ),
+              })
+            : combineLatest({
+                banco: this.cargarFuente('banco', () =>
+                  this.banco.getAllTemas$(),
+                ),
+                arbol: this.cargarFuente('arbol', () =>
+                  this.documentos.getDocumentTree$(),
+                ),
+              }),
       ),
     ),
     { initialValue: { banco: cargando, arbol: cargando } },
@@ -206,9 +245,9 @@ export class PreviaLibrillosComponent {
     ),
   );
   private readonly perfil = toSignal(
-    this.auth.currentIdentity$.pipe(
-      switchMap(() =>
-        this.auth.isSessionCurrent(this.sesion)
+    combineLatest([this.auth.currentIdentity$, this.ruta.data]).pipe(
+      switchMap(([, data]) =>
+        data['previaAdmin'] !== true && this.auth.isSessionCurrent(this.sesion)
           ? this.usuarios.getUserProfile$().pipe(catchError(() => of(null)))
           : of(null),
       ),
@@ -275,11 +314,20 @@ export class PreviaLibrillosComponent {
   });
   readonly recursosMontados = computed(() => {
     const clave = this.claveSeleccion();
-    return clave ? [clave] : [];
+    return clave
+      ? [
+          this.lectorR12Activo()
+            ? clave + ':r12:' + (this.params().get('pagina') ?? '')
+            : clave,
+        ]
+      : [];
   });
   readonly parametrosPractica = computed(() => {
     const { tema, documento } = this.seleccion();
-    return tema?.enBanco
+    return !this.previaAdmin() &&
+      !this.lectorR12Activo() &&
+      !this.seleccion().documentoInaccesible &&
+      tema?.enBanco
       ? parametrosPracticaLibrillo({
           id: tema.id,
           documentoId: documento?.isDownloadable ? documento.id : undefined,
@@ -300,14 +348,26 @@ export class PreviaLibrillosComponent {
   );
   readonly practicaDisponible = computed(
     () =>
+      !this.previaAdmin() &&
+      !this.lectorR12Activo() &&
+      !this.seleccion().documentoInaccesible &&
       !!this.seleccion().tema?.enBanco &&
       this.pdfInteractivo() &&
       (this.testActivo() || this.flashcardsActivas()),
   );
-  readonly lectorPdfActivo = computed(() => {
+  readonly lectorR12Activo = computed(
+    () =>
+      this.librillosActivos() &&
+      this.seleccion().documento?.librillo?.edicion === 'R12' &&
+      this.params().get('vista') !== 'pdf',
+  );
+  readonly pdfOriginalDisponible = computed(() => {
     const { documento } = this.seleccion();
     return !!documento && pdfDisponible(documento);
   });
+  readonly lectorPdfActivo = computed(
+    () => !this.lectorR12Activo() && this.pdfOriginalDisponible(),
+  );
   readonly contextoPractica = computed(() => {
     const pdf = this.contextoPdf.contexto();
     return this.lectorPdfActivo() && pdf?.doc === this.seleccion().documento?.id
@@ -326,7 +386,14 @@ export class PreviaLibrillosComponent {
           this.estado() !== 'sesion' && this.auth.isSessionCurrent(this.sesion);
         const usuario = usuarioIdDeSubject(this.sesion.sub);
         this.resumenesR12.set({});
-        if (!vigente || usuario === null || !biblioteca.size) return;
+        if (
+          !this.esBiblioteca() ||
+          this.previaAdmin() ||
+          !vigente ||
+          usuario === null ||
+          !biblioteca.size
+        )
+          return;
         const ids = [...biblioteca.values()]
           .filter(({ documento }) => documento.librillo?.edicion === 'R12')
           .map(({ documento }) => documento.id);
@@ -357,7 +424,11 @@ export class PreviaLibrillosComponent {
       () => {
         const params = this.params();
         this.perfil();
-        if (esVistaBiblioteca(params) && this.arbolDisponible()) {
+        if (
+          !this.previaAdmin() &&
+          esVistaBiblioteca(params) &&
+          this.arbolDisponible()
+        ) {
           this.restaurarBiblioteca(params);
         }
       },
@@ -396,7 +467,8 @@ export class PreviaLibrillosComponent {
         queryParams: {
           tema: recurso.tema.id,
           doc: id,
-          vista: 'librillo',
+          vista:
+            recurso.documento.librillo?.edicion === 'R12' ? 'pdf' : 'librillo',
           pagina: null,
           referencia: null,
         },
@@ -413,6 +485,18 @@ export class PreviaLibrillosComponent {
   abrirEdicion({ id, url }: { id: number; url: UrlTree }) {
     if (!this.esBiblioteca()) return;
     const estado = this.conservarBiblioteca(id);
+    const recurso = this.biblioteca().get(id);
+    if (
+      this.librillosActivos() &&
+      recurso?.documento.librillo?.edicion === 'R12'
+    ) {
+      void this.router.navigate([], {
+        relativeTo: this.ruta,
+        queryParams: { tema: recurso.tema.id, doc: id, vista: 'librillo' },
+        state: { misDocumentos: estado },
+      });
+      return;
+    }
     void this.router.navigateByUrl(url, {
       state: { misDocumentos: estado, volverAMisDocumentos: true },
     });
@@ -525,6 +609,13 @@ export class PreviaLibrillosComponent {
   }
 
   volverABiblioteca() {
+    if (this.previaAdmin()) {
+      return this.router.navigate(['/app/documentacion'], {
+        queryParams: {
+          temaId: this.seleccion().tema?.id ?? this.params().get('tema'),
+        },
+      });
+    }
     const estado = this.estadoRetornoBiblioteca();
     if (estado.misDocumentos) {
       return this.router.navigateByUrl(
@@ -563,7 +654,7 @@ export class PreviaLibrillosComponent {
         queryParams: {
           tema: tema.id,
           doc: referencia.doc,
-          vista: 'librillo',
+          vista: params.get('vista') === 'pdf' ? 'pdf' : 'librillo',
           pagina: referencia.pagina,
           referencia: referencia.referencia,
         },
@@ -605,6 +696,12 @@ export class PreviaLibrillosComponent {
   }
 
   async guardarAntesDeSalir(destino?: string) {
+    if (this.previaAdmin()) return true;
+    const r12 = this.visorR12();
+    if (r12) {
+      await r12.guardarAntesDeSalir();
+      return true;
+    }
     const visor = this.visorPdf();
     if (!visor) return true;
 
@@ -622,7 +719,9 @@ export class PreviaLibrillosComponent {
         const siguiente = seleccionLibrillo(this.temas(), url.queryParamMap);
         if (
           actual.tema?.id === siguiente.tema?.id &&
-          actual.documento?.id === siguiente.documento?.id
+          actual.documento?.id === siguiente.documento?.id &&
+          (url.queryParamMap.get('vista') === 'pdf') ===
+            (this.params().get('vista') === 'pdf')
         ) {
           return true;
         }

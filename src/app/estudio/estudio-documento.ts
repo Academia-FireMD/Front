@@ -36,6 +36,17 @@ export function prepararDocumentoEstudio(
       .replaceAll('1100px', '1000px');
     if (!documento.includes('<!--TF_LIBRILLO_CONFIG:'))
       throw new Error('Falta el marcador del Librillo R12');
+    if (
+      config.pagina !== undefined &&
+      Number.isSafeInteger(config.pagina) &&
+      config.pagina > 0
+    ) {
+      documento = sustituir(
+        documento,
+        '\nbuildSides();\nbuildSheets();',
+        `\nS.hoja = Math.min(DOC.hojas.length - 1, ${config.pagina - 1});\nbuildSides();\nbuildSheets();`,
+      );
+    }
     const inicio = documento.indexOf('const IMG = {}; let imgDB = null;');
     const fin = documento.indexOf('async function imgShrink(file)', inicio);
     if (inicio < 0 || fin < 0)

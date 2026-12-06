@@ -67,11 +67,17 @@ export class DocumentosDelTemaComponent {
   enlaceEdicion(documento: DocumentoTemario) {
     const biblioteca = !!this.biblioteca();
     const temario = this.modoTemario();
+    const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
+    if (temario && documento.librillo?.edicion === 'R12') {
+      return this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
+        queryParams: { tema, doc: documento.id, vista: 'librillo' },
+      });
+    }
     return this.router.createUrlTree(
       ['/app/documentacion/alumno/librillo', documento.id],
       {
         queryParams: {
-          tema: this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId(),
+          tema,
           desde: biblioteca ? ORIGEN_BIBLIOTECA : temario ? 'librillos' : null,
           vista: temario ? 'documentos' : null,
           original: temario && pdfDisponible(documento) ? 'pdf' : null,
