@@ -56,6 +56,15 @@ app-layout
     )
     :is(#ai-widget-btn, app-ai-assistant-widget .ai-pw-bubble) {
     bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)) !important;
+
+    // En móvil el campus ya reserva una barra arriba para la navegación.
+    @media (max-width: 575.98px) {
+      top: 0 !important;
+      right: 0.75rem !important;
+      bottom: auto !important;
+      width: 44px !important;
+      height: 44px !important;
+    }
   }
 }
 
