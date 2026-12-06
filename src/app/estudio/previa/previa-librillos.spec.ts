@@ -1,4 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  provideHttpClientTesting,
+  HttpTestingController,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -125,6 +130,7 @@ jest.mock('./previa-librillos-pdf.component', () => {
   class PdfPrueba {
     @Input() documento!: DocumentoTemario;
     @Input() previaAdmin = false;
+    @Input() vistaLibrillo = false;
     readonly guardarAntesDeSalir = jest.fn(async () => true);
     readonly estadoGuardadoAlSalir = jest.fn(() => 'guardado');
   }
@@ -202,6 +208,8 @@ describe('Navegación del Temario', () => {
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([
           {
             path: 'app/librillos',
@@ -283,6 +291,14 @@ describe('Navegación del Temario', () => {
       expect(getUserProfile$).not.toHaveBeenCalled();
       expect(getDocumentTree$).not.toHaveBeenCalled();
       expect(getAllTemas$).not.toHaveBeenCalled();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectNone((request) => request.url.includes('/practica'));
+      for (const request of http.match((request) =>
+        /\/(preguntas|flashcards)$/.test(request.url),
+      )) {
+        expect(request.request.body.where.temaId).toBe(82);
+        request.flush({ data: [], pagination: { count: 0 } });
+      }
       await componente.volverABiblioteca();
       expect(TestBed.inject(Router).url).toBe('/app/documentacion?temaId=82');
     },
@@ -396,6 +412,20 @@ describe('Navegación del Temario', () => {
     expect(componente.lectorR12Activo()).toBe(true);
     expect(componente.lectorPdfActivo()).toBe(false);
     expect(componente.pdfOriginalDisponible()).toBe(true);
+    const menu =
+      harness.routeNativeElement?.querySelector<HTMLDetailsElement>(
+        '.salida-r12',
+      );
+    expect(menu?.open).toBe(false);
+    expect(menu?.querySelector('summary')?.getAttribute('aria-label')).toBe(
+      'Opciones de navegación del librillo',
+    );
+    expect(menu?.querySelector('a')?.getAttribute('href')).toContain(
+      'vista=pdf',
+    );
+    expect(menu?.querySelector('button')?.getAttribute('aria-label')).toBe(
+      'Volver a Mis documentos',
+    );
     expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
   });
 

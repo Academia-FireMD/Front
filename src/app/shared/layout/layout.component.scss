@@ -403,7 +403,7 @@
 :host
   ::ng-deep
   .layout-content:has(
-    app-estudio-workspace.visor-r12,
+    app-estudio-workspace:is(.visor-r12, .librillo-r12-integrado),
     .contenido-librillo.lector-comun
   ) {
   // El motor calcula la hoja al abrir. Una transición desde ancho cero

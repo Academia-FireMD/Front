@@ -35,7 +35,10 @@ body.aula-inmersiva-activa .layout-content {
 
 // El lanzador deja libres las pestañas del lector en pantallas estrechas.
 @media (max-width: 1069px) {
-  body:has(app-estudio-workspace.visor-r12, .contenido-librillo.lector-comun)
+  body:has(
+      app-estudio-workspace:is(.visor-r12, .librillo-r12-integrado),
+      .contenido-librillo.lector-comun
+    )
     :is(#ai-widget-btn, app-ai-assistant-widget .ai-pw-bubble) {
     bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)) !important;
   }
