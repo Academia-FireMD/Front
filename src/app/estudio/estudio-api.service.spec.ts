@@ -8,7 +8,7 @@ import { environment } from '../../environments/environment';
 import { EstudioApiService } from './estudio-api.service';
 
 describe('HTML del lector R12', () => {
-  it('usa la vista editorial administrativa explícita y conserva la ruta normal del alumno', () => {
+  it('usa la edición publicada en la vista administrativa y conserva la ruta normal del alumno', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -17,7 +17,7 @@ describe('HTML del lector R12', () => {
     const recurso = { tipo: 'librillo', documentoId: 46 } as const;
     const url = environment.apiUrl + '/documentos/46/librillo/app';
     api.html(recurso, 'R12', true).subscribe();
-    const previa = http.expectOne(url + '?edicion=R12&vista=borrador');
+    const previa = http.expectOne(url + '?edicion=R12&vista=publicada');
     expect(previa.request.method).toBe('GET');
     previa.flush('<html></html>');
     api.html(recurso, 'R12').subscribe();

@@ -29,12 +29,12 @@ export class EstudioApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
 
-  html(recurso: RecursoEstudio, edicion?: string, previaEditorial = false) {
+  html(recurso: RecursoEstudio, edicion?: string, previaPublicada = false) {
     return this.http.get(`${this.recursoUrl(recurso)}/app`, {
       responseType: 'text',
       params: {
         ...(edicion ? { edicion } : {}),
-        ...(previaEditorial ? { vista: 'borrador' } : {}),
+        ...(previaPublicada ? { vista: 'publicada' } : {}),
       },
     });
   }
