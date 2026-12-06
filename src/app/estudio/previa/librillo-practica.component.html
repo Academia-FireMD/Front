@@ -101,7 +101,12 @@
         (flashcardsActivas() && datos.flashcards)
       ) {
         <form class="opciones-practica" (ngSubmit)="iniciar()">
-          <details class="ajustes-practica" [open]="!vistaLibrillo()">
+          <details
+            #ajustes
+            class="ajustes-practica"
+            [open]="!vistaLibrillo() || ajustesAbiertos()"
+            (toggle)="ajustesAbiertos.set(ajustes.open)"
+          >
             <summary>Opciones de práctica</summary>
             <div class="campos-practica">
               <label for="tipo-practica">Actividad</label>

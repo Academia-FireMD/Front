@@ -185,6 +185,7 @@ export class LibrilloPracticaComponent {
   readonly temaId = input.required<number>();
   readonly previaAdmin = input(false);
   readonly vistaLibrillo = input(false);
+  readonly ajustesAbiertos = signal(false);
   readonly documentoId = input<number>();
   readonly temas = input<readonly Pick<TemaLibrillo, 'id' | 'etiqueta'>[]>([]);
   readonly pdf = input<ContextoPdfLibrillo | null>(null);
