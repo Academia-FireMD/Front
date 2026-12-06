@@ -47,6 +47,7 @@ import {
 import { PreguntasService } from '../../services/preguntas.service';
 import { FlashcardDataService } from '../../services/flashcards.service';
 import { TestModule } from '../../test/test.module';
+import { Dificultad } from '../../shared/models/pregunta.model';
 import {
   ContextoPdfLibrillo,
   LibrilloContextoPdfService,
@@ -484,6 +485,7 @@ export class LibrilloPracticaComponent {
             searchTerm: '',
             where: {
               temaId,
+              dificultad: { notIn: [Dificultad.PRIVADAS, Dificultad.EXAMEN] },
               ...(ids.length ? { id: { in: ids } } : {}),
               OR: [
                 { createdBy: { rol: { not: 'ALUMNO' } } },

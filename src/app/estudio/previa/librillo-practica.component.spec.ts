@@ -203,6 +203,7 @@ describe('Práctica del Librillo', () => {
     for (const request of [preguntas, tarjetas]) {
       expect(request.request.body.where).toEqual({
         temaId,
+        dificultad: { notIn: ['PRIVADAS', 'EXAMEN'] },
         OR: [{ createdBy: { rol: { not: 'ALUMNO' } } }, { createdBy: null }],
       });
     }

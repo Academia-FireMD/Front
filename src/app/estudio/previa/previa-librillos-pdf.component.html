@@ -233,7 +233,7 @@
     </div>
     @if (
       (!editor() || vistaPreviaEditorial()) &&
-      (referencias().length || vistaLibrillo())
+      (referencias().length || (vistaLibrillo() && !previaAdmin()))
     ) {
       <nav class="capas-pdf" aria-label="Capas de lectura">
         @if (vistaLibrillo()) {
