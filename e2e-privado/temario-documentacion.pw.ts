@@ -39,9 +39,12 @@ function tituloPdf(indice: number) {
   return 'PDF de QA ' + String(indice + 1).padStart(2, '0');
 }
 
-async function prepararAdmin(context: BrowserContext) {
+async function prepararAdmin(
+  context: BrowserContext,
+  rol: 'ADMIN' | 'SUPERADMIN' = 'ADMIN',
+) {
   const backend = servidorEstudio();
-  const page = await backend.preparar(context, 1, 'ADMIN');
+  const page = await backend.preparar(context, 1, rol);
   const catalogo = Array.from({ length: 23 }, (_, indice) =>
     documento(100 + indice, backend.TEMA, tituloPdf(indice)),
   );
@@ -226,6 +229,25 @@ test.describe('Documentación y Temario integrados', () => {
   test.beforeEach(() =>
     test.skip(process.env['ESTUDIO_QA_VARIANTE'] !== 'staging'),
   );
+
+  for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
+    test(`${rol} abre Documentación desde el enlace compartido de Temario`, async ({
+      context,
+    }) => {
+      const { page, consultas, temaId } = await prepararAdmin(context, rol);
+      await page.goto(rutaTemario + '?vista=documentos');
+      await expect(page).toHaveURL(new RegExp(rutaAdmin + '$'));
+      await expect.poll(() => consultas.length).toBeGreaterThan(0);
+      await expect(
+        page.getByText(tituloPdf(0), { exact: true }).first(),
+      ).toBeVisible();
+      await page.goto(rutaTemario + '?tema=' + temaId + '&vista=documentos');
+      await expect(page).toHaveURL(rutaAdmin + '?temaId=' + temaId);
+      await expect.poll(() => consultas.at(-1)?.where).toMatchObject({
+        temaId: { in: [temaId] },
+      });
+    });
+  }
 
   test('admin vuelve a la página filtrada y previsualiza solo las referencias publicadas', async ({
     context,

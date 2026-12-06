@@ -9,10 +9,11 @@ import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
 import { ModuloApp } from '../../shared/models/modulo-app.enum';
 import { Rol } from '../../shared/models/user.model';
+import { esAdminOSuperior } from '../../shared/utils/rol.utils';
 import { selectCurrentUser } from '../../store/user/user.selectors';
 import { puedeAbrirTemario, RUTA_PREVIA_LIBRILLOS } from './previa-librillos';
 
-export const previaLibrillosGuard: CanActivateFn = () => {
+export const previaLibrillosGuard: CanActivateFn = (ruta) => {
   const router = inject(Router);
   const config = inject(AppConfigService);
   const auth = inject(AuthService);
@@ -25,10 +26,16 @@ export const previaLibrillosGuard: CanActivateFn = () => {
 
   return usuarios.getCurrentUser$().pipe(
     timeout(12000),
-    map(
-      ({ rol }) =>
-        (rol === Rol.ALUMNO && auth.isSessionCurrent(sesion)) || denegado,
-    ),
+    map(({ rol }) => {
+      if (!auth.isSessionCurrent(sesion)) return denegado;
+      if (esAdminOSuperior(rol)) {
+        const temaId = usuarioIdDeSubject(ruta.queryParamMap.get('tema'));
+        return router.createUrlTree(['/app/documentacion'], {
+          queryParams: temaId ? { temaId } : undefined,
+        });
+      }
+      return rol === Rol.ALUMNO || denegado;
+    }),
     catchError(() => of(perfil)),
   );
 };
