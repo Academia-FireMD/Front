@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ViewEncapsulation } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { InputTextareaModule } from 'primeng/inputtextarea';
 import { MarkdownEditorComponent } from '../markdown-editor/markdown-editor.component';
@@ -35,7 +35,8 @@ export type FormatoMaterial = 'markdown' | 'texto';
       ></textarea>
     }
   `,
-  styles: [':host { display: block; min-width: 0; }'],
+  styleUrl: './campo-material.component.scss',
+  encapsulation: ViewEncapsulation.None,
 })
 export class CampoMaterialComponent {
   private static siguienteId = 0;

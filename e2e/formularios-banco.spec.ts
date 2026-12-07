@@ -29,7 +29,7 @@ const tamaños = [
   [1440, 900],
 ] as const;
 
-async function simular(p: Page, baseURL: string, banco: Banco) {
+async function simular(p: Page, baseURL: string, banco: Banco, oscuro = false) {
   const origen = new URL(baseURL).origin;
   const fila = new Map<number, Record<string, unknown>>([
     [1, registro(1)],
@@ -65,8 +65,60 @@ async function simular(p: Page, baseURL: string, banco: Banco) {
     }
     return route.fulfill({ json: [] });
   });
-  await loginAsRoleMock(p, { rol: 'ADMIN', userFixture: admin });
+  await loginAsRoleMock(p, {
+    rol: 'ADMIN',
+    userFixture: oscuro ? { ...admin, aparienciaCampus: 'dark' } : admin,
+  });
   return guardados;
+}
+
+for (const banco of ['preguntas', 'flashcards'] as const) {
+  test(
+    'El editor del banco resulta legible en modo oscuro: ' + banco,
+    async ({ page, baseURL }) => {
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await simular(page, baseURL!, banco, true);
+      await page.goto('/app/test/' + banco + '/1');
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-campus-theme',
+        'dark',
+      );
+      await expect(markdown(page, 'editor-enunciado')).toContainText(
+        'Enunciado **1**',
+      );
+      await expect(markdown(page, 'editor')).toContainText('Solución 1');
+      const tinta = await page.evaluate(() => {
+        const muestra = document.createElement('span');
+        muestra.style.color = 'var(--text-color)';
+        document.body.append(muestra);
+        const color = getComputedStyle(muestra).color;
+        muestra.remove();
+        return color;
+      });
+      for (const id of ['editor-enunciado', 'editor']) {
+        await expect(markdown(page, id)).toHaveCSS('color', tinta);
+        await expect(
+          page
+            .locator(
+              '#' +
+                id +
+                ' .toastui-editor-md-preview .toastui-editor-contents p',
+            )
+            .first(),
+        ).toHaveCSS('color', tinta);
+      }
+      if (banco === 'preguntas') {
+        await expect(page.locator('.respuestas-list label').first()).toHaveCSS(
+          'color',
+          tinta,
+        );
+        await expect(page.locator('.accion-respuesta').first()).toHaveCSS(
+          'color',
+          tinta,
+        );
+      }
+    },
+  );
 }
 
 function markdown(p: Page, id: string) {

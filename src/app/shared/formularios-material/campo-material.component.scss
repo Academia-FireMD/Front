@@ -1,0 +1,59 @@
+app-campo-material {
+  display: block;
+  min-width: 0;
+}
+
+// El editor Toast UI inyecta sus nodos fuera de la encapsulación Angular.
+// Acotamos el tema a los formularios de material, sin modificar los demás
+// consumidores del editor Markdown ni el estilo del modo claro.
+html[data-campus-theme="dark"] app-campo-material .toastui-editor-defaultUI {
+  color: var(--text-color);
+  border-color: var(--surface-border);
+
+  .toastui-editor-md-container,
+  .toastui-editor-ww-container {
+    background-color: var(--surface-card);
+  }
+
+  .ProseMirror,
+  .toastui-editor-contents,
+  .toastui-editor-contents
+    :is(p, h1, h2, h3, h4, h5, h6, li, td, th, blockquote, div) {
+    color: var(--text-color);
+    caret-color: var(--text-color);
+  }
+
+  // El resaltado de sincronización de la previa no debe ocultar el texto.
+  .toastui-editor-contents .toastui-editor-md-preview-highlight::after {
+    background-color: color-mix(in srgb, var(--text-color) 12%, transparent);
+  }
+
+  .toastui-editor-defaultUI-toolbar,
+  .toastui-editor-mode-switch {
+    background-color: var(--surface-ground);
+    border-color: var(--surface-border);
+  }
+
+  // Fila de iconos claros de la hoja de sprites de Toast UI.
+  .toastui-editor-toolbar-icons {
+    background-position-y: -49px;
+    border-color: transparent;
+  }
+  .toastui-editor-toolbar-icons:not(:disabled):hover {
+    background-color: var(--surface-hover, var(--surface-card));
+    border-color: var(--surface-border);
+  }
+  .toastui-editor-toolbar-divider,
+  .toastui-editor-md-splitter {
+    background-color: var(--surface-border);
+  }
+  .toastui-editor-mode-switch .tab-item {
+    background-color: var(--surface-ground);
+    border-color: var(--surface-border);
+    color: var(--text-color-secondary);
+  }
+  .toastui-editor-mode-switch .tab-item.active {
+    background-color: var(--surface-card);
+    color: var(--text-color);
+  }
+}

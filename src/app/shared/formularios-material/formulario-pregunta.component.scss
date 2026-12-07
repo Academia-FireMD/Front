@@ -6,10 +6,16 @@
 .accion-respuesta {
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--text-color);
   cursor: pointer;
   min-width: 3rem;
   padding: 0.75rem;
+}
+.respuestas-list label {
+  color: var(--text-color);
+}
+.respuestas-list input[type="radio"] {
+  accent-color: var(--primary-color);
 }
 .accion-respuesta:disabled {
   cursor: default;
@@ -27,4 +33,12 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
   resize: vertical;
+}
+
+// Los diálogos pueden montar el formulario antes de mostrarse. El cálculo
+// nativo se adapta a su ancho real; las tres filas y el scroll son el fallback.
+@supports (field-sizing: content) {
+  .respuesta-texto {
+    field-sizing: content;
+  }
 }
