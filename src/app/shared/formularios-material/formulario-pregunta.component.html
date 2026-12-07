@@ -1,0 +1,117 @@
+<div class="grid">
+  <app-campo-material
+    class="col-12 py-3"
+    [control]="enunciado"
+    [formato]="formato"
+    etiqueta="Enunciado"
+    [deshabilitado]="deshabilitado"
+    editorId="editor-enunciado"
+  />
+  <ng-content select="[contexto-material]" />
+  @for (control of respuestas.controls; track control; let i = $index) {
+    <div
+      class="col-12 respuestas-list pointer"
+      (click)="seleccionar(i)"
+      [class.respuesta-correcta]="i === correcta.value"
+    >
+      <p-inputGroup>
+        <p-inputGroupAddon>
+          <label class="flex align-items-center gap-1">
+            <input
+              type="radio"
+              [name]="grupoCorrecta"
+              [attr.aria-label]="'Opción ' + letraOpcion(i) + ' correcta'"
+              [checked]="correcta.value === i"
+              [disabled]="
+                deshabilitado ||
+                correcta.disabled ||
+                (!bloquearRespuestas && control.disabled)
+              "
+              (click)="$event.stopPropagation()"
+              (change)="seleccionar(i)"
+            />
+            {{ letraOpcion(i) }})
+          </label>
+        </p-inputGroupAddon>
+        @if (formato === "texto" && (control.enabled || !bloquearRespuestas)) {
+          <textarea
+            pInputTextarea
+            class="respuesta-texto"
+            rows="2"
+            [autoResize]="true"
+            [attr.aria-label]="'Opción ' + letraOpcion(i)"
+            (click)="$event.stopPropagation()"
+            [formControl]="control"
+            [readOnly]="deshabilitado"
+          ></textarea>
+        } @else if (control.enabled || !bloquearRespuestas) {
+          <input
+            type="text"
+            pInputText
+            [attr.aria-label]="'Opción ' + letraOpcion(i)"
+            (click)="$event.stopPropagation()"
+            [formControl]="control"
+            [readOnly]="deshabilitado"
+          />
+        } @else {
+          <div
+            class="flex w-full align-items-center respuesta-lectura"
+            role="button"
+            [attr.tabindex]="deshabilitado ? -1 : 0"
+            [attr.aria-disabled]="deshabilitado"
+            [attr.aria-label]="'Editar opción ' + letraOpcion(i)"
+            (dblclick)="habilitarRespuestas()"
+            (keydown.enter)="$event.preventDefault(); habilitarRespuestas()"
+            (keydown.space)="$event.preventDefault(); habilitarRespuestas()"
+          >
+            <span>{{ control.value }}</span>
+          </div>
+        }
+        <p-inputGroupAddon class="p-0">
+          <button
+            type="button"
+            class="accion-respuesta"
+            [attr.aria-label]="'Eliminar opción ' + letraOpcion(i)"
+            [disabled]="
+              deshabilitado ||
+              correcta.disabled ||
+              respuestas.length <= minRespuestas ||
+              (!bloquearRespuestas && control.disabled)
+            "
+            (click)="$event.stopPropagation(); retirar(i)"
+          >
+            <i class="pi pi-trash" aria-hidden="true"></i>
+          </button>
+        </p-inputGroupAddon>
+      </p-inputGroup>
+    </div>
+  }
+  <div class="col-12 respuestas-actions flex justify-content-end">
+    <p-button
+      label="Añadir nueva respuesta"
+      [link]="true"
+      [disabled]="
+        deshabilitado ||
+        respuestas.length >= maxRespuestas ||
+        (!bloquearRespuestas && respuestas.length > 0 && respuestas.disabled)
+      "
+      (onClick)="agregar()"
+    />
+    @if (bloquearRespuestas && respuestas.dirty) {
+      <p-button
+        label="Guardar cambios"
+        [link]="true"
+        [disabled]="deshabilitado"
+        (onClick)="bloquearEdicion()"
+      />
+    }
+  </div>
+</div>
+<app-campo-material
+  class="col-12 px-0"
+  [control]="solucion"
+  [formato]="formato"
+  [etiqueta]="etiquetaSolucion"
+  [deshabilitado]="deshabilitado"
+  editorId="editor"
+/>

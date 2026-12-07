@@ -83,126 +83,67 @@
                 ></app-oposicion-picker>
               </div>
             </div>
-            <div class="col-12 py-3">
-              <div class="markdown-container">
-                <div class="editor">
-                  <h3>Enunciado</h3>
-                  <div id="editor-enunciado"></div>
-                </div>
-              </div>
-            </div>
-            <div
-              *ngIf="!temaLibrillo"
-              [ngClass]="
-                formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
-                  ? 'col-4'
-                  : 'col-6'
-              "
+          </div>
+          @for (revision of [editorRevision]; track revision) {
+            <app-formulario-pregunta
+              [enunciado]="formGroup.controls.descripcion"
+              [solucion]="formGroup.controls.solucion"
+              [respuestas]="respuestas"
+              [correcta]="formGroup.controls.respuestaCorrectaIndex"
+              [bloquearRespuestas]="!temaLibrillo"
             >
-              <app-tema-select
-                [multiple]="false"
-                [formControl]="formGroup.controls['temaId']"
-              ></app-tema-select>
-            </div>
-            <div
-              *ngIf="!temaLibrillo"
-              [ngClass]="
-                formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
-                  ? 'col-4'
-                  : 'col-6'
-              "
-            >
-              <app-dificultad-dropdown
-                [formControlDificultad]="formGroup.get('dificultad')"
-                [isDoingTest]="expectedRole == 'ADMIN'"
-                [customOptions]="
-                  mode == 'examen' ? [{ label: 'Exámen', value: 'EXAMEN' }] : []
+              <div
+                contexto-material
+                *ngIf="!temaLibrillo"
+                [ngClass]="
+                  formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
+                    ? 'col-4'
+                    : 'col-6'
                 "
-              ></app-dificultad-dropdown>
-            </div>
-            <div
-              class="col-4"
-              *ngIf="
-                formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
-              "
-            >
-              <p-dropdown
-                [style]="{ width: '100%', maxWidth: '100%' }"
-                formControlName="examenId"
-                [options]="examenesColaborativosActivos()"
-                optionLabel="titulo"
-                optionValue="id"
-                placeholder="Seleccione un examen"
-                data-testid="examen-colaborativo-dropdown"
-              />
-            </div>
-            <div
-              class="col-12 respuestas-list pointer"
-              *ngFor="let control of respuestas.controls; let i = index"
-              (click)="formGroup.patchValue({ respuestaCorrectaIndex: i })"
-              [ngClass]="{
-                'respuesta-correcta':
-                  i == formGroup.value.respuestaCorrectaIndex,
-              }"
-            >
-              <p-inputGroup>
-                <p-inputGroupAddon>
-                  @if (temaLibrillo) {
-                    <input
-                      type="radio"
-                      name="correcta-librillo"
-                      [attr.aria-label]="'Opción ' + getLetter(i) + ' correcta'"
-                      [checked]="formGroup.value.respuestaCorrectaIndex === i"
-                      (change)="
-                        formGroup.patchValue({ respuestaCorrectaIndex: i })
-                      "
-                    />
-                  }
-                  {{ getLetter(i) }})
-                </p-inputGroupAddon>
-                @if (control.enabled) {
-                  <input
-                    type="text"
-                    pInputText
-                    [attr.aria-label]="'Opción ' + getLetter(i)"
-                    (click)="$event.preventDefault(); $event.stopPropagation()"
-                    [formControl]="parseControl(control)"
-                  />
-                } @else {
-                  <div
-                    class="flex w-full align-items-center"
-                    (dblclick)="enableAllRespuestas()"
-                  >
-                    <span>{{ control.value }}</span>
-                  </div>
-                }
-                <p-inputGroupAddon (click)="respuestas.removeAt(i)"
-                  ><i class="pi pi-trash"></i>
-                </p-inputGroupAddon>
-              </p-inputGroup>
-            </div>
-            <div class="col-12 respuestas-actions flex justify-content-end">
-              <p-button
-                label="Añadir nueva respuesta"
-                [link]="true"
-                (click)="addNewPregunta()"
-              ></p-button>
-              <p-button
-                *ngIf="respuestas.dirty"
-                label="Guardar cambios"
-                (click)="disableAllRespuestas()"
-                [link]="true"
-              ></p-button>
-            </div>
-          </div>
-          <div class="col-12 px-0">
-            <div class="markdown-container">
-              <div class="editor">
-                <h3>Solución (opcional)</h3>
-                <div id="editor"></div>
+              >
+                <app-tema-select
+                  [multiple]="false"
+                  [formControl]="formGroup.controls['temaId']"
+                ></app-tema-select>
               </div>
-            </div>
-          </div>
+              <div
+                contexto-material
+                *ngIf="!temaLibrillo"
+                [ngClass]="
+                  formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
+                    ? 'col-4'
+                    : 'col-6'
+                "
+              >
+                <app-dificultad-dropdown
+                  [formControlDificultad]="formGroup.get('dificultad')"
+                  [isDoingTest]="expectedRole == 'ADMIN'"
+                  [customOptions]="
+                    mode == 'examen'
+                      ? [{ label: 'Exámen', value: 'EXAMEN' }]
+                      : []
+                  "
+                ></app-dificultad-dropdown>
+              </div>
+              <div
+                contexto-material
+                class="col-4"
+                *ngIf="
+                  formGroup.get('dificultad')?.value === Dificultad.COLABORATIVA
+                "
+              >
+                <p-dropdown
+                  [style]="{ width: '100%', maxWidth: '100%' }"
+                  formControlName="examenId"
+                  [options]="examenesColaborativosActivos()"
+                  optionLabel="titulo"
+                  optionValue="id"
+                  placeholder="Seleccione un examen"
+                  data-testid="examen-colaborativo-dropdown"
+                />
+              </div>
+            </app-formulario-pregunta>
+          }
           <div
             class="col-12 justify-content-end align-items-center w-full flex"
           >

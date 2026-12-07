@@ -1,8 +1,6 @@
 import { Location } from '@angular/common';
 import {
   Component,
-  DestroyRef,
-  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -17,7 +15,6 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { Editor } from '@toast-ui/editor';
 import { cloneDeep } from 'lodash';
 import { ToastrService } from 'ngx-toastr';
 import { ConfirmationService } from 'primeng/api';
@@ -37,11 +34,7 @@ import {
 import { Rol } from '../../../shared/models/user.model';
 import { AppState } from '../../../store/app.state';
 import { selectCurrentUser } from '../../../store/user/user.selectors';
-import {
-  getLetter,
-  getStarsBasedOnDifficulty,
-  universalEditorConfig,
-} from '../../../utils/utils';
+import { getStarsBasedOnDifficulty } from '../../../utils/utils';
 
 @Component({
   selector: 'app-preguntas-dashboard-admin-detailview',
@@ -62,14 +55,11 @@ export class PreguntasDashboardAdminDetailviewComponent {
   confirmationService = inject(ConfirmationService);
   private store = inject(Store<AppState>);
   private readonly librillo = inject(LibrilloPdfApiService);
-  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destruir = inject(DestroyRef);
-  private cerrado = false;
   temaLibrillo?: number;
+  // Cada carga restablece también el historial de edición de Markdown.
+  editorRevision = 0;
   @Input() expectedRole: Rol = Rol.ADMIN;
   crearOtroControl = new FormControl(false);
-  editorSolucion!: any;
-  editorEnunciado!: any;
   @Input() mode: 'edit' | 'injected' | 'examen' = 'edit';
   //La pregunta que ha seleccionado desde el test que estaba realizando
   @Input() set injectedPregunta(data: Pregunta) {
@@ -93,7 +83,7 @@ export class PreguntasDashboardAdminDetailviewComponent {
       dificultad: Dificultad.PRIVADAS,
     });
     this.respuestas.enable();
-    this.initEditor(datos.texto, '');
+    this.editorRevision++;
   }
 
   public checked = {};
@@ -193,10 +183,10 @@ export class PreguntasDashboardAdminDetailviewComponent {
     descripcion: [''],
     solucion: [''],
     respuestas: this.fb.array([
-      new FormControl(),
-      new FormControl(),
-      new FormControl(),
-      new FormControl(),
+      new FormControl<string | null>(null),
+      new FormControl<string | null>(null),
+      new FormControl<string | null>(null),
+      new FormControl<string | null>(null),
     ]),
     respuestaCorrectaIndex: [0, Validators.required],
     seguridad: [''],
@@ -208,22 +198,15 @@ export class PreguntasDashboardAdminDetailviewComponent {
   }
 
   public get respuestas() {
-    return this.formGroup.get('respuestas') as FormArray;
+    return this.formGroup.controls.respuestas;
   }
 
-  public parseControl = (control: any) => control as FormControl;
   public lastLoadedPregunta = signal<Pregunta>(null as any);
-  getLetter = getLetter;
 
   private examenId: string | null = null;
   private esReserva = false;
 
   ngOnInit(): void {
-    this.destruir.onDestroy(() => {
-      this.cerrado = true;
-      this.editorSolucion?.destroy();
-      this.editorEnunciado?.destroy();
-    });
     if (this.mode == 'edit') {
       this.loadPregunta();
       firstValueFrom(this.getRole());
@@ -294,12 +277,7 @@ export class PreguntasDashboardAdminDetailviewComponent {
         new FormControl({ value: respuesta, disabled: true }),
       ),
     );
-    setTimeout(() => {
-      this.initEditor(
-        this.formGroup.value.solucion ?? '',
-        this.formGroup.value.descripcion ?? '',
-      );
-    }, 0);
+    this.editorRevision++;
     this.formGroup.markAsPristine();
   }
 
@@ -307,7 +285,7 @@ export class PreguntasDashboardAdminDetailviewComponent {
     const itemId = this.getId();
     if (itemId === 'new') {
       this.formGroup.reset();
-      this.initEditor('', '');
+      this.editorRevision++;
       // Autoseleccionar oposiciones del alumno
       this.autoSelectOposicionesFromSubscriptions();
     } else {
@@ -339,25 +317,21 @@ export class PreguntasDashboardAdminDetailviewComponent {
     }
   }
 
-  public enableAllRespuestas() {
-    this.respuestas.controls.forEach((control) => control.enable());
-  }
-
-  public disableAllRespuestas() {
-    this.respuestas.controls.forEach((control) => control.disable());
-    this.respuestas.markAsPristine();
-  }
-
   public updateOposicionSelection(oposiciones: Oposicion[]) {
     this.relevancia.clear();
     oposiciones.forEach((code) => this.relevancia.push(new FormControl(code)));
   }
 
-  public addNewPregunta() {
-    this.respuestas.push(new FormControl(''));
-  }
-
   private async updatePregunta() {
+    const correcta = this.formGroup.controls.respuestaCorrectaIndex.value;
+    if (
+      correcta === null ||
+      correcta < 0 ||
+      correcta >= this.respuestas.length
+    ) {
+      this.toast.error('Selecciona la respuesta correcta.');
+      throw new Error('Selecciona la respuesta correcta.');
+    }
     if (this.temaLibrillo) {
       const { descripcion, solucion, respuestas, respuestaCorrectaIndex } =
         this.formGroup.getRawValue();
@@ -418,46 +392,6 @@ export class PreguntasDashboardAdminDetailviewComponent {
       this.loadPregunta();
     }
     this.preguntaCreada.emit(res);
-  }
-
-  private initEditor(initialValue: string, initialEnunciadoValue: string) {
-    setTimeout(() => {
-      if (this.cerrado) return;
-      if (this.editorSolucion) {
-        this.editorSolucion.destroy();
-        this.editorSolucion = null;
-      }
-      if (this.editorEnunciado) {
-        this.editorEnunciado.destroy();
-        this.editorEnunciado = null;
-      }
-
-      this.editorSolucion = new Editor({
-        el: this.elemento.nativeElement.querySelector('#editor')!,
-        ...universalEditorConfig,
-        initialValue: initialValue || '',
-        events: {
-          change: () => {
-            this.formGroup
-              .get('solucion')
-              ?.patchValue(this.editorSolucion.getMarkdown());
-          },
-        },
-      });
-
-      this.editorEnunciado = new Editor({
-        el: this.elemento.nativeElement.querySelector('#editor-enunciado')!,
-        ...universalEditorConfig,
-        initialValue: initialEnunciadoValue || '',
-        events: {
-          change: () => {
-            this.formGroup
-              .get('descripcion')
-              ?.patchValue(this.editorEnunciado.getMarkdown());
-          },
-        },
-      });
-    }, 0);
   }
 
   private async navigatetoPregunta(id: string) {

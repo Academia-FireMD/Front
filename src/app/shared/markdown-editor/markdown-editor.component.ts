@@ -183,6 +183,9 @@ export class MarkdownEditorComponent
   // `Editor` (named export) es un namespace en los typings → se usa como valor
   // pero se tipa la instancia como `any` (mismo patrón que el resto del repo).
   private editor?: any;
+  private frameId?: number;
+  private destroyed = false;
+  private writing = false;
   private pendingValue = '';
   private onChange: (v: string) => void = () => undefined;
   private onTouched: () => void = () => undefined;
@@ -190,7 +193,8 @@ export class MarkdownEditorComponent
   ngAfterViewInit(): void {
     // Defer initialization to next tick to allow layout/CSS to stabilize
     // and avoid visual glitch where Markdown and WYSIWYG views overlap briefly.
-    requestAnimationFrame(() => {
+    this.frameId = requestAnimationFrame(() => {
+      if (this.destroyed) return;
       // NO se pasa `toolbarItems`: Toast UI usa su toolbar por defecto en
       // todos los casos. Los botones de recuadros de cursos viven ahora en la
       // fila propia del template (`.md-insert-bar`), no en esta toolbar.
@@ -208,6 +212,7 @@ export class MarkdownEditorComponent
         initialValue: this.pendingValue,
         events: {
           change: () => {
+            if (this.writing || !this.editor) return;
             const md = this.editor?.getMarkdown() ?? '';
             this.valorActual.set(md);
             this.onChange(md);
@@ -242,6 +247,8 @@ export class MarkdownEditorComponent
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.frameId !== undefined) cancelAnimationFrame(this.frameId);
     this.editor?.destroy();
   }
 
@@ -251,7 +258,14 @@ export class MarkdownEditorComponent
     this.valorActual.set(v);
     if (this.editor) {
       // Evita re-emitir change al setear programáticamente.
-      if (this.editor.getMarkdown() !== v) this.editor.setMarkdown(v, false);
+      if (this.editor.getMarkdown() !== v) {
+        this.writing = true;
+        try {
+          this.editor.setMarkdown(v, false);
+        } finally {
+          this.writing = false;
+        }
+      }
     } else {
       this.pendingValue = v;
     }

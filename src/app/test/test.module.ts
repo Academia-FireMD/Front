@@ -30,6 +30,8 @@ import { TooltipModule } from 'primeng/tooltip';
 import { AsyncButtonComponent } from '../shared/components/async-button/async-button.component';
 import { ExportDialogComponent } from '../shared/components/export-dialog/export-dialog.component';
 import { GenericListComponent } from '../shared/generic-list/generic-list.component';
+import { FormularioPreguntaComponent } from '../shared/formularios-material/formulario-pregunta.component';
+import { FormularioFlashcardComponent } from '../shared/formularios-material/formulario-flashcard.component';
 import { SharedModule } from '../shared/shared.module';
 import { AjustesAdminComponent } from './components/ajustes-admin/ajustes-admin.component';
 import { CompletarFlashCardTestComponent } from './components/completar-flash-card-test/completar-flash-card-test.component';
@@ -82,6 +84,8 @@ import { TestRoutingModule } from './test-routing.module';
   ],
   imports: [
     EliminacionMasivaBancoComponent,
+    FormularioPreguntaComponent,
+    FormularioFlashcardComponent,
     CommonModule,
     MarkdownModule,
     TestRoutingModule,

@@ -2,6 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { COMMON_TEST_PROVIDERS } from '../../../testing';
+import { of } from 'rxjs';
+import { LibrilloPdfApiService } from '../../../estudio/previa/librillo-pdf-api.service';
+import { Rol } from '../../../shared/models/user.model';
 
 import { FlashcardDetailviewAdminComponent } from './flashcard-detailview-admin.component';
 
@@ -22,6 +25,25 @@ describe('FlashcardDetailviewAdminComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('conserva el alta privada desde texto del alumno y emite la tarjeta creada', async () => {
+    const api = TestBed.inject(LibrilloPdfApiService);
+    const material = { id: 88 } as any;
+    const crear = jest
+      .spyOn(api, 'crearMaterial')
+      .mockReturnValue(of(material));
+    const emit = jest.spyOn(component.flashcardCreada, 'emit');
+    component.desdeTextoLibrillo = { temaId: 9, texto: 'Texto seleccionado' };
+    expect(component.expectedRole).toBe(Rol.ALUMNO);
+    expect(component.mode).toBe('injected');
+    component.formGroup.controls.descripcion.setValue('Frente de tarjeta');
+    await component.crearFlashcard();
+    expect(crear).toHaveBeenCalledWith(9, 'flashcards', {
+      descripcion: 'Frente de tarjeta',
+      solucion: 'Texto seleccionado',
+    });
+    expect(emit).toHaveBeenCalledWith(material);
   });
 
   // Regresion: el checkbox "Crear otra" quedaba con una zona pulsable de 20x20,

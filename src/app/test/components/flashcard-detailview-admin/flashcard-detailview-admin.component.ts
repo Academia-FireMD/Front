@@ -1,8 +1,6 @@
 import { Location } from '@angular/common';
 import {
   Component,
-  DestroyRef,
-  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -12,7 +10,6 @@ import {
 import { FormArray, FormBuilder, FormControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { Editor } from '@toast-ui/editor';
 import { cloneDeep } from 'lodash';
 import { ToastrService } from 'ngx-toastr';
 import { ConfirmationService } from 'primeng/api';
@@ -32,10 +29,7 @@ import {
 import { Rol } from '../../../shared/models/user.model';
 import { AppState } from '../../../store/app.state';
 import { selectCurrentUser } from '../../../store/user/user.selectors';
-import {
-  getAllDifficultades,
-  universalEditorConfig,
-} from '../../../utils/utils';
+import { getAllDifficultades } from '../../../utils/utils';
 @Component({
   selector: 'app-flashcard-detailview-admin',
   templateUrl: './flashcard-detailview-admin.component.html',
@@ -53,13 +47,10 @@ export class FlashcardDetailviewAdminComponent {
   confirmationService = inject(ConfirmationService);
   private store = inject(Store<AppState>);
   private readonly librillo = inject(LibrilloPdfApiService);
-  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destruir = inject(DestroyRef);
-  private cerrado = false;
   temaLibrillo?: number;
+  // Cada carga restablece también el historial de edición de Markdown.
+  editorRevision = 0;
   public expectedRole: Rol = Rol.ADMIN;
-  editor!: any;
-  editorEnunciado!: any;
   crearOtroControl = new FormControl(false);
   @Input() mode: 'edit' | 'injected' = 'edit';
   //La flashcard que ha seleccionado desde el test que estaba realizando
@@ -81,7 +72,7 @@ export class FlashcardDetailviewAdminComponent {
       solucion: datos.texto,
       dificultad: Dificultad.PRIVADAS,
     });
-    this.initEditor(datos.texto, '');
+    this.editorRevision++;
   }
   private processFlashcardRequest(
     requestFn: (identificador: string) => Observable<FlashcardData>,
@@ -120,45 +111,6 @@ export class FlashcardDetailviewAdminComponent {
     );
   }
 
-  private initEditor(initialValue: string, initialEnunciadoValue: string) {
-    setTimeout(() => {
-      if (this.cerrado) return;
-      if (this.editor) {
-        this.editor.destroy();
-        this.editor = null;
-      }
-      if (this.editorEnunciado) {
-        this.editorEnunciado.destroy();
-        this.editorEnunciado = null;
-      }
-      this.editor = new Editor({
-        el: this.elemento.nativeElement.querySelector('#editor')!,
-        ...universalEditorConfig,
-        initialValue: initialValue || '',
-        events: {
-          change: () => {
-            this.formGroup
-              .get('solucion')
-              ?.patchValue(this.editor.getMarkdown());
-          },
-        },
-      });
-
-      this.editorEnunciado = new Editor({
-        el: this.elemento.nativeElement.querySelector('#editor-enunciado')!,
-        ...universalEditorConfig,
-        initialValue: initialEnunciadoValue || '',
-        events: {
-          change: () => {
-            this.formGroup
-              .get('descripcion')
-              ?.patchValue(this.editorEnunciado.getMarkdown());
-          },
-        },
-      });
-    }, 0);
-  }
-
   private getRole() {
     return combineLatest([
       this.activedRoute.data,
@@ -176,11 +128,6 @@ export class FlashcardDetailviewAdminComponent {
   public getAllDifficultades = getAllDifficultades;
 
   ngOnInit(): void {
-    this.destruir.onDestroy(() => {
-      this.cerrado = true;
-      this.editor?.destroy();
-      this.editorEnunciado?.destroy();
-    });
     if (this.mode == 'edit') {
       this.loadFlashcard();
       firstValueFrom(this.getRole());
@@ -237,19 +184,14 @@ export class FlashcardDetailviewAdminComponent {
       this.relevancia.push(new FormControl(relevancia)),
     );
     this.formGroup.markAsPristine();
-    setTimeout(() => {
-      this.initEditor(
-        this.formGroup.value.solucion ?? '',
-        this.formGroup.value.descripcion ?? '',
-      );
-    }, 0);
+    this.editorRevision++;
   }
 
   private loadFlashcard() {
     const itemId = this.getId();
     if (itemId === 'new') {
       this.formGroup.reset();
-      this.initEditor('', '');
+      this.editorRevision++;
       // Autoseleccionar oposiciones del alumno
       this.autoSelectOposicionesFromSubscriptions();
     } else {

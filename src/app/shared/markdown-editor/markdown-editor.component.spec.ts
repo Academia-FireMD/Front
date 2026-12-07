@@ -25,6 +25,7 @@ jest.mock('@toast-ui/editor', () => ({
       getMarkdown: jest.fn(() => markdown),
       setMarkdown: jest.fn((v: string) => {
         markdown = v;
+        opts.events?.change?.();
       }),
       insertText: jest.fn((texto: string) => {
         markdown += texto;
@@ -194,6 +195,35 @@ describe('MarkdownEditorComponent', () => {
     expect(
       fixture.debugElement.query(By.css('[data-testid="md-insert-bar"]')),
     ).toBeNull();
+  });
+
+  it('writeValue actualiza Markdown sin emitir cambios del usuario', () => {
+    const onChange = jest.fn();
+    component.registerOnChange(onChange);
+    component.writeValue('Primera pregunta');
+    fixture.detectChanges();
+    const editor = editorInstances[0];
+    expect(editor.getMarkdown()).toBe('Primera pregunta');
+    component.writeValue('Segunda pregunta');
+    expect(editor.getMarkdown()).toBe('Segunda pregunta');
+    expect(onChange).not.toHaveBeenCalled();
+    editor.insertText(' editada');
+    expect(onChange).toHaveBeenCalledWith('Segunda pregunta editada');
+  });
+
+  it('cancela la inicialización si se destruye antes del primer frame', () => {
+    let pendiente!: FrameRequestCallback;
+    rafSpy.mockImplementation((cb: FrameRequestCallback) => {
+      pendiente = cb;
+      return 42;
+    });
+    const cancelar = jest.spyOn(window, 'cancelAnimationFrame');
+    fixture.detectChanges();
+    fixture.destroy();
+    expect(cancelar).toHaveBeenCalledWith(42);
+    pendiente(0);
+    expect(editorInstances).toHaveLength(0);
+    cancelar.mockRestore();
   });
 
   // ---- Vista previa fiel (el mismo render que ve el alumno) ----

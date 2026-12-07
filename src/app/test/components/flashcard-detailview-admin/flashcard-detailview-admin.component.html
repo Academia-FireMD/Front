@@ -89,23 +89,13 @@
                 [isFlashcards]="true"
               ></app-dificultad-dropdown>
             </div>
-            <div class="col-12 py-3">
-              <div class="markdown-container">
-                <div class="editor">
-                  <h3>Enunciado</h3>
-                  <div id="editor-enunciado"></div>
-                </div>
-              </div>
-            </div>
           </div>
-          <div class="col-12 px-0 pt-3">
-            <div class="markdown-container">
-              <div class="editor">
-                <h3>Solución</h3>
-                <div id="editor"></div>
-              </div>
-            </div>
-          </div>
+          @for (revision of [editorRevision]; track revision) {
+            <app-formulario-flashcard
+              [anverso]="formGroup.controls.descripcion"
+              [reverso]="formGroup.controls.solucion"
+            />
+          }
           <div
             class="col-12 justify-content-end align-items-center w-full flex"
           >
