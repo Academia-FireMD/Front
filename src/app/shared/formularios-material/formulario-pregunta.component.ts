@@ -72,9 +72,7 @@ export class FormularioPreguntaComponent {
     if (
       this.deshabilitado ||
       this.respuestas.length >= this.maxRespuestas ||
-      (!this.bloquearRespuestas &&
-        this.respuestas.length &&
-        this.respuestas.disabled)
+      (!this.bloquearRespuestas && this.respuestas.disabled)
     )
       return;
     this.respuestas.push(new FormControl<string | null>(''));

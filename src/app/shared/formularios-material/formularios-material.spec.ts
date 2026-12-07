@@ -59,6 +59,7 @@ describe('Formularios comunes de material', () => {
     input.value = 'literal **a**\nsegunda línea';
     input.dispatchEvent(new Event('input'));
     expect(input.tagName).toBe('TEXTAREA');
+    expect(input.rows).toBe(3);
     expect(respuestas.at(0).value).toBe('literal **a**\nsegunda línea');
     expect(correcta.value).toBe(1);
     fixture.componentInstance.agregar();
@@ -108,6 +109,19 @@ describe('Formularios comunes de material', () => {
     expect(
       fixture.nativeElement.querySelector('app-markdown-editor'),
     ).toBeNull();
+  });
+
+  it('no añade opciones a un array explícitamente deshabilitado en modo no bloqueable', () => {
+    const vacio = new FormArray<FormControl<string | null>>([]);
+    vacio.disable();
+    fixture.componentRef.setInput('respuestas', vacio);
+    fixture.detectChanges();
+    fixture.componentInstance.agregar();
+    expect(vacio.length).toBe(0);
+    expect(
+      fixture.nativeElement.querySelector('.respuestas-actions button')
+        .disabled,
+    ).toBe(true);
   });
 
   it('flashcard en texto conserva cadenas literales y etiquetas personalizadas', () => {

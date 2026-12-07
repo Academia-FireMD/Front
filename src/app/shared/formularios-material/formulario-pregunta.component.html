@@ -37,8 +37,7 @@
           <textarea
             pInputTextarea
             class="respuesta-texto"
-            rows="2"
-            [autoResize]="true"
+            rows="3"
             [attr.aria-label]="'Opción ' + letraOpcion(i)"
             (click)="$event.stopPropagation()"
             [formControl]="control"
@@ -93,7 +92,7 @@
       [disabled]="
         deshabilitado ||
         respuestas.length >= maxRespuestas ||
-        (!bloquearRespuestas && respuestas.length > 0 && respuestas.disabled)
+        (!bloquearRespuestas && respuestas.disabled)
       "
       (onClick)="agregar()"
     />
