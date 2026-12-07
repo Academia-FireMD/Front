@@ -228,239 +228,278 @@
     [closeOnEscape]="false"
     [draggable]="false"
     [resizable]="false"
-    [style]="{ width: 'min(94vw, 46rem)' }"
+    [style]="{
+      width: f.pregunta || f.tarjeta ? 'min(96vw, 72rem)' : 'min(94vw, 46rem)',
+      maxHeight: '94dvh',
+    }"
+    [contentStyle]="{
+      overflow: 'auto',
+      'scroll-padding-top': f.pregunta || f.tarjeta ? '6rem' : null,
+    }"
   >
-    @if (error()) {
+    @if (error() && !f.pregunta && !f.tarjeta) {
       <p class="mensaje error" role="alert">{{ error() }}</p>
     }
-    <fieldset [disabled]="ocupado() || conflicto()" class="campos">
-      @if (f.tipo === "bloques") {
-        <label
-          >Texto del bloque
-          <textarea
-            pInputTextarea
-            rows="7"
-            [(ngModel)]="f.texto"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-        <p class="ayuda">
-          Se conserva su posición, tipo, figuras y tablas. Comprueba los
-          literales relacionados tras cambiar el texto.
-        </p>
-      }
-      @if (f.tipo === "test" || f.tipo === "datos") {
-        <label
-          >Enunciado
-          <textarea
-            pInputTextarea
-            rows="3"
-            [(ngModel)]="f.ejercicio.q"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-      }
-      @if (f.tipo === "test") {
-        @if (f.ejercicio.o; as opciones) {
-          @for (opcion of opciones; track $index; let i = $index) {
-            <label
-              >Opción {{ i + 1 }}
-              <textarea
-                pInputTextarea
-                rows="2"
-                [(ngModel)]="opciones[i]"
-                (ngModelChange)="marcar()"
-              ></textarea>
-            </label>
-          }
+    @if (f.pregunta || f.tarjeta) {
+      <div class="contexto-documento" aria-label="Contexto del documento">
+        <i class="pi pi-book" aria-hidden="true"></i>
+        <div>
+          <strong>{{ documento()?.titulo }}</strong>
+          <span
+            >Hoja {{ f.hoja + 1 }} ·
+            {{ documento()?.hojas?.[f.hoja]?.tit }}</span
+          >
+        </div>
+        <span class="contexto-fijo"
+          ><i class="pi pi-lock" aria-hidden="true"></i> Hoja fija</span
+        >
+      </div>
+    }
+    <fieldset
+      [disabled]="ocupado() || conflicto()"
+      class="campos"
+      [class.material]="f.pregunta || f.tarjeta"
+    >
+      <div class="contenido-material">
+        @if (f.pregunta || f.tarjeta) {
+          <h3>Contenido de {{ f.pregunta ? "la pregunta" : "la tarjeta" }}</h3>
+        }
+        @if (f.tipo === "bloques") {
           <label
-            >Respuesta correcta
-            <select [(ngModel)]="f.ejercicio.ok" (ngModelChange)="marcar()">
-              @for (o of opciones; track $index) {
-                <option [ngValue]="$index">{{ $index + 1 }} · {{ o }}</option>
-              }
-            </select>
+            >Texto del bloque
+            <textarea
+              pInputTextarea
+              rows="7"
+              [(ngModel)]="f.texto"
+              (ngModelChange)="marcar()"
+            ></textarea>
+          </label>
+          <p class="ayuda">
+            Se conserva su posición, tipo, figuras y tablas. Comprueba los
+            literales relacionados tras cambiar el texto.
+          </p>
+        }
+        @if (f.tipo === "datos") {
+          <label
+            >Enunciado
+            <textarea
+              pInputTextarea
+              rows="3"
+              [(ngModel)]="f.ejercicio.q"
+              (ngModelChange)="marcar()"
+            ></textarea>
           </label>
         }
-        <label
-          >Explicación
-          <textarea
-            pInputTextarea
-            rows="3"
-            [(ngModel)]="f.ejercicio.exp"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-        <label
-          >Trampa
-          <textarea
-            pInputTextarea
-            rows="2"
-            [(ngModel)]="f.ejercicio.trampa"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-      }
-      @if (f.tipo === "cards") {
-        <label
-          >Anverso
-          <textarea
-            pInputTextarea
-            rows="3"
-            [(ngModel)]="f.ejercicio.f"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-        <label
-          >Reverso
-          <textarea
-            pInputTextarea
-            rows="3"
-            [(ngModel)]="f.ejercicio.b"
-            (ngModelChange)="marcar()"
-          ></textarea>
-        </label>
-      }
-      @if (f.tipo === "datos") {
-        <label
-          >Valor correcto
-          <input
-            pInputText
-            [(ngModel)]="f.ejercicio.v"
-            (ngModelChange)="marcar()"
-        /></label>
-        <label
-          >Clase de dato
-          <select [(ngModel)]="f.ejercicio.g" (ngModelChange)="marcar()">
-            <option value="c">Cifra o plazo</option>
-            <option value="l">Norma o fecha</option>
-          </select></label
-        >
-        @for (alt of f.ejercicio.alt ?? []; track $index; let i = $index) {
-          <div class="fila">
-            <label
-              >Alternativa {{ i + 1 }}
-              <input
-                pInputText
-                [(ngModel)]="f.ejercicio.alt![i]"
-                (ngModelChange)="marcar()"
-            /></label>
-            <button
-              pButton
-              class="p-button-sm p-button-text"
-              icon="pi pi-times"
-              type="button"
-              [attr.aria-label]="'Retirar alternativa ' + (i + 1)"
-              (click)="f.ejercicio.alt!.splice(i, 1); marcar()"
-            ></button>
-          </div>
+        @if (f.pregunta; as pregunta) {
+          <app-formulario-pregunta
+            [enunciado]="pregunta.controls.enunciado"
+            [solucion]="pregunta.controls.solucion"
+            [respuestas]="pregunta.controls.respuestas"
+            [correcta]="pregunta.controls.correcta"
+            formato="texto"
+            etiquetaSolucion="Explicación"
+            [minRespuestas]="2"
+            [maxRespuestas]="8"
+            [deshabilitado]="ocupado() || conflicto()"
+          />
+          <label
+            >Trampa (opcional)
+            <textarea
+              pInputTextarea
+              rows="2"
+              [(ngModel)]="f.ejercicio.trampa"
+              (ngModelChange)="marcar()"
+            ></textarea>
+          </label>
         }
-        <button
-          pButton
-          type="button"
-          class="p-button-text p-button-sm"
-          label="Añadir alternativa"
-          icon="pi pi-plus"
-          (click)="agregarAlternativa(f)"
-        ></button>
-      }
-      @if (f.tipo === "test" || f.tipo === "cards" || f.tipo === "sub") {
-        <label
-          >Dificultad
-          <select [(ngModel)]="f.dificultad" (ngModelChange)="marcar()">
-            <option [ngValue]="1">Fácil</option>
-            <option [ngValue]="2">Media</option>
-            <option [ngValue]="3">Difícil</option>
-          </select></label
-        >
-      }
-      @if (f.tipo !== "bloques") {
-        <h3>Referencias en la hoja</h3>
-        @for (ref of f.refs; track $index; let i = $index) {
-          <section class="referencia">
-            <label
-              >Fragmento {{ i + 1 }}
-              <textarea
-                pInputTextarea
-                rows="2"
-                [ngModel]="referencia(ref)"
-                (ngModelChange)="cambiarReferencia(f.refs, i, $event)"
-              ></textarea>
-            </label>
-            <label
-              >Bloque de referencia
-              <select
-                [ngModel]="bloqueReferencia(ref)"
-                (ngModelChange)="
-                  ajustarReferencia(f.refs, i, $event, ultimaReferencia(ref))
-                "
-              >
-                <option [ngValue]="-1">Cualquier bloque</option>
-                @for (
-                  b of documento()?.hojas?.[f.hoja]?.bloques ?? [];
-                  track $index
-                ) {
-                  <option [ngValue]="$index">
-                    Bloque {{ $index + 1 }} · {{ b[1].slice(0, 45) }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="check"
-              ><input
-                type="checkbox"
-                [ngModel]="ultimaReferencia(ref)"
-                (ngModelChange)="
-                  ajustarReferencia(f.refs, i, bloqueReferencia(ref), $event)
-                "
-              />
-              Última aparición</label
-            >
-            @if (referenciaIncorrecta(f, i)) {
-              <p class="ayuda error">
-                Este literal no aparece en el bloque indicado.
-              </p>
-            }
-            <div class="acciones">
-              @if (seleccion()?.hoja === f.hoja) {
-                <button
-                  pButton
-                  class="p-button-text p-button-sm"
-                  type="button"
-                  label="Usar selección anterior"
-                  (click)="usarSeleccion(i)"
-                ></button>
-              }
+        @if (f.tarjeta; as tarjeta) {
+          <app-formulario-flashcard
+            [anverso]="tarjeta.controls.anverso"
+            [reverso]="tarjeta.controls.reverso"
+            formato="texto"
+            etiquetaAnverso="Anverso"
+            etiquetaReverso="Reverso"
+            [deshabilitado]="ocupado() || conflicto()"
+          />
+        }
+        @if (f.tipo === "datos") {
+          <label
+            >Valor correcto
+            <input
+              pInputText
+              [(ngModel)]="f.ejercicio.v"
+              (ngModelChange)="marcar()"
+          /></label>
+          <label
+            >Clase de dato
+            <select [(ngModel)]="f.ejercicio.g" (ngModelChange)="marcar()">
+              <option value="c">Cifra o plazo</option>
+              <option value="l">Norma o fecha</option>
+            </select></label
+          >
+          @for (alt of f.ejercicio.alt ?? []; track $index; let i = $index) {
+            <div class="fila">
+              <label
+                >Alternativa {{ i + 1 }}
+                <input
+                  pInputText
+                  [(ngModel)]="f.ejercicio.alt![i]"
+                  (ngModelChange)="marcar()"
+              /></label>
               <button
                 pButton
-                class="p-button-text p-button-sm"
+                class="p-button-sm p-button-text"
+                icon="pi pi-times"
                 type="button"
-                label="Seleccionar en hoja"
-                icon="pi pi-book"
-                (click)="seleccionarReferencia(i)"
+                [attr.aria-label]="'Retirar alternativa ' + (i + 1)"
+                (click)="f.ejercicio.alt!.splice(i, 1); marcar()"
               ></button>
-              @if (f.tipo !== "sub") {
+            </div>
+          }
+          <button
+            pButton
+            type="button"
+            class="p-button-text p-button-sm"
+            label="Añadir alternativa"
+            icon="pi pi-plus"
+            (click)="agregarAlternativa(f)"
+          ></button>
+        }
+        @if (f.pregunta || f.tarjeta) {
+          <div class="dificultad" role="group" aria-label="Dificultad">
+            <span class="campo-titulo">Dificultad</span>
+            <div class="niveles">
+              @for (
+                nivel of [
+                  { valor: 1, texto: "Fácil" },
+                  { valor: 2, texto: "Media" },
+                  { valor: 3, texto: "Difícil" },
+                ];
+                track nivel.valor
+              ) {
                 <button
                   pButton
-                  class="p-button-text p-button-sm"
                   type="button"
-                  label="Quitar fragmento"
-                  (click)="f.refs.splice(i, 1); marcar()"
+                  class="p-button-sm"
+                  [class.p-button-outlined]="f.dificultad !== nivel.valor"
+                  [attr.aria-pressed]="f.dificultad === nivel.valor"
+                  [label]="nivel.texto"
+                  (click)="f.dificultad = nivel.valor; marcar()"
                 ></button>
               }
             </div>
-          </section>
+          </div>
+          @if (cambios() && errorMaterial(f)) {
+            <p class="ayuda" role="status">{{ errorMaterial(f) }}</p>
+          }
         }
-        @if (f.tipo !== "sub") {
-          <button
-            pButton
-            class="p-button-text p-button-sm"
-            type="button"
-            label="Añadir fragmento"
-            icon="pi pi-plus"
-            (click)="f.refs.push(''); marcar()"
-          ></button>
+        @if (f.tipo === "sub") {
+          <label
+            >Dificultad
+            <select [(ngModel)]="f.dificultad" (ngModelChange)="marcar()">
+              <option [ngValue]="1">Fácil</option>
+              <option [ngValue]="2">Media</option>
+              <option [ngValue]="3">Difícil</option>
+            </select></label
+          >
         }
+      </div>
+      @if (f.tipo !== "bloques") {
+        <div class="panel-referencias">
+          <h3>Referencias en la hoja</h3>
+          @if (f.pregunta || f.tarjeta) {
+            <p class="ayuda">
+              Vincula el material con los fragmentos de la hoja
+              {{ f.hoja + 1 }}. Puedes escribirlos o seleccionarlos directamente
+              en el documento.
+            </p>
+          }
+          @for (ref of f.refs; track $index; let i = $index) {
+            <section class="referencia">
+              <label
+                >Fragmento {{ i + 1 }}
+                <textarea
+                  pInputTextarea
+                  [rows]="f.pregunta || f.tarjeta ? 3 : 2"
+                  [ngModel]="referencia(ref)"
+                  (ngModelChange)="cambiarReferencia(f.refs, i, $event)"
+                ></textarea>
+              </label>
+              <label
+                >Bloque de referencia
+                <select
+                  [ngModel]="bloqueReferencia(ref)"
+                  (ngModelChange)="
+                    ajustarReferencia(f.refs, i, $event, ultimaReferencia(ref))
+                  "
+                >
+                  <option [ngValue]="-1">Cualquier bloque</option>
+                  @for (
+                    b of documento()?.hojas?.[f.hoja]?.bloques ?? [];
+                    track $index
+                  ) {
+                    <option [ngValue]="$index">
+                      Bloque {{ $index + 1 }} · {{ b[1].slice(0, 45) }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  [ngModel]="ultimaReferencia(ref)"
+                  (ngModelChange)="
+                    ajustarReferencia(f.refs, i, bloqueReferencia(ref), $event)
+                  "
+                />
+                Última aparición</label
+              >
+              @if (referenciaIncorrecta(f, i)) {
+                <p class="ayuda error">
+                  Este literal no aparece en el bloque indicado.
+                </p>
+              }
+              <div class="acciones">
+                @if (seleccion()?.hoja === f.hoja) {
+                  <button
+                    pButton
+                    class="p-button-text p-button-sm"
+                    type="button"
+                    label="Usar selección anterior"
+                    (click)="usarSeleccion(i)"
+                  ></button>
+                }
+                <button
+                  pButton
+                  class="p-button-text p-button-sm"
+                  type="button"
+                  label="Seleccionar en hoja"
+                  icon="pi pi-book"
+                  (click)="seleccionarReferencia(i)"
+                ></button>
+                @if (f.tipo !== "sub") {
+                  <button
+                    pButton
+                    class="p-button-text p-button-sm"
+                    type="button"
+                    label="Quitar fragmento"
+                    (click)="f.refs.splice(i, 1); marcar()"
+                  ></button>
+                }
+              </div>
+            </section>
+          }
+          @if (f.tipo !== "sub") {
+            <button
+              pButton
+              class="p-button-text p-button-sm"
+              type="button"
+              label="Añadir fragmento"
+              icon="pi pi-plus"
+              (click)="f.refs.push(''); marcar()"
+            ></button>
+          }
+        </div>
       }
     </fieldset>
     @if (copia()) {
@@ -473,6 +512,9 @@
       ></textarea>
     }
     <ng-template pTemplate="footer">
+      @if (error() && (f.pregunta || f.tarjeta)) {
+        <p class="mensaje error error-material" role="alert">{{ error() }}</p>
+      }
       <button
         pButton
         class="p-button-text p-button-sm"
@@ -496,7 +538,9 @@
         icon="pi pi-save"
         label="Guardar en borrador"
         (click)="guardar('borrador')"
-        [disabled]="ocupado() || conflicto() || !cambios()"
+        [disabled]="
+          ocupado() || conflicto() || !cambios() || !!errorMaterial(f)
+        "
       ></button>
     </ng-template>
   </p-dialog>

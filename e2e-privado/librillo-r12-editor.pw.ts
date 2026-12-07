@@ -26,13 +26,17 @@ runInNewContext(script, {
 test('el editor guarda y publica sin exponer el borrador al alumno', async ({
   browser,
 }) => {
+  test.setTimeout(90_000);
   const backend = servidorEstudio();
+  const carpeta = process.env['ESTUDIO_QA_EDITOR_CAPTURAS'];
   backend.opciones.dinamica = 'R12';
   let publicado = structuredClone(fuente),
     borrador: any = null,
     revision = 'rev-inicial',
     contenido = 'contenido-inicial';
   let clavesPublicadas = structuredClone(claves);
+  let intentosGuardar = 0;
+  publicado.hojas[0].test[0].metadataQA = { editorial: true };
   const render = (doc: any, preview: boolean) => {
     const ids = doc.hojas.map((h: any, hi: number) =>
       Object.fromEntries(
@@ -62,10 +66,12 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
   try {
     const admin = await backend.preparar(adminContext, 1, 'ADMIN');
     const alumno = await backend.preparar(alumnoContext, 1, 'ALUMNO');
+    admin.setDefaultTimeout(10_000);
+    alumno.setDefaultTimeout(10_000);
     const peticionesPrivadas: string[] = [];
     admin.on('request', (request) => {
       if (
-        /\/librillo\/(indice|leer|guardar|reto|ranking|compartido|compartir)(?:[/?]|$)/.test(
+        /\/(?:librillo\/(?:indice|leer|guardar|reto|ranking|compartido|compartir)|preguntas|flashcards)(?:[/?]|$)/.test(
           request.url(),
         )
       )
@@ -108,6 +114,7 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
               publicado: !borrador,
             },
           });
+        intentosGuardar++;
         const body = route.request().postDataJSON();
         if (body.revision !== revision)
           return route.fulfill({
@@ -118,6 +125,9 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
         expect(body.documento.hojas[0].test[0].trampa).toBe(
           fuente.hojas[0].test[0].trampa,
         );
+        expect(body.documento.hojas[0].test[0].metadataQA).toEqual({
+          editorial: true,
+        });
         expect(body.documento.fuente).toBe(fuente.fuente);
         revision = revision + '-s';
         if (body.accion === 'borrador') borrador = body.documento;
@@ -216,6 +226,81 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await previa.locator('#hojaSel').selectOption('0');
     const modo = admin.getByRole('button', { name: 'Vista alumno' });
     const dialogo = admin.getByRole('dialog');
+    const dialogoVisible = async (
+      ancho: number,
+      alto: number,
+      horizontal: boolean,
+      nombre: string,
+    ) => {
+      await admin.setViewportSize({ width: ancho, height: alto });
+      await expect(dialogo).toBeVisible();
+      await dialogo.locator('.p-dialog-content').evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await expect(
+        dialogo.getByRole('button', { name: 'Guardar en borrador' }),
+      ).toBeInViewport();
+      await expect(
+        dialogo.getByRole('button', { name: 'Cancelar' }),
+      ).toBeInViewport();
+      const rect = await dialogo.boundingBox();
+      expect(rect!.width).toBeLessThanOrEqual(ancho);
+      expect(rect!.height).toBeLessThanOrEqual(alto);
+      const principal = await dialogo
+        .locator('.contenido-material')
+        .boundingBox();
+      const referencias = await dialogo
+        .locator('.panel-referencias')
+        .boundingBox();
+      if (horizontal)
+        expect(referencias!.x).toBeGreaterThanOrEqual(
+          principal!.x + principal!.width,
+        );
+      else
+        expect(referencias!.y).toBeGreaterThanOrEqual(
+          principal!.y + principal!.height,
+        );
+      await expect(dialogo.locator('app-markdown-editor')).toHaveCount(0);
+      await expect(dialogo.locator('.contexto-documento')).toBeInViewport();
+      const contenido = await dialogo
+        .locator('.p-dialog-content')
+        .evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+      expect(contenido.scrollWidth).toBeLessThanOrEqual(
+        contenido.clientWidth + 1,
+      );
+      const opciones = await dialogo
+        .locator('app-formulario-pregunta textarea.respuesta-texto')
+        .evaluateAll((campos) =>
+          campos.map((el) => ({
+            alto: el.clientHeight,
+            altoTexto: el.scrollHeight,
+            overflow: getComputedStyle(el).overflowY,
+          })),
+        );
+      for (const opcion of opciones) {
+        expect(opcion.alto).toBeGreaterThanOrEqual(48);
+        if (opcion.altoTexto > opcion.alto + 1)
+          expect(['auto', 'scroll']).toContain(opcion.overflow);
+      }
+      if (carpeta) {
+        await admin.screenshot({
+          path: carpeta + '/' + nombre + '.png',
+          animations: 'disabled',
+        });
+        if (!horizontal) {
+          await dialogo
+            .getByRole('heading', { name: 'Referencias en la hoja' })
+            .scrollIntoViewIfNeeded();
+          await admin.screenshot({
+            path: carpeta + '/' + nombre + '-referencias.png',
+            animations: 'disabled',
+          });
+        }
+      }
+    };
     const guardar = async () => {
       await dialogo
         .getByRole('button', { name: 'Guardar en borrador' })
@@ -233,6 +318,11 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await guardar();
     await previa.getByRole('button', { name: 'Editar tarjeta' }).click();
     await dialogo.getByLabel('Anverso').fill('Tarjeta corregida');
+    await dialogoVisible(1180, 820, true, 'tarjeta-escritorio');
+    await dialogo.getByRole('button', { name: 'Difícil' }).click();
+    await expect(
+      dialogo.getByRole('button', { name: 'Difícil' }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await guardar();
     await expect(previa.locator('#ab-c .front')).toContainText(
       'Tarjeta corregida',
@@ -250,6 +340,7 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await dialogo.getByLabel('Dificultad').selectOption({ index: 1 });
     await guardar();
     await previa.getByRole('button', { name: 'Editar pregunta' }).click();
+    await dialogoVisible(1180, 820, true, 'pregunta-tablet-horizontal');
     await dialogo
       .getByLabel('Explicación')
       .fill('Solución editorial actualizada');
@@ -285,10 +376,19 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
       .getByLabel('Bloque de referencia')
       .first()
       .selectOption({ index: 0 });
-    await dialogo.getByLabel('Respuesta correcta').selectOption({ index: 2 });
+    await expect(dialogo.getByLabel('Explicación')).toHaveValue(
+      'Solución editorial actualizada',
+    );
+    await dialogo.getByRole('radio', { name: 'Opción C correcta' }).check();
+    await expect(
+      dialogo.getByRole('radio', { name: 'Opción C correcta' }),
+    ).toBeChecked();
+    await dialogoVisible(1440, 900, true, 'pregunta-escritorio');
+    await dialogoVisible(820, 1180, false, 'pregunta-tablet-vertical');
+    await dialogoVisible(390, 844, false, 'pregunta-movil');
     await guardar();
     expect(publicado.hojas[0].test[0].exp).toBe(fuente.hojas[0].test[0].exp);
-    const carpeta = process.env['ESTUDIO_QA_EDITOR_CAPTURAS'];
+    await admin.setViewportSize({ width: 1180, height: 820 });
     if (carpeta) await admin.screenshot({ path: carpeta + '/editor-1180.png' });
     await modo.click();
     await expect(previa.locator('#hojaSel option')).toHaveCount(19);
@@ -324,12 +424,92 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
       .getByLabel('Anverso')
       .fill('Nueva tarjeta de la segunda hoja');
     await dialogo.getByLabel('Reverso').fill('Respuesta de prueba');
+    await dialogoVisible(820, 1180, false, 'tarjeta-tablet-vertical');
     await guardar();
     expect(borrador.hojas[1].cards.at(-1).f).toBe(
       'Nueva tarjeta de la segunda hoja',
     );
     await expect(previa.locator('#hojaSel')).toHaveValue('1');
     if (carpeta) await admin.screenshot({ path: carpeta + '/editor-820.png' });
+    // Añadir y modificar una pregunta sin afectar al banco, ni a otras hojas.
+    await admin.getByLabel('Tipo de material').selectOption('test');
+    await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
+    const nuevo = dialogo.getByLabel('Enunciado');
+    const literal = 'Pregunta **literal** <texto>';
+    await nuevo.fill(literal);
+    for (const letra of ['A', 'B', 'C', 'D']) {
+      await dialogo
+        .getByLabel('Opción ' + letra, { exact: true })
+        .fill(letra === 'B' ? 'Opción B\nliteral' : 'Opción ' + letra);
+    }
+    const botonGuardar = dialogo.getByRole('button', {
+      name: 'Guardar en borrador',
+    });
+    await expect(botonGuardar).toBeDisabled();
+    await dialogo.getByRole('radio', { name: 'Opción C correcta' }).check();
+    await dialogo.getByRole('button', { name: 'Eliminar opción A' }).click();
+    await expect(
+      dialogo.getByRole('radio', { name: 'Opción B correcta' }),
+    ).toBeChecked();
+    await dialogo.getByRole('button', { name: 'Eliminar opción B' }).click();
+    await expect(botonGuardar).toBeDisabled();
+    await expect(
+      dialogo.getByRole('button', { name: 'Eliminar opción A' }),
+    ).toBeDisabled();
+    const anadir = dialogo.getByRole('button', {
+      name: 'Añadir nueva respuesta',
+    });
+    for (let i = 0; i < 6; i++) await anadir.click();
+    await expect(anadir).toBeDisabled();
+    for (const letra of ['H', 'G', 'F', 'E', 'D', 'C']) {
+      await dialogo
+        .getByRole('button', { name: 'Eliminar opción ' + letra })
+        .click();
+    }
+    await dialogo.getByRole('radio', { name: 'Opción B correcta' }).check();
+    await dialogo
+      .getByLabel('Explicación')
+      .fill('Explicación literal *sin formato*');
+    await dialogo.getByLabel('Trampa (opcional)').fill('Trampa editorial');
+    await dialogo.getByRole('button', { name: 'Fácil' }).click();
+    await guardar();
+    const nuevaPregunta = borrador.hojas[1].test.at(-1);
+    expect(nuevaPregunta).toMatchObject({
+      q: literal,
+      o: ['Opción B\nliteral', 'Opción D'],
+      ok: 1,
+      exp: 'Explicación literal *sin formato*',
+      trampa: 'Trampa editorial',
+      d: 1,
+    });
+    expect(publicado.hojas[1].test).toHaveLength(fuente.hojas[1].test.length);
+    await expect(previa.locator('#hojaSel')).toHaveValue('1');
+    // Cancelar una nueva tarjeta después de volver del selector no genera PUT.
+    await admin.getByLabel('Tipo de material').selectOption('cards');
+    await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await dialogo.getByLabel('Anverso').fill('Tarjeta descartada');
+    await dialogo.getByLabel('Reverso').fill('No debe guardarse');
+    await dialogo.getByRole('button', { name: 'Añadir fragmento' }).click();
+    await dialogo
+      .getByRole('button', { name: 'Seleccionar en hoja' })
+      .last()
+      .click();
+    await expect(dialogo).toHaveCount(0);
+    await previa.locator('#hojaSel').selectOption('2');
+    await admin.getByRole('button', { name: 'Volver al formulario' }).click();
+    await expect(dialogo.getByLabel('Anverso')).toHaveValue(
+      'Tarjeta descartada',
+    );
+    await expect(dialogo.getByLabel('Reverso')).toHaveValue(
+      'No debe guardarse',
+    );
+    const antesCancelar = intentosGuardar;
+    admin.once('dialog', (d) => d.accept());
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    expect(intentosGuardar).toBe(antesCancelar);
+    expect(borrador.hojas[1].cards.at(-1).f).toBe(
+      'Nueva tarjeta de la segunda hoja',
+    );
     await previa.locator('#hojaSel').selectOption('0');
 
     await admin.getByRole('button', { name: 'Publicar', exact: true }).click();
@@ -356,6 +536,13 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await expect(dialogo.getByLabel('Explicación')).toHaveValue(
       'Trabajo sin sobrescribir',
     );
+    await expect(dialogo.getByLabel('Explicación')).toBeDisabled();
+    await expect(
+      dialogo.getByRole('radio', { name: 'Opción A correcta' }),
+    ).toBeDisabled();
+    await expect(
+      dialogo.getByRole('button', { name: 'Guardar en borrador' }),
+    ).toBeDisabled();
     await expect(
       admin.getByRole('button', { name: 'Publicar', exact: true }),
     ).toBeDisabled();

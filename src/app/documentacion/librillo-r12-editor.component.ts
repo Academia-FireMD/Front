@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   effect,
@@ -10,11 +11,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  AbstractControl,
+  FormArray,
+  FormControl,
+  FormGroup,
+  FormsModule,
+} from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, Subscription, timeout } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -25,6 +32,8 @@ import { AuthService } from '../services/auth.service';
 import { AppearanceService } from '../services/appearance.service';
 import { AppConfigService } from '../services/app-config.service';
 import { isAppearancePreference } from '../shared/models/appearance.model';
+import { FormularioPreguntaComponent } from '../shared/formularios-material/formulario-pregunta.component';
+import { FormularioFlashcardComponent } from '../shared/formularios-material/formulario-flashcard.component';
 import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
   DocumentoR12,
@@ -47,12 +56,30 @@ import {
   TipoEditorial,
 } from './librillo-r12-seleccion';
 
+const preguntaControl = (e: EjercicioR12) =>
+  new FormGroup({
+    enunciado: new FormControl<string | null>(e.q ?? null),
+    solucion: new FormControl<string | null>(e.exp ?? null),
+    respuestas: new FormArray(
+      (e.o ?? []).map((o) => new FormControl<string | null>(o)),
+    ),
+    correcta: new FormControl<number | null>(e.ok ?? null),
+  });
+const tarjetaControl = (e: EjercicioR12) =>
+  new FormGroup({
+    anverso: new FormControl<string | null>(e.f ?? null),
+    reverso: new FormControl<string | null>(e.b ?? null),
+  });
+
 type Formulario = ObjetivoEditorial & {
   nuevo?: boolean;
   texto: string;
   ejercicio: EjercicioR12;
   refs: ReferenciaR12[];
   dificultad: number;
+  pregunta?: ReturnType<typeof preguntaControl>;
+  tarjeta?: ReturnType<typeof tarjetaControl>;
+  posicion: PosicionEditorial;
 };
 const nombres: Record<TipoEditorial, string> = {
   bloques: 'Bloque',
@@ -71,6 +98,8 @@ const nombres: Record<TipoEditorial, string> = {
     DialogModule,
     InputTextModule,
     InputTextareaModule,
+    FormularioPreguntaComponent,
+    FormularioFlashcardComponent,
   ],
   templateUrl: './librillo-r12-editor.component.html',
   styleUrl: './librillo-r12-editor.component.scss',
@@ -83,6 +112,8 @@ export class LibrilloR12EditorComponent {
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroy = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private formularioCambios?: Subscription;
   private readonly auth = inject(AuthService);
   private readonly appearance = inject(AppearanceService);
   private readonly configCampus = inject(AppConfigService);
@@ -141,6 +172,15 @@ export class LibrilloR12EditorComponent {
     this.destroy.onDestroy(() => {
       this.destruido = true;
       this.cerrarPrevia();
+      this.formularioCambios?.unsubscribe();
+    });
+    effect(() => {
+      const f = this.formulario();
+      const noEditable = this.ocupado() || this.conflicto();
+      const control = f?.pregunta ?? f?.tarjeta;
+      if (!control) return;
+      if (noEditable) control.disable({ emitEvent: false });
+      else control.enable({ emitEvent: false });
     });
     this.auth.currentIdentity$
       .pipe(takeUntilDestroyed(this.destroy))
@@ -195,7 +235,7 @@ export class LibrilloR12EditorComponent {
       if (!this.sesionVigente()) return;
       this.anterior = r.publicado ? structuredClone(r.documento) : undefined;
       this.aplicar(r);
-      this.formulario.set(null);
+      this.cerrarFormulario();
       this.dialogo.set(false);
       this.eligiendoReferencia.set(null);
       await this.cargarFrame();
@@ -398,7 +438,7 @@ export class LibrilloR12EditorComponent {
       ? structuredClone(h[tipo as 'test' | 'cards' | 'datos']![indice])
       : { ev: [] };
     const sub = tipo === 'sub' ? h.sub[indice] : undefined;
-    this.formulario.set({
+    this.iniciarFormulario({
       ...objetivo,
       texto: tipo === 'bloques' ? h.bloques[indice][1] : '',
       ejercicio,
@@ -406,6 +446,7 @@ export class LibrilloR12EditorComponent {
         ? [structuredClone(sub.slice(1) as ReferenciaR12)]
         : ejercicio.ev,
       dificultad: sub?.[0] ?? ejercicio.d ?? 2,
+      posicion: this.posicionFormulario(objetivo.hoja),
     });
     this.listaSub.set(false);
     this.dialogo.set(true);
@@ -419,11 +460,11 @@ export class LibrilloR12EditorComponent {
     const ev: ReferenciaR12[] = ref ? [ref] : [];
     const ejercicio: EjercicioR12 =
       tipo === 'test'
-        ? { q: '', o: ['', '', '', ''], ok: 0, exp: '', trampa: '', d: 2, ev }
+        ? { q: '', o: ['', '', '', ''], exp: '', trampa: '', d: 2, ev }
         : tipo === 'cards'
           ? { f: '', b: '', d: 2, ev }
           : { q: '', v: '', g: 'c', alt: [], ev };
-    this.formulario.set({
+    this.iniciarFormulario({
       hoja,
       tipo,
       indice: h[tipo]?.length ?? 0,
@@ -432,6 +473,7 @@ export class LibrilloR12EditorComponent {
       ejercicio,
       dificultad: 2,
       refs: tipo === 'sub' ? [ref ?? ''] : ev,
+      posicion: this.posicionFormulario(hoja),
     });
     this.dialogo.set(true);
     this.marcar();
@@ -439,6 +481,52 @@ export class LibrilloR12EditorComponent {
   agregarAlternativa(f: Formulario) {
     (f.ejercicio.alt ??= []).push('');
     this.marcar();
+  }
+  private posicionFormulario(hoja: number): PosicionEditorial {
+    return this.posicion.hoja === hoja
+      ? { ...this.posicion }
+      : { hoja, desplazamiento: 0 };
+  }
+  private iniciarFormulario(f: Formulario) {
+    this.formularioCambios?.unsubscribe();
+    if (f.tipo === 'test') f.pregunta = preguntaControl(f.ejercicio);
+    if (f.tipo === 'cards') f.tarjeta = tarjetaControl(f.ejercicio);
+    const control: AbstractControl | undefined = f.pregunta ?? f.tarjeta;
+    this.formularioCambios = control?.valueChanges.subscribe(() => {
+      this.marcar();
+      this.cdr.markForCheck();
+    });
+    this.formulario.set(f);
+  }
+  private cerrarFormulario() {
+    this.formularioCambios?.unsubscribe();
+    this.formularioCambios = undefined;
+    this.formulario.set(null);
+  }
+  errorMaterial(f: Formulario): string {
+    if (f.pregunta) {
+      const { enunciado, respuestas, correcta } = f.pregunta.getRawValue();
+      if (!enunciado?.trim()) return 'Completa el enunciado.';
+      if (respuestas.length < 2 || respuestas.length > 8)
+        return 'La pregunta debe tener entre 2 y 8 opciones.';
+      if (respuestas.some((r) => !r?.trim()))
+        return 'Completa todas las opciones.';
+      if (
+        correcta === null ||
+        !Number.isInteger(correcta) ||
+        correcta < 0 ||
+        correcta >= respuestas.length
+      )
+        return 'Selecciona la opción correcta.';
+    }
+    if (f.tarjeta) {
+      const { anverso, reverso } = f.tarjeta.getRawValue();
+      if (!anverso?.trim() || !reverso?.trim())
+        return 'Completa el anverso y el reverso.';
+    }
+    if ((f.pregunta || f.tarjeta) && ![1, 2, 3].includes(f.dificultad))
+      return 'Selecciona una dificultad.';
+    return '';
   }
   marcar() {
     this.cambios.set(true);
@@ -449,7 +537,7 @@ export class LibrilloR12EditorComponent {
     if (this.ocupado()) return;
     if (this.cambios() && !window.confirm('¿Descartar esta edición local?'))
       return;
-    this.formulario.set(null);
+    this.cerrarFormulario();
     this.dialogo.set(false);
     this.eligiendoReferencia.set(null);
     this.cambios.set(false);
@@ -535,6 +623,20 @@ export class LibrilloR12EditorComponent {
       ] as (typeof h.sub)[number];
     } else {
       const e = structuredClone(f.ejercicio);
+      if (f.pregunta) {
+        const pregunta = f.pregunta.getRawValue();
+        e.q = pregunta.enunciado ?? '';
+        e.o = pregunta.respuestas.map((r) => r ?? '');
+        // En una copia de rescate, no inventar una respuesta correcta.
+        if (pregunta.correcta !== null) e.ok = pregunta.correcta;
+        else delete e.ok;
+        if (pregunta.solucion !== null) e.exp = pregunta.solucion;
+      }
+      if (f.tarjeta) {
+        const tarjeta = f.tarjeta.getRawValue();
+        e.f = tarjeta.anverso ?? '';
+        e.b = tarjeta.reverso ?? '';
+      }
       e.ev = structuredClone(f.refs);
       if (f.tipo !== 'datos') e.d = f.dificultad;
       (h[f.tipo] ??= [])[f.indice] = e;
@@ -563,8 +665,12 @@ export class LibrilloR12EditorComponent {
     const doc = this.documentoLocal();
     if (!doc || this.ocupado() || this.conflicto() || !this.sesionVigente())
       return;
-    if (accion === 'publicar' && (this.formulario() || !this.verificar()))
+    const f = this.formulario();
+    if (accion === 'publicar' && (f || !this.verificar())) return;
+    if (f && this.errorMaterial(f)) {
+      this.error.set(this.errorMaterial(f));
       return;
+    }
     // El borrador puede contener referencias afectadas para repararlas después,
     // pero la API exige una estructura válida y literales no vacíos.
     if (this.formulario()?.refs.some((r) => !this.referencia(r))) {
@@ -585,7 +691,11 @@ export class LibrilloR12EditorComponent {
       if (accion === 'publicar')
         this.anterior = structuredClone(respuesta.documento);
       this.aplicar(respuesta);
-      this.formulario.set(null);
+      if (f) {
+        this.posicion = f.posicion;
+        this.hoja.set(f.hoja);
+      }
+      this.cerrarFormulario();
       this.dialogo.set(false);
       this.eligiendoReferencia.set(null);
       this.copia.set('');
