@@ -684,6 +684,54 @@ p-chip {
   --focus-ring: 0 0 0 0.2rem var(--campus-accent);
 }
 
+/* Las capacidades del visor aislado requieren un clic real en el campus.
+   Reutiliza la apariencia de diálogo y botones PrimeNG, incluso en oscuro. */
+dialog.librillo-capacidad {
+  @include campus-surface(overlay);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--border-radius, 6px);
+  background: var(--surface-overlay);
+  color: var(--text-color);
+  overflow: auto;
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.48);
+  }
+  &:not([open]) {
+    display: none;
+  }
+  .p-dialog-title {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .p-dialog-content {
+    p {
+      line-height: 1.5;
+      margin: 0;
+    }
+    textarea {
+      width: 100%;
+      margin-top: 1rem;
+    }
+  }
+  .p-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    .p-button {
+      min-height: 44px;
+      margin: 0;
+      justify-content: center;
+    }
+  }
+}
+
 /* Apariencia del campus: los overlays se adjuntan al body, por eso el ámbito
    es la pantalla completa y no solo el contenedor del menú. */
 @media screen {

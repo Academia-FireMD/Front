@@ -1,4 +1,5 @@
 import { NgModule } from '@angular/core';
+import { elegirEditorLibrillo } from './librillo-material-editor.service';
 import { CanDeactivateFn, RouterModule, Routes } from '@angular/router';
 import { roleGuard } from '../guards/auth/role.guard';
 import { SubscriptionGuard } from '../guards/subscription.guard';
@@ -66,9 +67,28 @@ const routes: Routes = [
       ),
   },
   {
+    path: 'librillo/editor-comun/:documentoId',
+    title: 'Editar Librillo',
+    canActivate: [roleGuard, moduloGuard],
+    canDeactivate: [
+      (
+        editor: import('./librillo-editor-comun.component').LibrilloEditorComunComponent,
+      ) => editor.confirmarSalida(),
+    ],
+    data: {
+      expectedRole: 'ADMIN',
+      modulo: ModuloApp.LIBRILLO_PDF_INTERACTIVO,
+      requiereFlag: true,
+    },
+    loadComponent: () =>
+      import('./librillo-editor-comun.component').then(
+        (m) => m.LibrilloEditorComunComponent,
+      ),
+  },
+  {
     path: 'librillo/editor/:documentoId',
     title: 'Editar referencias del Librillo',
-    canActivate: [roleGuard, moduloGuard],
+    canActivate: [roleGuard, moduloGuard, elegirEditorLibrillo],
     canDeactivate: [confirmarSalidaEditor],
     data: {
       expectedRole: 'ADMIN',

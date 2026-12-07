@@ -104,6 +104,13 @@ iframe {
   padding: 0.4rem 0.85rem;
 }
 
+.visor-recuperacion {
+  max-height: 35dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  flex: 0 1 auto;
+}
+
 @media screen {
   :host-context([data-campus-theme="dark"]) {
     --visor-acento: var(

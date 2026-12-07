@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
+import type {
+  CuadernoPdfAnterior,
+  CuadernoPdfAnteriorDetalle,
+} from './estudio-recuperacion-pdf';
 
 export type PerfilPsico = 'cv' | 'cam';
 export interface LibrilloCatalogado {
@@ -69,6 +73,26 @@ export class EstudioApiService {
     return this.http.get(this.recursoUrl(recurso) + '/estudio/cuaderno', {
       params: this.paramsV2(contexto),
     });
+  }
+
+  cuadernosPdfAnteriores(recurso: RecursoEstudio, contexto: ContextoEstudioV2) {
+    return this.http.get<CuadernoPdfAnterior[]>(
+      this.recursoUrl(recurso) + '/estudio/cuaderno/anteriores',
+      { params: this.paramsV2(contexto) },
+    );
+  }
+
+  cuadernoPdfAnterior(
+    recurso: RecursoEstudio,
+    contexto: ContextoEstudioV2,
+    revisionAnterior: string,
+  ) {
+    return this.http.get<CuadernoPdfAnteriorDetalle>(
+      this.recursoUrl(recurso) +
+        '/estudio/cuaderno/anteriores/' +
+        encodeURIComponent(revisionAnterior),
+      { params: this.paramsV2(contexto) },
+    );
   }
 
   private paramsV2(contexto: ContextoEstudioV2): Record<string, string> {

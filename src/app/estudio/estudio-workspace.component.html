@@ -167,11 +167,18 @@
     sincronizar.
   </p>
 }
-@if (recuperaciones().length) {
-  <aside class="visor-aviso" aria-label="Trabajo de una revisión anterior">
+@if (
+  recuperaciones().length ||
+  borradoresPdfClasicos().length ||
+  cuadernosPdfAnteriores().length
+) {
+  <aside
+    class="visor-aviso visor-recuperacion"
+    aria-label="Trabajo personal anterior"
+  >
     <p>
-      Hay trabajo local de una revisión anterior. Puedes consultar su texto y
-      copiar lo que siga siendo aplicable.
+      Hay trabajo personal de una versión o visor anterior. Puedes consultar su
+      texto y copiar lo que siga siendo aplicable.
     </p>
     <button
       type="button"
@@ -196,6 +203,46 @@
         <button type="button" (click)="descargarRecuperacion(copia)">
           Descargar copia del trabajo personal
         </button>
+      }
+      @for (copia of borradoresPdfClasicos(); track copia.revision) {
+        <p>
+          Borrador del PDF clásico de este dispositivo · edición
+          {{ copia.revision.slice(0, 12) }}
+        </p>
+        @for (nota of notasCuadernoPdf(copia.datos.partes); track $index) {
+          <blockquote>{{ nota }}</blockquote>
+        }
+        <button type="button" (click)="descargarBorradorPdfClasico(copia)">
+          Descargar borrador del PDF clásico
+        </button>
+      }
+      @for (anterior of cuadernosPdfAnteriores(); track anterior.revision) {
+        <p>
+          Cuaderno guardado · edición {{ anterior.revision.slice(0, 12) }} ·
+          {{ anterior.paginas }} páginas
+        </p>
+        <button
+          type="button"
+          [disabled]="cargandoCuadernoAnterior()"
+          (click)="consultarCuadernoPdfAnterior(anterior.revision)"
+        >
+          Consultar cuaderno anterior
+        </button>
+        @if (cuadernoPdfAnterior(); as copia) {
+          @if (copia.revision === anterior.revision) {
+            @for (nota of notasCuadernoPdf(copia.partes); track $index) {
+              <blockquote>{{ nota }}</blockquote>
+            }
+            <button type="button" (click)="descargarCuadernoPdfAnterior(copia)">
+              Descargar cuaderno anterior
+            </button>
+          }
+        }
+      }
+      @if (errorCuadernoAnterior()) {
+        <p role="alert">
+          No se pudo recuperar el cuaderno. Vuelve a intentarlo.
+        </p>
       }
     }
   </aside>

@@ -82,6 +82,14 @@ import {
 } from './estudio-api.service';
 import { prepararDocumentoEstudio } from './estudio-documento';
 import {
+  BorradorPdfLocal,
+  CuadernoPdfAnterior,
+  CuadernoPdfAnteriorDetalle,
+  esRevisionPdf,
+  leerBorradoresPdfClasicos,
+  notasCuadernoPdf,
+} from './estudio-recuperacion-pdf';
+import {
   CanalEstudio,
   AccionDocumentoR12,
   EstadoEstudio,
@@ -235,6 +243,14 @@ export class EstudioWorkspaceComponent {
   readonly saliendo = signal(false);
   readonly recuperaciones = signal<RecuperacionR12[]>([]);
   readonly mostrarRecuperacion = signal(false);
+  readonly borradoresPdfClasicos = signal<BorradorPdfLocal[]>([]);
+  readonly cuadernosPdfAnteriores = signal<CuadernoPdfAnterior[]>([]);
+  readonly cuadernoPdfAnterior = signal<CuadernoPdfAnteriorDetalle | null>(
+    null,
+  );
+  readonly cargandoCuadernoAnterior = signal(false);
+  readonly errorCuadernoAnterior = signal(false);
+  readonly notasCuadernoPdf = notasCuadernoPdf;
   private readonly progreso = signal<EstadoEstudio>('loading');
   private readonly reto = signal<EstadoEstudio>('ready');
   readonly estado = computed(
@@ -319,6 +335,13 @@ export class EstudioWorkspaceComponent {
     previous?.flush?.();
     if (previous?.objectUrl) URL.revokeObjectURL(previous.objectUrl);
     this.url.set(null);
+    this.recuperaciones.set([]);
+    this.mostrarRecuperacion.set(false);
+    this.borradoresPdfClasicos.set([]);
+    this.cuadernosPdfAnteriores.set([]);
+    this.cuadernoPdfAnterior.set(null);
+    this.cargandoCuadernoAnterior.set(false);
+    this.errorCuadernoAnterior.set(false);
   }
 
   private sesionCambiada() {
@@ -741,6 +764,7 @@ export class EstudioWorkspaceComponent {
       this.url.set(
         this.sanitizer.bypassSecurityTrustResourceUrl(data.objectUrl + q),
       );
+      if (this.puedeRecuperarPdf(data)) void this.cargarRecuperacionPdf(data);
       if (
         data.pdf &&
         this.vistaEditorial() &&
@@ -763,6 +787,105 @@ export class EstudioWorkspaceComponent {
             : 'No se pudo abrir el visor. Vuelve a intentarlo.',
       );
     }
+  }
+
+  private puedeRecuperarPdf(data: InstanciaEstudio) {
+    return (
+      this.vigente(data) &&
+      !data.preview &&
+      !data.session.isImpersonating &&
+      data.recurso.tipo === 'librillo' &&
+      data.v2?.formato === 'pdf' &&
+      !!data.v2.revision
+    );
+  }
+
+  private async cargarRecuperacionPdf(data: InstanciaEstudio) {
+    if (
+      !this.puedeRecuperarPdf(data) ||
+      data.recurso.tipo !== 'librillo' ||
+      !data.v2
+    )
+      return;
+    try {
+      this.borradoresPdfClasicos.set(
+        leerBorradoresPdfClasicos(
+          window.localStorage,
+          data.userId,
+          data.recurso.documentoId,
+        ),
+      );
+    } catch {
+      // La falta de acceso al almacenamiento no impide abrir el lector.
+    }
+    if (!data.metadata?.capacidades.cuaderno) return;
+    try {
+      const anteriores = await firstValueFrom(
+        this.api
+          .cuadernosPdfAnteriores(data.recurso, data.v2)
+          .pipe(takeUntil(data.cancel), timeout(15000)),
+      );
+      if (!this.puedeRecuperarPdf(data)) return;
+      this.cuadernosPdfAnteriores.set(
+        anteriores.filter(
+          (item) =>
+            esRevisionPdf(item.revision) && item.revision !== data.v2?.revision,
+        ),
+      );
+    } catch {
+      // Este historial complementario no interrumpe el lector.
+    }
+  }
+
+  async consultarCuadernoPdfAnterior(revision: string) {
+    const data = this.active;
+    if (
+      !data ||
+      !this.puedeRecuperarPdf(data) ||
+      !data.v2 ||
+      this.cargandoCuadernoAnterior() ||
+      !this.cuadernosPdfAnteriores().some((item) => item.revision === revision)
+    )
+      return;
+    this.cargandoCuadernoAnterior.set(true);
+    this.cuadernoPdfAnterior.set(null);
+    this.errorCuadernoAnterior.set(false);
+    try {
+      const copia = await firstValueFrom(
+        this.api
+          .cuadernoPdfAnterior(data.recurso, data.v2, revision)
+          .pipe(takeUntil(data.cancel), timeout(15000)),
+      );
+      if (!this.puedeRecuperarPdf(data)) return;
+      if (copia.revision !== revision || !Array.isArray(copia.partes))
+        throw new Error('Cuaderno anterior inválido');
+      this.cuadernoPdfAnterior.set(copia);
+    } catch {
+      if (this.puedeRecuperarPdf(data)) this.errorCuadernoAnterior.set(true);
+    } finally {
+      if (this.puedeRecuperarPdf(data))
+        this.cargandoCuadernoAnterior.set(false);
+    }
+  }
+
+  descargarBorradorPdfClasico(copia: BorradorPdfLocal) {
+    const data = this.active;
+    if (
+      data &&
+      this.puedeRecuperarPdf(data) &&
+      this.borradoresPdfClasicos().includes(copia)
+    )
+      this.descargarCopia(copia, 'borrador-pdf-clasico.json');
+  }
+
+  descargarCuadernoPdfAnterior(copia: CuadernoPdfAnteriorDetalle) {
+    const data = this.active;
+    if (
+      data &&
+      this.puedeRecuperarPdf(data) &&
+      this.cuadernoPdfAnterior() === copia
+    )
+      this.descargarCopia(copia, 'cuaderno-pdf-anterior.json');
   }
 
   textosRecuperables(recuperacion: RecuperacionR12): string[] {
@@ -807,12 +930,21 @@ export class EstudioWorkspaceComponent {
   }
 
   descargarRecuperacion(recuperacion: RecuperacionR12) {
+    if (
+      this.active &&
+      this.vigente(this.active) &&
+      this.recuperaciones().includes(recuperacion)
+    )
+      this.descargarCopia(recuperacion, 'trabajo-personal-librillo.json');
+  }
+
+  private descargarCopia(copia: unknown, nombre: string) {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(recuperacion)], { type: 'application/json' }),
+      new Blob([JSON.stringify(copia)], { type: 'application/json' }),
     );
     const enlace = document.createElement('a');
     enlace.href = url;
-    enlace.download = 'trabajo-personal-librillo.json';
+    enlace.download = nombre;
     enlace.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

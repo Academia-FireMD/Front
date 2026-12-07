@@ -58,6 +58,7 @@ export class CapacidadesEstudioR12 {
   private cancelarDialogo?: () => void;
   private muerto = false;
   private cancelVoiceTimer?: () => void;
+  private finalizarVoz = false;
 
   constructor(
     private readonly vigente: () => boolean,
@@ -83,30 +84,45 @@ export class CapacidadesEstudioR12 {
       return Promise.reject(new Error('not_granted'));
     return new Promise((resolve, reject) => {
       const dialog = document.createElement('dialog');
+      // Un diálogo nativo conserva la activación del usuario para las APIs del
+      // navegador; las superficies y los botones son los mismos del campus.
+      dialog.className = 'p-dialog p-component librillo-capacidad';
       dialog.setAttribute('aria-label', etiqueta);
-      dialog.style.maxWidth = 'min(90vw, 36rem)';
+      const cabecera = document.createElement('header');
+      cabecera.className = 'p-dialog-header';
       const titulo = document.createElement('h2');
+      titulo.className = 'p-dialog-title';
       titulo.textContent = etiqueta;
+      cabecera.append(titulo);
+      const contenido = document.createElement('div');
+      contenido.className = 'p-dialog-content';
       const ayuda = document.createElement('p');
       ayuda.textContent =
-        'Confirma la operación en el campus para que el navegador pueda autorizarla.';
+        etiqueta === 'Iniciar dictado en español'
+          ? 'El navegador necesita permiso para utilizar el micrófono y convertir lo que dictes en texto. Puedes continuar escribiendo si no lo autorizas.'
+          : 'Confirma esta operación para que el navegador pueda autorizarla.';
+      contenido.append(ayuda);
       const aceptar = document.createElement('button');
       aceptar.type = 'button';
+      aceptar.className = 'p-button p-component';
       aceptar.textContent = etiqueta;
       const cancelar = document.createElement('button');
       cancelar.type = 'button';
+      cancelar.className = 'p-button p-component p-button-outlined';
       cancelar.textContent = 'Cancelar';
-      dialog.append(titulo, ayuda);
       if (texto) {
         const area = document.createElement('textarea');
+        area.className = 'p-inputtextarea p-inputtext p-component';
         area.value = texto;
         area.readOnly = true;
         area.setAttribute('aria-label', 'Código para copiar');
         area.rows = 6;
-        area.style.width = '100%';
-        dialog.append(area);
+        contenido.append(area);
       }
-      dialog.append(aceptar, cancelar);
+      const pie = document.createElement('footer');
+      pie.className = 'p-dialog-footer';
+      pie.append(cancelar, aceptar);
+      dialog.append(cabecera, contenido, pie);
       const foco = document.activeElement as HTMLElement | null;
       let terminado = false;
       let timer: ReturnType<typeof setTimeout>;
@@ -117,7 +133,7 @@ export class CapacidadesEstudioR12 {
         this.cancelarDialogo = undefined;
         dialog.close();
         dialog.remove();
-        foco?.focus();
+        if (foco?.isConnected) foco.focus();
         return true;
       };
       const abortar = () => {
@@ -183,6 +199,7 @@ export class CapacidadesEstudioR12 {
           this.reconocimiento
         ) {
           try {
+            this.finalizarVoz = true;
             this.reconocimiento.stop();
             return null;
           } catch {}
@@ -261,6 +278,7 @@ export class CapacidadesEstudioR12 {
     if (!SR) throw new Error('unavailable');
     const r = new SR();
     this.reconocimiento = r;
+    this.finalizarVoz = false;
     r.lang = 'es-ES';
     r.continuous = true;
     r.interimResults = true;
@@ -269,23 +287,41 @@ export class CapacidadesEstudioR12 {
         this.voz({ token, ...mensaje });
     };
     const terminar = (razon: string) => {
+      if (this.reconocimiento !== r || this.token !== token) return;
       emitir({ estado: 'idle', razon });
       this.pararVoz();
     };
-    let timer = setTimeout(() => terminar('unavailable'), 6000);
-    this.cancelVoiceTimer = () => clearTimeout(timer);
+    // Safari y algunos navegadores móviles cierran una sesión después de cada
+    // frase aunque continuous esté activo. Reanudar con límites, sin ampliar
+    // la duración total ni la autorización inicial.
+    let inicio: ReturnType<typeof setTimeout> | undefined;
+    let duracion: ReturnType<typeof setTimeout> | undefined;
+    let reinicios = 0;
+    const iniciar = () => {
+      clearTimeout(inicio);
+      inicio = setTimeout(() => terminar('unavailable'), 6000);
+      r.start();
+    };
+    this.cancelVoiceTimer = () => {
+      clearTimeout(inicio);
+      clearTimeout(duracion);
+    };
     r.onstart = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => terminar('time_limit'), 180000);
+      if (this.reconocimiento !== r || this.token !== token) return;
+      clearTimeout(inicio);
+      duracion ??= setTimeout(() => terminar('time_limit'), 180000);
       emitir({ estado: 'listening' });
     };
     r.onresult = (e) => {
+      if (this.reconocimiento !== r || this.token !== token) return;
       let parcial = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const x = e.results[i],
           t = x[0].transcript.slice(0, 10000);
-        if (x.isFinal) emitir({ final: t });
-        else parcial += t;
+        if (x.isFinal) {
+          reinicios = 0;
+          emitir({ final: t });
+        } else parcial += t;
       }
       emitir({ parcial: parcial.slice(0, 10000) });
     };
@@ -299,8 +335,26 @@ export class CapacidadesEstudioR12 {
               ? 'stopped'
               : 'upstream_error',
       );
-    r.onend = () => terminar('stopped');
-    r.start();
+    r.onend = () => {
+      if (
+        this.finalizarVoz ||
+        !this.util() ||
+        this.reconocimiento !== r ||
+        this.token !== token ||
+        document.hidden ||
+        reinicios >= 3
+      ) {
+        terminar('stopped');
+        return;
+      }
+      reinicios++;
+      try {
+        iniciar();
+      } catch {
+        terminar('unavailable');
+      }
+    };
+    iniciar();
     return null;
   }
 
@@ -309,6 +363,7 @@ export class CapacidadesEstudioR12 {
       token = this.token;
     this.reconocimiento = undefined;
     this.token = undefined;
+    this.finalizarVoz = false;
     this.cancelVoiceTimer?.();
     this.cancelVoiceTimer = undefined;
     if (r) {

@@ -263,6 +263,9 @@
       <div class="contenido-material">
         @if (f.pregunta || f.tarjeta) {
           <h3>Contenido de {{ f.pregunta ? "la pregunta" : "la tarjeta" }}</h3>
+          @if (dialogo() && !ocupado() && !conflicto()) {
+            <app-dictado-material [campos]="camposDictado(f)" />
+          }
         }
         @if (f.tipo === "bloques") {
           <label

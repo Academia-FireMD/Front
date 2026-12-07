@@ -34,6 +34,10 @@ import { AppConfigService } from '../services/app-config.service';
 import { isAppearancePreference } from '../shared/models/appearance.model';
 import { FormularioPreguntaComponent } from '../shared/formularios-material/formulario-pregunta.component';
 import { FormularioFlashcardComponent } from '../shared/formularios-material/formulario-flashcard.component';
+import {
+  CampoDictadoMaterial,
+  DictadoMaterialComponent,
+} from '../shared/formularios-material/dictado-material.component';
 import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
   DocumentoR12,
@@ -100,6 +104,7 @@ const nombres: Record<TipoEditorial, string> = {
     InputTextareaModule,
     FormularioPreguntaComponent,
     FormularioFlashcardComponent,
+    DictadoMaterialComponent,
   ],
   templateUrl: './librillo-r12-editor.component.html',
   styleUrl: './librillo-r12-editor.component.scss',
@@ -135,6 +140,25 @@ export class LibrilloR12EditorComponent {
   readonly previa = signal<SafeResourceUrl | null>(null);
   readonly modo = signal<'edicion' | 'alumno'>('edicion');
   readonly formulario = signal<Formulario | null>(null);
+  camposDictado(f: Formulario): CampoDictadoMaterial[] {
+    if (f.pregunta) {
+      const c = f.pregunta.controls;
+      return [
+        { etiqueta: 'Enunciado', control: c.enunciado },
+        ...c.respuestas.controls.map((control, i) => ({
+          etiqueta: 'Opción ' + String.fromCharCode(65 + i),
+          control,
+        })),
+        { etiqueta: 'Explicación', control: c.solucion },
+      ];
+    }
+    return f.tarjeta
+      ? [
+          { etiqueta: 'Anverso', control: f.tarjeta.controls.anverso },
+          { etiqueta: 'Reverso', control: f.tarjeta.controls.reverso },
+        ]
+      : [];
+  }
   readonly dialogo = signal(false);
   readonly listaSub = signal(false);
   readonly problemas = signal<IncidenciaEditorial[]>([]);
