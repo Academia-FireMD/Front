@@ -68,7 +68,8 @@ test('R12 abre desde el Temario y guarda una nota mediante el padre', async ({
     'Cambio pendiente sin red',
   );
   backend.opciones.offline = false;
-  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await frame.getByRole('button', { name: 'Progreso', exact: true }).click();
+  await frame.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect
     .poll(
       () =>
@@ -78,6 +79,11 @@ test('R12 abre desde el Temario y guarda una nota mediante el padre', async ({
       { timeout: 15000 },
     )
     .toBe(true);
+  await expect(page.getByTestId('estudio-estado')).toHaveAttribute(
+    'data-estado',
+    'saved',
+  );
+  await frame.getByRole('button', { name: 'Cerrar', exact: true }).click();
   backend.opciones.contenidoObsoleto = true;
   await frame
     .locator('#ab-n textarea')

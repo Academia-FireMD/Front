@@ -1,4 +1,4 @@
-@if (activeR12() && !enPrevia && !integrado) {
+@if (activeR12() && !url() && !enPrevia && !integrado) {
   <div class="r12-salida">
     <button
       #volverButton
@@ -110,23 +110,25 @@
     <p class="visor-mensaje" role="status">Abriendo {{ titulo() }}…</p>
   }
 </main>
-@if (activeR12() && mostrarEstado()) {
+@if (activeR12() && !enPrevia && mostrarEstado()) {
   <div
     class="r12-estado visor-sync"
     [class.r12-estado-discreto]="
-      !reintentarVisible() &&
-      estado() !== 'limited' &&
-      !edicionCambiada() &&
-      !borradorReiniciado()
+      estado() !== 'limited' && !edicionCambiada() && !borradorReiniciado()
     "
   >
     <span
       role="status"
+      [attr.aria-hidden]="
+        !edicionCambiada() && !borradorReiniciado() && estado() !== 'limited'
+          ? 'true'
+          : null
+      "
       [attr.data-estado]="estado()"
       data-testid="estudio-estado"
       >{{ texto() }}</span
     >
-    @if (reintentarVisible()) {
+    @if (reintentarVisible() && (borradorReiniciado() || edicionCambiada())) {
       <button
         type="button"
         pButton

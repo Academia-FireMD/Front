@@ -3,7 +3,7 @@ const { join } = require("node:path");
 
 const script = readFileSync(join(__dirname, "estudio-bridge.frame"), "utf8");
 
-function cargarPuente() {
+function cargarPuente(config = {}) {
   const padre = { postMessage: jest.fn() };
   const origin = "http://127.0.0.1:4533";
   const instance = "estudio-qa";
@@ -22,11 +22,12 @@ function cargarPuente() {
     "addEventListener",
     script + "\nreturn iniciarPuenteEstudio;",
   )(documento, padre, CSS, escuchar);
-  iniciar({
+  const puente = iniciar({
     origin,
     instance,
     drafts: {},
     apariencia: { tema: "light", colores: { "--campus-fondo": "#ffffff" } },
+    ...config,
   });
   const recibir = escuchar.mock.calls[0][1];
   const actualizar = (datos = {}, mensaje = {}) =>
@@ -44,7 +45,7 @@ function cargarPuente() {
         ...datos,
       },
     });
-  return { padre, origin, instance, estilo, dataset, actualizar };
+  return { padre, origin, instance, estilo, dataset, actualizar, puente };
 }
 
 describe("Apariencia del puente de estudio", () => {
@@ -80,5 +81,47 @@ describe("Apariencia del puente de estudio", () => {
     });
     expect(dataset.campusTheme).toBe("light");
     expect(estilo.setProperty).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Controles R12 de navegación y apariencia", () => {
+  it("emite solo acciones conocidas y permite PDF únicamente si fue habilitado", () => {
+    const { padre, origin, instance, puente, dataset } = cargarPuente({
+      edition: "R12",
+      preview: true,
+      apariencia: {
+        tema: "light",
+        preferencia: "system",
+        colores: { "--campus-fondo": "#ffffff" },
+      },
+    });
+    expect(dataset.campusPreference).toBe("system");
+    padre.postMessage.mockClear();
+    puente.navegacionR12("volver");
+    puente.navegacionR12("pdf");
+    puente.navegacionR12("otra");
+    puente.aparienciaR12("dark");
+    puente.aparienciaR12("auto");
+    expect(padre.postMessage.mock.calls).toEqual([
+      [{ instance, type: "r12-navegacion", accion: "volver" }, origin],
+      [{ instance, type: "r12-apariencia", preferencia: "dark" }, origin],
+    ]);
+    const conPDF = cargarPuente({ edition: "R12", pdfOriginal: true });
+    conPDF.puente.navegacionR12("pdf");
+    expect(conPDF.padre.postMessage).toHaveBeenLastCalledWith(
+      { instance, type: "r12-navegacion", accion: "pdf" },
+      origin,
+    );
+  });
+  it("no expone acciones R12 en otros motores", () => {
+    const { padre, puente } = cargarPuente({
+      edition: "R07",
+      pdfOriginal: true,
+    });
+    padre.postMessage.mockClear();
+    puente.navegacionR12("volver");
+    puente.navegacionR12("pdf");
+    puente.aparienciaR12("dark");
+    expect(padre.postMessage).not.toHaveBeenCalled();
   });
 });

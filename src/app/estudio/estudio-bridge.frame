@@ -28,7 +28,19 @@ function iniciarPuenteEstudio(config) {
       return;
     for (const token of colores)
       estiloTema.setProperty(token, apariencia.colores[token]);
-    document.documentElement.dataset.campusTheme = apariencia.tema;
+    const raiz = document.documentElement.dataset;
+    if (config.edition === 'R12') {
+      const asignar = (key, value) => { if (raiz[key] !== value) raiz[key] = value; };
+      asignar('campusPreference', ['light', 'dark', 'system'].includes(apariencia.preferencia) ? apariencia.preferencia : 'system');
+      const original = ['#bb292a', '#bc2626', ...(apariencia.tema === 'dark' ? ['#e2504b'] : [])];
+      asignar('campusR12Marca', original.includes(apariencia.colores['--primary-color']?.toLowerCase()) ? 'original' : 'personalizada');
+      // Las superficies nocturnas propias de Raúl prevalecen sobre los
+      // defaults genéricos del campus. Los valores white-label explícitos no.
+      const personalizado = (token, fallback) => apariencia.tema === 'dark' && apariencia.colores[token]?.toLowerCase() !== fallback;
+      asignar('campusR12Fondo', personalizado('--campus-fondo', '#151e2b') ? 'personalizado' : 'original');
+      asignar('campusR12Superficie', personalizado('--campus-superficie', '#202b3b') ? 'personalizada' : 'original');
+    }
+    if (raiz.campusTheme !== apariencia.tema) raiz.campusTheme = apariencia.tema;
   }
   aplicarApariencia(config.apariencia);
   function call(type, args) {
@@ -108,6 +120,12 @@ function iniciarPuenteEstudio(config) {
   });
   send({ type: "appearance-ready" });
   return {
+    navegacionR12: accion => {
+      if (config.edition === 'R12' && (accion === 'volver' || (accion === 'pdf' && config.pdfOriginal))) send({type:'r12-navegacion',accion});
+    },
+    aparienciaR12: preferencia => {
+      if (config.edition === 'R12' && ['light','dark','system'].includes(preferencia)) send({type:'r12-apariencia',preferencia});
+    },
     request: (args) => call("api", args),
     read: (key) => {
       try {

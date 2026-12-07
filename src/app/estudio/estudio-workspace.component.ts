@@ -1,7 +1,11 @@
 import { DatePipe, Location } from '@angular/common';
 import { AppearanceToggleComponent } from '../shared/components/appearance-toggle/appearance-toggle.component';
 import { ButtonModule } from 'primeng/button';
-import { aparienciaEstudio, imagenesPerfilEstudio } from './estudio-tema';
+import {
+  aparienciaEstudio,
+  imagenesPerfilEstudio,
+  logoR12Estudio,
+} from './estudio-tema';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -9,8 +13,10 @@ import {
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -28,6 +34,9 @@ import { environment } from '../../environments/environment';
 import { usuarioIdDeSubject } from '../cursos/services/hidraulica-interactivo.service';
 import { AulaInmersivaService } from '../cursos/ui/aula-inmersiva.service';
 import { AuthSessionSnapshot } from '../services/auth-session.service';
+import { AppConfigService } from '../services/app-config.service';
+import { AppearanceService } from '../services/appearance.service';
+import { isAppearancePreference } from '../shared/models/appearance.model';
 import { AuthService } from '../services/auth.service';
 import {
   ambitoBorrador,
@@ -138,6 +147,12 @@ export class EstudioWorkspaceComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
   private readonly aula = inject(AulaInmersivaService);
+  private readonly apariencia = inject(AppearanceService);
+  private readonly configCampus = inject(AppConfigService);
+  private readonly seguirPreferencia = effect(() => {
+    this.apariencia.preference();
+    this.actualizarApariencia();
+  });
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
   private readonly volverButton =
     viewChild<ElementRef<HTMLButtonElement>>('volverButton');
@@ -151,6 +166,8 @@ export class EstudioWorkspaceComponent {
   readonly documentoPrevia = input<number>();
   readonly documentoIntegrado = input<number>();
   readonly previaAdmin = input(false);
+  readonly pdfOriginalDisponible = input(false);
+  readonly navegacionR12 = output<'volver' | 'pdf'>();
   readonly tituloIntegrado = input<string>();
   get integrado() {
     return this.documentoIntegrado() !== undefined;
@@ -490,6 +507,10 @@ export class EstudioWorkspaceComponent {
       }
       const imagenes =
         recurso.tipo === 'psico' ? await imagenesPerfilEstudio() : {};
+      const logoR12 =
+        data.edition === 'R12'
+          ? await logoR12Estudio(this.configCampus.appConfig().logoUrl)
+          : undefined;
       if (!this.vigente(data)) return;
       const page = prepararDocumentoEstudio(
         html,
@@ -500,12 +521,17 @@ export class EstudioWorkspaceComponent {
           edition: meta?.edicion ?? '',
           drafts,
           preview: data.preview,
+          previaPublicada: data.preview,
+          logoR12,
+          pdfOriginal: this.integrado
+            ? this.pdfOriginalDisponible()
+            : !!this.parametrosPdfOriginal,
           pagina: this.integrado
             ? (usuarioIdDeSubject(
                 this.route.snapshot.queryParamMap.get('pagina'),
               ) ?? undefined)
             : undefined,
-          apariencia: aparienciaEstudio(),
+          apariencia: aparienciaEstudio(this.apariencia.preference()),
         },
         imagenes,
       );
@@ -603,6 +629,29 @@ export class EstudioWorkspaceComponent {
       return;
     const msg = event.data;
     const type = msg['type'];
+    if (type === 'r12-apariencia' || type === 'r12-navegacion') {
+      if (active.edition !== 'R12' || active.recurso.tipo !== 'librillo')
+        return;
+      if (type === 'r12-apariencia') {
+        if (isAppearancePreference(msg['preferencia'])) {
+          this.apariencia.setPreference(msg['preferencia']);
+          this.actualizarApariencia();
+        }
+      } else if (msg['accion'] === 'volver' || msg['accion'] === 'pdf') {
+        if (
+          msg['accion'] === 'pdf' &&
+          !(this.integrado
+            ? this.pdfOriginalDisponible()
+            : this.parametrosPdfOriginal)
+        )
+          return;
+        if (this.integrado || this.enPrevia)
+          this.navegacionR12.emit(msg['accion']);
+        else if (msg['accion'] === 'volver') void this.volver();
+        else void this.abrirPdfOriginal();
+      }
+      return;
+    }
     if (type === 'appearance-ready') {
       this.actualizarApariencia();
       return;
@@ -853,7 +902,7 @@ export class EstudioWorkspaceComponent {
   actualizarApariencia(): void {
     if (this.active && this.url())
       this.enviar(this.active, 'appearance', {
-        apariencia: aparienciaEstudio(),
+        apariencia: aparienciaEstudio(this.apariencia.preference()),
       });
   }
 

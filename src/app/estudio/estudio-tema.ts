@@ -1,3 +1,4 @@
+import { AppearancePreference } from '../shared/models/appearance.model';
 import { Oposicion } from '../shared/models/subscription.model';
 import { GRUPO_COMUNIDAD_VALENCIANA, oposiciones } from '../utils/consts';
 import { AparienciaEstudio } from './estudio-frame-runtime';
@@ -35,7 +36,9 @@ export function reglasTemaEstudio(): string {
   return reglas.join('\n');
 }
 
-export function aparienciaEstudio(): AparienciaEstudio {
+export function aparienciaEstudio(
+  preferencia?: AppearancePreference,
+): AparienciaEstudio {
   const raiz = document.documentElement;
   const estilos = getComputedStyle(raiz);
   const tema = raiz.dataset['campusTheme'] === 'dark' ? 'dark' : 'light';
@@ -46,6 +49,7 @@ export function aparienciaEstudio(): AparienciaEstudio {
   };
   return {
     tema,
+    preferencia,
     colores: {
       '--primary-color': color('--primary-color', '#bb292a'),
       '--secondary-color': color('--secondary-color', '#a72122'),
@@ -136,4 +140,52 @@ export function imagenesPerfilEstudio(): Promise<Record<'cv' | 'cam', string>> {
     ]);
     return { cv, cam };
   })());
+}
+
+/** Copia raster del logo configurado, cuando el CDN permite su lectura.
+ * El motor aislado solo recibe PNG saneado; nunca una URL o SVG externo.
+ * En modo offline o ante un logo inválido permanece el logo del original.
+ */
+export async function logoR12Estudio(
+  ruta: string | null,
+): Promise<string | undefined> {
+  if (!ruta) return undefined;
+  try {
+    const url = new URL(ruta, document.baseURI);
+    if (!['http:', 'https:'].includes(url.protocol)) return undefined;
+    const respuesta = await fetch(url, {
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!respuesta.ok) return undefined;
+    const blob = await respuesta.blob();
+    if (
+      blob.size > 2 * 1024 * 1024 ||
+      !['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)
+    )
+      return undefined;
+    const imagen = await createImageBitmap(blob);
+    try {
+      if (
+        imagen.width < 1 ||
+        imagen.height < 1 ||
+        imagen.width > 4096 ||
+        imagen.height > 4096
+      )
+        return undefined;
+      const lienzo = document.createElement('canvas');
+      const escala = Math.min(1, 288 / imagen.width, 96 / imagen.height);
+      lienzo.width = Math.max(1, Math.round(imagen.width * escala));
+      lienzo.height = Math.max(1, Math.round(imagen.height * escala));
+      const ctx = lienzo.getContext('2d');
+      if (!ctx) return undefined;
+      ctx.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+      return lienzo.toDataURL('image/png');
+    } finally {
+      imagen.close();
+    }
+  } catch {
+    return undefined;
+  }
 }

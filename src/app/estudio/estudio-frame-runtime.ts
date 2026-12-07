@@ -1,3 +1,5 @@
+import { AppearancePreference } from '../shared/models/appearance.model';
+
 export type EstadoEstudio =
   | 'loading'
   | 'ready'
@@ -16,6 +18,7 @@ export interface RespuestaPuente {
 
 export interface AparienciaEstudio {
   tema: 'light' | 'dark';
+  preferencia?: AppearancePreference;
   colores: Record<string, string>;
 }
 
@@ -26,5 +29,8 @@ export interface ConfigFrame {
   drafts: Record<string, string>;
   apariencia: AparienciaEstudio;
   preview?: boolean;
+  previaPublicada?: boolean;
+  pdfOriginal?: boolean;
+  logoR12?: string;
   pagina?: number;
 }

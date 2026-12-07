@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { servidorEstudio, visor } from './estudio.fixture';
@@ -21,6 +21,24 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
   const frame = visor(page);
   await expect(frame.locator('#hojaSel option')).toHaveCount(19);
   await expect(frame.locator('#hojaSel')).toHaveValue('0');
+  const fuente = readFileSync(
+    'src/app/estudio/fuentes-r12/fuentes.frame',
+    'utf8',
+  );
+  const original = await context.newPage();
+  // Se conserva el motor y la hoja originales. Igualamos únicamente los
+  // recursos tipográficos y el acceso de retorno, sin realizar tráfico externo.
+  await original.setContent(
+    readFileSync(process.env['ESTUDIO_QA_R12_HTML']!, 'utf8')
+      .replace('font-src https://fonts.gstatic.com;', 'font-src data:;')
+      .replace(/<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/gi, '')
+      .replace(
+        '<head>',
+        () =>
+          `<head><style>${fuente}</style><script>window.TF_HOME=()=>{};</script>`,
+      ),
+  );
+  const medidas: Record<string, unknown> = {};
   for (const [width, height] of [
     [820, 1180],
     [1180, 820],
@@ -28,123 +46,292 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
-    await expect(frame.locator('.bar #sync')).toBeHidden();
-    const volver = page.getByTestId('estudio-volver');
-    await expect.poll(async () => {
-      const boton = await volver.boundingBox();
-      const lector = await page.getByTestId('estudio-iframe').boundingBox();
-      if (!boton || !lector) return false;
-      return boton.x >= lector.x && boton.y >= lector.y && await volver.evaluate(el => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      });
-    }).toBe(true);
-    if (width === 390) {
-      const acciones = await Promise.all(['sim', 'reto', 'prog'].map(async act => frame.locator(`.bar [data-act="${act}"]`).boundingBox()));
-      expect(acciones.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - acciones[0]!.y) < 1 && rect.x + rect.width <= width)).toBe(true);
-      await expect(
-        page.getByRole('button', { name: 'Abrir menú del campus' }),
-      ).toBeVisible();
-      await expect
-        .poll(async () => {
-          const menu = await page
-            .getByRole('button', { name: 'Abrir menú del campus' })
-            .boundingBox();
-          const header = await page.getByTestId('estudio-iframe').boundingBox();
-          return !!menu && !!header && header.y >= menu.y + menu.height - 1;
-        })
-        .toBe(true);
-    }
+    await original.setViewportSize({ width, height });
+    const lector = page.getByTestId('estudio-iframe');
+    await expect
+      .poll(async () => {
+        const r = await lector.boundingBox();
+        if (!r) return [];
+        return [
+          Math.round(r.x),
+          Math.round(r.y),
+          Math.round(r.width),
+          Math.round(r.height),
+        ];
+      })
+      .toEqual([0, 0, width, height]);
+    await expect(frame.locator('#homeBtn, #thmBtn, .bar .logo')).toHaveCount(3);
+    for (const selector of ['#homeBtn', '#thmBtn', '.bar .logo'])
+      await expect(frame.locator(selector)).toBeVisible();
+    await expect(page.getByTestId('estudio-volver')).toHaveCount(0);
+    await expect(page.locator('app-appearance-toggle')).toHaveCount(0);
+    await expect(page.locator('.lateral-bar')).toBeHidden();
     await expect(frame.locator('#hojaSel')).toHaveValue('0');
     await expect(frame.locator('#pText .sheet.cur')).toBeVisible();
-    await expect(page.locator('.visor-header')).toHaveCount(0);
-    await expect(frame.locator('.bar .doc')).toBeVisible();
-    await expect(frame.locator('.bar .logo, #thmBtn')).toHaveCount(0);
-    await expect(page.locator('app-appearance-toggle')).toHaveCount(0);
-    expect(await frame.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--f-display'))).toContain('Barlow Condensed');
-    const lector = await page.getByTestId('estudio-iframe').boundingBox();
-    expect(Math.abs(lector!.x + lector!.width - width)).toBeLessThanOrEqual(1);
-    if (width >= 820) {
-      const franja = await page.locator('.lateral-bar').boundingBox();
-      expect(Math.abs(lector!.x - (franja!.x + franja!.width))).toBeLessThanOrEqual(1);
-      expect(Math.abs(lector!.y)).toBeLessThanOrEqual(1);
-    }
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
+    await expect(frame.locator('.bar .doc')).toHaveCSS(
+      'display',
+      width === 390 ? 'none' : 'flex',
     );
-    await frame
-      .locator('body')
-      .evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-    await frame
-      .locator('#pText')
-      .evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
-    await expect
-      .poll(() => frame.locator('#pText').evaluate((el) => el.scrollTop))
-      .toBe(0);
-    if (width === 1180) {
+    if (width >= 1100) {
       await expect(frame.locator('#pTest')).toBeVisible();
       await expect(frame.locator('#pCards')).toBeVisible();
+    } else {
+      await expect(frame.locator('#pTest')).toBeHidden();
+      await expect(frame.locator('#pCards')).toBeHidden();
     }
+    if (width >= 1360) await expect(frame.locator('#sync')).toBeVisible();
+    else await expect(frame.locator('#sync')).toBeHidden();
+
+    const obtener = async (documento: typeof original | typeof frame) =>
+      documento.locator('html').evaluate(async () => {
+        const fuentes = await Promise.all([
+          document.fonts.load('700 24px "Barlow Condensed"'),
+          document.fonts.load('500 23px "Caveat"'),
+          document.fonts.load('400 15px "Open Sans"'),
+        ]);
+        await document.fonts.ready;
+        const rect = (selector: string) => {
+          const r = document.querySelector(selector)!.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height].map(
+            (v) => Math.round(v * 100) / 100,
+          );
+        };
+        const scroll = document.querySelector('#pText')!;
+        scroll.scrollTo({ top: 0, behavior: 'instant' });
+        await new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        );
+        return {
+          fonts: fuentes.map((f) => f.length),
+          cabecera: rect('.bar'),
+          centro: rect('#pText'),
+          hoja: rect('.sheet.cur'),
+          contenido: rect('.sheet.cur .body'),
+          texto: document.querySelector('.sheet.cur .body')!.textContent,
+        };
+      });
+    const real = await obtener(frame);
+    const referencia = await obtener(original);
+    expect(real.fonts.every((n) => n > 0)).toBe(true);
+    expect(referencia.fonts).toEqual(real.fonts);
+    if (width === 820 || width === 1180) {
+      expect(real).toEqual(referencia);
+    }
+    medidas[`${width}x${height}`] = { real, referencia };
     await page.screenshot({
       path: join(carpeta, `estatutos-integrado-${width}x${height}.png`),
     });
+    await original.screenshot({
+      path: join(carpeta, `estatutos-original-${width}x${height}.png`),
+    });
   }
+  writeFileSync(
+    join(carpeta, 'medidas-estatutos.json'),
+    JSON.stringify(medidas, null, 2),
+  );
+  await original.close();
   await frame.locator('#hojaSel').selectOption('1');
   await frame.locator('body').evaluate(() => {
     (window as any).__qa_instancia = 'misma';
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.locator('.lateral-bar').hover();
-  await page.mouse.move(1100, 40);
+  await expect(page.locator('.lateral-bar')).toBeHidden();
   await expect(frame.locator('#hojaSel')).toHaveValue('1');
   expect(
     await frame.locator('body').evaluate(() => (window as any).__qa_instancia),
   ).toBe('misma');
 });
 
-test('la hoja sigue visible al abrir de nuevo el lector y desplegar el menú', async ({ context }) => {
+test('la hoja sigue visible al abrir de nuevo el lector inmersivo', async ({
+  context,
+}) => {
   const backend = servidorEstudio();
   backend.opciones.dinamica = 'R12';
   const page = await backend.preparar(context);
-  await page.setViewportSize({width: 1440, height: 900});
+  await page.setViewportSize({ width: 1440, height: 900 });
   const ruta = `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`;
   const frame = visor(page);
   const selector = frame.locator('#hojaSel');
   const comprobarHoja = async () => {
     await expect(selector).toHaveValue('2');
-    await expect.poll(() => frame.locator('.sheet[data-h="2"]').evaluate(el => {
-      const area = document.querySelector('#pText')!.getBoundingClientRect();
-      const hoja = el.getBoundingClientRect();
-      return hoja.bottom > area.top + 60 && hoja.top < area.bottom;
-    })).toBe(true);
+    await expect
+      .poll(() =>
+        frame.locator('.sheet[data-h="2"]').evaluate((el) => {
+          const area = document
+            .querySelector('#pText')!
+            .getBoundingClientRect();
+          const hoja = el.getBoundingClientRect();
+          return hoja.bottom > area.top + 60 && hoja.top < area.bottom;
+        }),
+      )
+      .toBe(true);
   };
   await page.goto(ruta);
   await expect(selector.locator('option')).toHaveCount(19);
   const inicial = backend.cuenta(1).partes.get('pos')?.j;
   await selector.selectOption('2');
   await comprobarHoja();
-  await expect.poll(() => {
-    const pos = backend.cuenta(1).partes.get('pos')?.j;
-    return !!pos && pos !== inicial && !!JSON.parse(pos).hoja;
-  }).toBe(true);
+  await expect
+    .poll(() => {
+      const pos = backend.cuenta(1).partes.get('pos')?.j;
+      return !!pos && pos !== inicial && !!JSON.parse(pos).hoja;
+    })
+    .toBe(true);
   for (let vuelta = 0; vuelta < 2; vuelta++) {
     await page.goto(ruta);
-    await expect(page.getByTestId('estudio-workspace')).toHaveAttribute('data-estado','saved');
-    const lateral = page.locator('.lateral-bar');
-    await lateral.hover({position:{x:16,y:70}});
-    await expect.poll(async () => Math.round((await lateral.boundingBox())!.width)).toBe(250);
+    await expect(page.getByTestId('estudio-workspace')).toHaveAttribute(
+      'data-estado',
+      'saved',
+    );
+    await expect(page.locator('.lateral-bar')).toBeHidden();
+    await page.setViewportSize({ width: 820, height: 1180 });
     await comprobarHoja();
-    await selector.hover();
-    await expect.poll(async () => Math.round((await lateral.boundingBox())!.width)).toBe(70);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await comprobarHoja();
   }
+});
+
+test('la cabecera R12 conserva el tema, PDF disponible y vuelta al campus', async ({
+  context,
+}) => {
+  const backend = servidorEstudio();
+  backend.opciones.dinamica = 'R12';
+  const page = await backend.preparar(context);
+  const base = `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`;
+  const preferidas: string[] = [];
+  const capturas = process.env['ESTUDIO_QA_CAPTURAS'];
+  await page.route('**/user/profile/apariencia', async (route) => {
+    const { aparienciaCampus } = route.request().postDataJSON();
+    preferidas.push(aparienciaCampus);
+    await route.fulfill({ json: { aparienciaCampus } });
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(base);
+  const frame = visor(page);
+  await expect(frame.locator('#hojaSel option')).toHaveCount(19);
+  await expect(frame.locator('#pdfOriginalBtn')).toHaveCount(0);
+  await expect(frame.locator('html')).toHaveAttribute(
+    'data-campus-preference',
+    'system',
+  );
+  await frame.locator('#hojaSel').selectOption('1');
+  await frame.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(frame.locator('html')).toHaveAttribute(
+    'data-campus-preference',
+    'dark',
+  );
+  await expect.poll(() => preferidas).toEqual(['dark']);
+  if (capturas)
+    await page.screenshot({
+      path: join(capturas, 'estatutos-oscuro-1180x820.png'),
+    });
+  await frame.getByRole('button', { name: 'Progreso', exact: true }).click();
+  await expect(
+    frame.getByRole('button', { name: 'Oscuro', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  if (capturas)
+    await page.screenshot({
+      path: join(capturas, 'estatutos-ajustes-1180x820.png'),
+    });
+  await frame.getByRole('button', { name: 'Automático', exact: true }).click();
+  await expect(frame.locator('html')).toHaveAttribute(
+    'data-campus-preference',
+    'system',
+  );
+  await expect(
+    frame.getByRole('button', { name: 'Automático', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect.poll(() => preferidas).toEqual(['dark', 'system']);
+  await frame.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(frame.locator('#hojaSel')).toHaveValue('1');
+  await frame.locator('#homeBtn').click();
+  await expect(page).toHaveURL(/\/app\/librillos\?/);
+  await expect(page.locator('.lateral-bar')).toBeVisible();
+  await page.goto(base + '&original=pdf');
+  await expect(
+    frame.getByRole('button', { name: 'Abrir PDF original' }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      frame.locator('.bar').evaluate((el) => {
+        const b = el.getBoundingClientRect(),
+          titulo = el.querySelector('.doc')!.getBoundingClientRect(),
+          pdf = el.querySelector('#pdfOriginalBtn')!.getBoundingClientRect();
+        return (
+          b.height === 65 &&
+          pdf.y >= b.y &&
+          pdf.bottom <= b.bottom &&
+          titulo.width > 0 &&
+          el.scrollWidth <= el.clientWidth
+        );
+      }),
+    )
+    .toBe(true);
+  if (capturas)
+    await page.screenshot({
+      path: join(capturas, 'estatutos-pdf-1180x820.png'),
+    });
+  await frame.getByRole('button', { name: 'Abrir PDF original' }).click();
+  await expect(page).toHaveURL(/vista=pdf/);
+});
+
+test('R12 conserva la marca personalizada sin recursos externos en el iframe', async ({
+  context,
+}) => {
+  const backend = servidorEstudio();
+  backend.opciones.dinamica = 'R12';
+  const page = await backend.preparar(context);
+  await page.route('**/api/app-config', (route) =>
+    route.fulfill({
+      json: {
+        appName: 'QA Academia',
+        primaryColor: '#1f5488',
+        secondaryColor: '#004e89',
+        darkPrimaryColor: '#75a9d8',
+        darkBackgroundColor: '#132033',
+        darkSurfaceColor: '#24334b',
+        updatedAt: new Date(0).toISOString(),
+        logoUrl: '/logo-r12-qa.png',
+      },
+    }),
+  );
+  await page.route('**/logo-r12-qa.png', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: readFileSync('public/white_logo.png'),
+    }),
+  );
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(
+    `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`,
+  );
+  const frame = visor(page);
+  await expect(frame.locator('#hojaSel option')).toHaveCount(19);
+  await expect(frame.locator('.bar .logo[data-campus-marca]')).toHaveAttribute(
+    'src',
+    /^data:image\/png;base64,/,
+  );
+  await expect(frame.locator('.bar .logo')).toHaveJSProperty('complete', true);
+  await expect(frame.locator('.bar .hot')).toHaveCSS(
+    'background-color',
+    'rgb(31, 84, 136)',
+  );
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(frame.locator('.bar .hot')).toHaveCSS(
+    'background-color',
+    'rgb(117, 169, 216)',
+  );
+  await expect(frame.locator('body')).toHaveCSS(
+    'background-color',
+    'rgb(19, 32, 51)',
+  );
+  await expect(frame.locator('.sheet.cur .paper')).toHaveCSS(
+    'background-color',
+    'rgb(36, 51, 75)',
+  );
 });

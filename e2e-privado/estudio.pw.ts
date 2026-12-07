@@ -944,6 +944,9 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   await expect(
     page.getByRole('combobox', { name: 'Tema', exact: true }),
   ).toHaveCount(0);
+  // El PDF conserva su propio retorno mientras el campus está oculto.
+  await expect(page.locator('.lateral-bar')).toBeHidden();
+  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
   await page.locator('.lateral-bar').hover();
   await expect(link).toBeVisible();
 

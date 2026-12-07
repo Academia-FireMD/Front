@@ -5,6 +5,7 @@ import { sustituir } from './estudio-documento.util';
 import { RecursoEstudio } from './estudio-api.service';
 import { ConfigFrame } from './estudio-frame-runtime';
 import bridge from './estudio-bridge.frame';
+import fuentesR12 from './fuentes-r12/fuentes.frame';
 import librilloR12 from '../documentacion/librillo-r12.frame';
 import { adaptarCapacidadesR12 } from './estudio-capacidades-r12';
 import { reglasTemaEstudio } from './estudio-tema';
@@ -29,11 +30,53 @@ export function prepararDocumentoEstudio(
       ? adaptarPsico(html)
       : adaptarLibrillo(html);
   if (esR12) {
-    // El menú del campus ocupa parte del ancho: conservar las tres columnas
-    // en la tableta horizontal sin ocultar la navegación del campus.
+    // El servidor también declara una CSP. Permitir únicamente las fuentes
+    // incrustadas, conservando ambas políticas y el sandbox opaco.
     documento = documento
-      .replaceAll('1099px', '999px')
-      .replaceAll('1100px', '1000px');
+      .replace('font-src https://fonts.gstatic.com;', 'font-src data:;')
+      .replace(
+        "style-src 'unsafe-inline' https://fonts.googleapis.com;",
+        "style-src 'unsafe-inline';",
+      );
+    if (
+      config.logoR12 &&
+      /^data:image\/png;base64,[0-9A-Za-z+/=]+$/.test(config.logoR12)
+    ) {
+      documento = documento.replace(
+        /<img class="logo"[^>]*>/,
+        () =>
+          `<img class="logo" data-campus-marca src="${config.logoR12}" alt="Logo de la academia">`,
+      );
+    }
+    if (config.previaPublicada) {
+      documento = sustituir(
+        documento,
+        '<header class="bar">',
+        '<header class="bar" aria-label="Vista previa de solo lectura; no guarda progreso">',
+      );
+      documento = sustituir(
+        documento,
+        "$('#docDemo').hidden = !DOC.demo;",
+        "$('#docDemo').hidden = false; $('#docDemo').textContent = 'Solo lectura'; $('#docDemo').title = 'Vista previa: no guarda progreso';",
+      );
+    }
+    if (config.pdfOriginal) {
+      documento = sustituir(
+        documento,
+        '<div class="doc">',
+        '<button class="barbtn home r12-pdf" id="pdfOriginalBtn" aria-label="Abrir PDF original" title="Abrir PDF original" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 9h6M5 11.5h6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button><div class="doc">',
+      );
+    }
+    documento = sustituir(
+      documento,
+      '<button class="sync" id="sync" data-act="syncNow" hidden></button>',
+      '<button class="sync" id="sync" data-act="syncNow" hidden></button><span class="r12-sync-live" id="syncLive" role="status"></span>',
+    );
+    documento = sustituir(
+      documento,
+      "if (U.ov === 'prog') renderOv();\n}\nfunction syncHTML()",
+      "const mensaje = SYT[st][1] + (SY.big ? '. Algunos cambios solo se guardan en este dispositivo.' : ''); $('#syncLive').textContent = mensaje; $('.bar [data-act=prog]').setAttribute('aria-describedby', 'syncLive');\n  if (U.ov === 'prog') renderOv();\n}\nfunction syncHTML()",
+    );
     if (!documento.includes('<!--TF_LIBRILLO_CONFIG:'))
       throw new Error('Falta el marcador del Librillo R12');
     if (
@@ -128,7 +171,8 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       paquete,
       'const recibido = await SOCAD.get(a); const p = recibido ? normPack(recibido, a) : null; if (p) pkSave(p); return p;',
     );
-    // El motor debe seguir el tema resuelto del campus, también en la previa.
+    // El lector conserva sus controles originales; la preferencia pertenece
+    // al campus, nunca al borrador del documento (tampoco en la vista editorial).
     documento = sustituir(
       documento,
       "  const t = S.opts.theme;\n  if (t === 'light' || t === 'dark') return t;\n  if (THEME0 === 'light' || THEME0 === 'dark') return THEME0;\n  return DARKMQ && DARKMQ.matches ? 'dark' : 'light';",
@@ -137,21 +181,22 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     documento = sustituir(
       documento,
       "  const t = S.opts.theme, r = document.documentElement;\n  if (t === 'auto') { if (THEME0) r.setAttribute('data-theme', THEME0); else r.removeAttribute('data-theme'); }\n  else r.setAttribute('data-theme', t);\n  themeBtn();",
-      "  document.documentElement.setAttribute('data-theme', curTheme());",
+      "  document.documentElement.setAttribute('data-theme', curTheme()); themeBtn();",
     );
     documento = sustituir(
       documento,
-      'function setTheme(t) {',
-      "new MutationObserver(() => { applyTheme(); themePaint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-campus-theme'] });\nfunction setTheme(t) {",
+      "function setTheme(t) {\n  S.opts.theme = t === 'light' || t === 'dark' ? t : 'auto';\n  try { almacenamiento.setItem(THEMEK, S.opts.theme); } catch (e) {}\n  applyTheme(); save(); themePaint();\n}",
+      "new MutationObserver(() => { const antes = document.documentElement.dataset.theme; applyTheme(); if (antes !== curTheme()) themePaint(); if (U.ov === 'prog') renderOv(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-campus-theme','data-campus-preference'] });\nfunction setTheme(t) { window.TF_ESTUDIO.aparienciaR12(t === 'auto' ? 'system' : t); }",
     );
-    documento = documento.replace(/<img class="logo"[^>]*>/, '');
-    documento = documento.replace(
-      /<button class="barbtn thm" id="thmBtn"[^>]*><\/button>/,
-      '',
+    documento = sustituir(
+      documento,
+      'n = nota(st.a, st.e, st.n), o = S.opts;',
+      "n = nota(st.a, st.e, st.n), o = {...S.opts, theme: document.documentElement.dataset.campusPreference === 'system' ? 'auto' : document.documentElement.dataset.campusPreference};",
     );
-    documento = documento.replace(
-      /^\s*<div><span class="lbl">Aspecto<\/span>.*<\/div>\s*$/m,
-      '',
+    documento = sustituir(
+      documento,
+      "const hb = $('#homeBtn'), lg = $('.bar .logo');",
+      "const hb = $('#homeBtn'), lg = $('.bar .logo'); const pdf = $('#pdfOriginalBtn'); if (pdf) pdf.addEventListener('click', () => window.TF_ESTUDIO.navegacionR12('pdf'));",
     );
     const arranque = 'syncStart();';
     if (!documento.includes(arranque))
@@ -167,6 +212,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
   const params = JSON.stringify(config).replaceAll('<', '\\u003c');
   const imagenesJson = JSON.stringify(imagenes).replaceAll('<', '\\u003c');
   const css = `
+    ${esR12 ? fuentesR12 : ''}
     ${esR12 ? '' : `:root { --hd: ${FUENTE_PLATAFORMA}; --bd: ${FUENTE_PLATAFORMA}; --f-display: ${FUENTE_PLATAFORMA}; --f-body: ${FUENTE_PLATAFORMA}; }`}
     @media screen {
       :root {
@@ -175,14 +221,35 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       :root[data-campus-theme="dark"] {
         color-scheme: dark;
       }
-      :focus-visible { outline: 2px solid var(--campus-acento); outline-offset: 2px; }
-      @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
-      ${reglasTemaEstudio()}
-      ${esR12 ? '.bar #sync { display:none; }' : ''}
+      ${
+        esR12
+          ? ''
+          : `
+        :focus-visible { outline: 2px solid var(--campus-acento); outline-offset: 2px; }
+        @media (max-width: 560px) { .alias { display: flex; flex-wrap: wrap; } .alias input { min-width: 0; max-width: 100%; } }
+        ${reglasTemaEstudio()}
+      `
+      }
+      ${
+        esR12
+          ? `
+        .r12-sync-live { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
+        .barbtn.r12-pdf { padding:7px 8px; }
+        .bar .logo[data-campus-marca] { max-width:110px; object-fit:contain; }
+        :root[data-campus-r12-marca="personalizada"] {
+          --brand:var(--primary-color); --brand-ink:var(--primary-color-text);
+          --brand-soft:color-mix(in srgb,var(--brand) 13%,var(--card));
+        }
+        :root[data-campus-r12-marca="personalizada"] .barbtn.hot {
+          background:var(--brand); border-color:var(--brand); color:var(--brand-ink);
+        }
+        :root[data-theme="dark"][data-campus-r12-fondo="personalizado"] { --bg:var(--campus-fondo); }
+        :root[data-theme="dark"][data-campus-r12-superficie="personalizada"] { --panel:var(--campus-superficie); --card:var(--campus-superficie); --paper:var(--campus-superficie); }
+      `
+          : ''
+      }
       ${recurso.tipo === 'psico' ? PSICO_PRESENTACION : esR12 ? '' : LIBRILLO_PRESENTACION}
-      ${esR12 && !config.preview ? '.bar .doc { padding-left: 52px !important; }' : ''}
-      ${esR12 ? '.bar .doc { border:0; padding:0; } .bar .doc .l2 { display:flex; } .bar .step button, .bar .step select, .bar .barbtn { min-height:44px; } @media (max-width:560px) { .bar .doc { display:flex; flex:1 0 100%; } .bar .doc .l2 { display:flex; } .bar > .barbtn:not(.home) { flex:1 1 auto; min-width:max-content; } }' : ''}
-      ${esR12 ? '@media (min-width:1000px) and (max-width:1099px) { .cols { --L:clamp(230px,23vw,270px); --R:clamp(230px,23vw,270px); } }' : ''}
+
     }
   `;
   return (
@@ -203,7 +270,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     .replace(
       /<head\s*>/i,
       () =>
-        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? (config.preview ? 'window.TF_LIBRILLO={retos:false,almacen:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};' : 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);') : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
+        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? "window.TF_HOME=()=>window.TF_ESTUDIO.navegacionR12('volver');" : ''}${esR12 ? (config.preview ? 'window.TF_LIBRILLO={retos:false,almacen:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};' : 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);') : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
     )
     .replace(/<\/head\s*>/i, () => `<style>${css}</style></head>`);
 }
