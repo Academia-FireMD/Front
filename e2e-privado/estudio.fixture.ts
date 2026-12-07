@@ -198,6 +198,8 @@ export function servidorEstudio() {
         edicion: opciones.dinamica,
         titulo: 'Estatutos del Consorcio',
       });
+    if (endpoint === EDU + '/estudio')
+      return json({ message: 'Cannot GET ' + endpoint }, 404);
     if (
       endpoint.startsWith(EDU) &&
       url.searchParams.get('edicion') !== opciones.dinamica

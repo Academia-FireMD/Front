@@ -208,9 +208,12 @@ export function ambitoBorrador(
   usuarioId: number,
   impersonando: boolean,
   recurso: RecursoEstudio,
+  formato?: 'r12' | 'pdf',
 ): string {
   const id =
-    recurso.tipo === 'psico' ? 'psico' : `librillo:${recurso.documentoId}`;
+    recurso.tipo === 'psico'
+      ? 'psico'
+      : `${formato === 'pdf' ? 'librillo-pdf' : 'librillo'}:${recurso.documentoId}`;
   return `${usuarioId}:${Number(impersonando)}:${id}:`;
 }
 
@@ -359,7 +362,7 @@ export async function escribirBorrador(
       (recurso.tipo !== 'librillo' ||
         (pendienteR12 !== '0' && pendienteR12 !== '1') ||
         typeof key !== 'string' ||
-        !/^r12:tf-librillo:.+:r12(?::sync)?$/.test(key)))
+        !/^r12:tf-librillo:.+:(?:r12|pdf:[a-f0-9]{64})(?::sync)?$/.test(key)))
   ) {
     throw new Error('Borrador inválido');
   }

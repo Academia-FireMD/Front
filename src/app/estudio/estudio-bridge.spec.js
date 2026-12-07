@@ -125,3 +125,26 @@ describe("Controles R12 de navegación y apariencia", () => {
     expect(padre.postMessage).not.toHaveBeenCalled();
   });
 });
+
+describe("Páginas PDF en marco opaco", () => {
+  it("permite sólo una lectura de página PDF en previa administrativa", async () => {
+    const { padre, puente, instance, actualizar } = cargarPuente({
+      edition: "R12", formato: "pdf", versionMotor: 2, preview: true,
+    });
+    const args = {op: "pdf-pagina", pagina: 1, escala: 1, rotacion: 0};
+    await expect(puente.capacidadR12({op: "pdf-cuaderno"})).rejects.toThrow("unavailable");
+    await expect(puente.capacidadR12({op: "pdf-editar-item", id: "abc"})).rejects.toThrow("unavailable");
+    const peticion = puente.capacidadR12(args);
+    expect(padre.postMessage).toHaveBeenLastCalledWith(
+      {instance, versionMotor: 2, type: "capability", id: 1, args},
+      "http://127.0.0.1:4533",
+    );
+    const imagen = new Blob(["imagen fake"], {type: "image/png"});
+    const result = {pagina: 1, revision: "a".repeat(64), imagen, textos: []};
+    // Un reply de otra instancia no puede resolver la solicitud.
+    actualizar({type: "reply", id: 1, status: 200, result, instance: "otro", versionMotor: 2});
+    actualizar({type: "reply", id: 1, status: 200, result, versionMotor: 1});
+    actualizar({type: "reply", id: 1, status: 200, result, versionMotor: 2});
+    expect(await peticion).toBe(result);
+  });
+});

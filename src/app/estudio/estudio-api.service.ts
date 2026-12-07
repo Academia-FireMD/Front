@@ -16,6 +16,26 @@ export type RecursoEstudio =
   | { tipo: 'psico' }
   | { tipo: 'librillo'; documentoId: number };
 
+export interface ContextoEstudioV2 {
+  formato: 'pdf' | 'r12';
+  revision?: string;
+  previa?: 'publicada' | 'borrador';
+}
+
+export interface MetadataEstudioV2 {
+  versionMotor: 2;
+  formato: 'pdf' | 'r12';
+  revisionContenido: string;
+  titulo: string;
+  paginas?: number;
+  capacidades: {
+    practica: boolean;
+    cuaderno: boolean;
+    retos: boolean;
+    editor: boolean;
+  };
+}
+
 export interface OperacionEstudio {
   method: 'GET' | 'POST' | 'PUT';
   path: string;
@@ -28,6 +48,36 @@ export interface OperacionEstudio {
 export class EstudioApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+
+  metadata(recurso: RecursoEstudio, contexto: ContextoEstudioV2) {
+    return this.http.get<MetadataEstudioV2>(
+      this.recursoUrl(recurso) + '/estudio',
+      {
+        params: this.paramsV2(contexto),
+      },
+    );
+  }
+
+  htmlV2(recurso: RecursoEstudio, contexto: ContextoEstudioV2) {
+    return this.http.get(this.recursoUrl(recurso) + '/estudio/app', {
+      params: this.paramsV2(contexto),
+      responseType: 'text',
+    });
+  }
+
+  cuadernoPdf(recurso: RecursoEstudio, contexto: ContextoEstudioV2) {
+    return this.http.get(this.recursoUrl(recurso) + '/estudio/cuaderno', {
+      params: this.paramsV2(contexto),
+    });
+  }
+
+  private paramsV2(contexto: ContextoEstudioV2): Record<string, string> {
+    return {
+      formato: contexto.formato,
+      ...(contexto.revision ? { revision: contexto.revision } : {}),
+      ...(contexto.previa ? { vista: contexto.previa } : {}),
+    };
+  }
 
   html(recurso: RecursoEstudio, edicion?: string, previaPublicada = false) {
     return this.http.get(`${this.recursoUrl(recurso)}/app`, {
@@ -50,18 +100,21 @@ export class EstudioApiService {
     operacion: OperacionEstudio,
     edicion?: string,
     contenido?: string,
+    contexto?: ContextoEstudioV2,
   ) {
     const params: Record<string, string> = {
-      ...(edicion
-        ? { edicion }
-        : operacion.perfil
-          ? { p: operacion.perfil }
-          : {}),
+      ...(contexto
+        ? this.paramsV2(contexto)
+        : edicion
+          ? { edicion }
+          : operacion.perfil
+            ? { p: operacion.perfil }
+            : {}),
       ...operacion.params,
     };
     return this.http.request<unknown>(
       operacion.method,
-      `${this.recursoUrl(recurso)}${operacion.path}`,
+      `${this.recursoUrl(recurso)}${contexto ? '/estudio' : ''}${operacion.path}`,
       {
         body: operacion.body,
         params,

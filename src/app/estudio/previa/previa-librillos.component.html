@@ -6,13 +6,13 @@
 <header
   class="cabecera"
   [class.cabecera-estudio]="!esBiblioteca() && lectorPdfActivo()"
-  [class.cabecera-r12]="!esBiblioteca() && lectorR12Activo()"
+  [class.cabecera-r12]="!esBiblioteca() && lectorMotorActivo()"
   aria-labelledby="titulo-temario"
 >
   @if (!esBiblioteca() && lectorPdfActivo()) {
     <img class="marca-estudio" src="/white_logo.png" alt="Técnika Fire" />
   }
-  @if (!esBiblioteca() && !lectorR12Activo()) {
+  @if (!esBiblioteca() && !lectorMotorActivo()) {
     <button
       pButton
       type="button"
@@ -30,7 +30,7 @@
     #tituloTemario
     id="titulo-temario"
     class="titulo-temario"
-    [class.sr-only]="!esBiblioteca() && lectorR12Activo()"
+    [class.sr-only]="!esBiblioteca() && lectorMotorActivo()"
     tabindex="-1"
   >
     @if (esBiblioteca()) {
@@ -47,7 +47,7 @@
   }
   @if (
     !esBiblioteca() &&
-    !lectorR12Activo() &&
+    !lectorMotorActivo() &&
     tema &&
     librillosActivos() &&
     vista.documento?.librillo?.edicion === "R12"
@@ -71,7 +71,7 @@
     >
   } @else if (
     !esBiblioteca() &&
-    !lectorR12Activo() &&
+    !lectorMotorActivo() &&
     tema &&
     !previaAdmin() &&
     librillosActivos() &&
@@ -137,7 +137,7 @@
       </button>
     </div>
   }
-  @if (!esBiblioteca() && lectorR12Activo() && !visorR12()?.url()) {
+  @if (!esBiblioteca() && lectorMotorActivo() && !visorR12()?.url()) {
     <details class="salida-r12">
       <summary
         aria-label="Opciones de navegación del librillo"
@@ -162,7 +162,7 @@
           <i class="pi pi-arrow-left" aria-hidden="true"></i>
           {{ previaAdmin() ? "Documentación" : "Mis documentos" }}
         </button>
-        @if (pdfOriginalDisponible() && tema) {
+        @if (lectorR12Activo() && pdfOriginalDisponible() && tema) {
           <a
             [routerLink]="[]"
             [queryParams]="{
@@ -179,7 +179,7 @@
         }
       </div>
     </details>
-  } @else if (!esBiblioteca() && previaAdmin() && !lectorR12Activo()) {
+  } @else if (!esBiblioteca() && previaAdmin() && !lectorMotorActivo()) {
     <span class="indicador-previa-admin">Vista previa administrativa</span>
   }
 </header>
@@ -457,13 +457,84 @@
   <section class="panel-lectura" aria-labelledby="titulo-temario">
     @if (tema) {
       @for (recurso of recursosMontados(); track recurso) {
-        @if (lectorR12Activo() && vista.documento; as documentoR12) {
+        @if (lectorMotorActivo() && vista.documento; as documentoR12) {
+          @if (
+            lectorPdfMotorActivo() || (visorR12()?.motorComun() && bancoTema())
+          ) {
+            <nav
+              class="barra-motor-pdf"
+              aria-label="Otras vistas del documento"
+            >
+              @if (
+                lectorPdfMotorActivo() &&
+                documentoR12.librillo?.edicion === "R12"
+              ) {
+                <button type="button" (click)="navegarDesdeR12('r12')">
+                  Edición interactiva
+                </button>
+              } @else if (
+                lectorPdfMotorActivo() &&
+                documentoR12.librillo &&
+                !previaAdmin()
+              ) {
+                <a
+                  [routerLink]="[
+                    '/app/documentacion/alumno/librillo',
+                    documentoR12.id,
+                  ]"
+                  [queryParams]="{
+                    tema: tema.id,
+                    desde: origenBiblioteca,
+                    vista: 'librillo',
+                    original: 'pdf',
+                  }"
+                  [state]="estadoRetornoBiblioteca()"
+                  >Edición interactiva</a
+                >
+              }
+              @if (lectorPdfMotorActivo() && previaAdmin()) {
+                <a
+                  [routerLink]="[
+                    '/app/documentacion/librillo/editor',
+                    documentoR12.id,
+                  ]"
+                  [queryParams]="parametrosRetornoAdmin()"
+                  >Editar referencias</a
+                >
+              }
+              @if (bancoTema(); as banco) {
+                <details>
+                  <summary>Banco del tema</summary>
+                  @if (testActivo()) {
+                    <a
+                      routerLink="/app/test/alumno/realizar-test"
+                      [queryParams]="banco"
+                      >Hacer test del banco</a
+                    >
+                  }
+                  @if (flashcardsActivas()) {
+                    <a
+                      routerLink="/app/test/alumno/realizar-flash-cards-test"
+                      [queryParams]="banco"
+                      >Tarjetas del banco</a
+                    >
+                  }
+                </details>
+              }
+            </nav>
+          }
           <app-estudio-workspace
             class="librillo-r12-integrado"
             [documentoIntegrado]="documentoR12.id"
             [previaAdmin]="previaAdmin()"
-            [tituloIntegrado]="documentoR12.librillo?.titulo"
-            [pdfOriginalDisponible]="pdfOriginalDisponible()"
+            [tituloIntegrado]="documentoR12.librillo?.titulo || tituloLectura()"
+            [formatoIntegrado]="lectorPdfMotorActivo() ? 'pdf' : 'r12'"
+            [pdfOriginalDisponible]="
+              lectorPdfMotorActivo()
+                ? documentoR12.librillo?.edicion === 'R12'
+                : pdfOriginalDisponible()
+            "
+            (pdfClasico)="abrirPdfClasico()"
             (navegacionR12)="navegarDesdeR12($event)"
           />
         } @else {

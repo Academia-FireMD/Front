@@ -11,7 +11,7 @@ function iniciarPuenteEstudio(config) {
   let actions;
   const send = (message) =>
     host?.postMessage(
-      { instance: config.instance, ...message },
+      { instance: config.instance, ...(config.versionMotor ? {versionMotor: config.versionMotor} : {}), ...message },
       config.origin,
     );
   const colores = Object.keys(config.apariencia.colores);
@@ -96,7 +96,8 @@ function iniciarPuenteEstudio(config) {
     if (
       event.source !== host ||
       event.origin !== config.origin ||
-      event.data?.instance !== config.instance
+      event.data?.instance !== config.instance ||
+      (config.versionMotor && event.data?.versionMotor !== config.versionMotor)
     )
       return;
     const message = event.data;
@@ -121,7 +122,7 @@ function iniciarPuenteEstudio(config) {
   send({ type: "appearance-ready" });
   return {
     navegacionR12: accion => {
-      if (config.edition === 'R12' && (accion === 'volver' || (accion === 'pdf' && config.pdfOriginal))) send({type:'r12-navegacion',accion});
+      if (config.edition === 'R12' && (accion === 'volver' || ((accion === 'pdf' || (accion === 'r12' && config.formato === 'pdf')) && config.pdfOriginal))) send({type:'r12-navegacion',accion});
     },
     aparienciaR12: preferencia => {
       if (config.edition === 'R12' && ['light','dark','system'].includes(preferencia)) send({type:'r12-apariencia',preferencia});
@@ -161,7 +162,7 @@ function iniciarPuenteEstudio(config) {
         throw e;
       }));
     },
-    capacidadR12: args => interactivoR12 ? call('capability', args) : Promise.reject(new Error('unavailable')),
+    capacidadR12: args => (interactivoR12 || (config.formato === 'pdf' && (args?.op === 'pdf-pagina' || (config.editorialPdf === 'borrador' && ['pdf-seleccion','pdf-editar-item'].includes(args?.op))))) ? call('capability', args) : Promise.reject(new Error('unavailable')),
     vozR12: callback => { if (interactivoR12) listenerVoz = callback; },
     resetR12: async (borrado) => {
       await Promise.all([...writes]);
@@ -211,5 +212,7 @@ function iniciarPuenteEstudio(config) {
         n.toString(16).padStart(2, "0"),
       ).join(""),
     edition: config.edition,
+    editorialPdf: config.editorialPdf ?? null,
+    capacidades: config.capacidades ?? null,
   };
 }

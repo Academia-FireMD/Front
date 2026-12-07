@@ -321,8 +321,10 @@ export class PreviaLibrillosComponent {
     const clave = this.claveSeleccion();
     return clave
       ? [
-          this.lectorR12Activo()
-            ? clave + ':r12:' + (this.params().get('pagina') ?? '')
+          this.lectorMotorActivo()
+            ? clave +
+              (this.lectorPdfMotorActivo() ? ':pdf:' : ':r12:') +
+              (this.params().get('pagina') ?? '')
             : clave,
         ]
       : [];
@@ -330,7 +332,7 @@ export class PreviaLibrillosComponent {
   readonly parametrosPractica = computed(() => {
     const { tema, documento } = this.seleccion();
     return !this.previaAdmin() &&
-      !this.lectorR12Activo() &&
+      !this.lectorMotorActivo() &&
       !this.seleccion().documentoInaccesible &&
       tema?.enBanco
       ? parametrosPracticaLibrillo({
@@ -354,7 +356,7 @@ export class PreviaLibrillosComponent {
   readonly practicaDisponible = computed(
     () =>
       !this.previaAdmin() &&
-      !this.lectorR12Activo() &&
+      !this.lectorMotorActivo() &&
       !this.seleccion().documentoInaccesible &&
       !!this.seleccion().tema?.enBanco &&
       this.pdfInteractivo() &&
@@ -364,14 +366,36 @@ export class PreviaLibrillosComponent {
     () =>
       this.librillosActivos() &&
       this.seleccion().documento?.librillo?.edicion === 'R12' &&
-      this.params().get('vista') !== 'pdf',
+      !this.params().has('referencia') &&
+      !['pdf', 'pdf-clasico'].includes(this.params().get('vista') ?? ''),
   );
   readonly pdfOriginalDisponible = computed(() => {
     const { documento } = this.seleccion();
     return !!documento && pdfDisponible(documento);
   });
+  readonly lectorPdfMotorActivo = computed(
+    () =>
+      !this.lectorR12Activo() &&
+      this.librillosActivos() &&
+      this.pdfInteractivo() &&
+      this.pdfOriginalDisponible() &&
+      !this.params().has('referencia') &&
+      this.params().get('vista') !== 'pdf-clasico',
+  );
+  readonly lectorMotorActivo = computed(
+    () => this.lectorR12Activo() || this.lectorPdfMotorActivo(),
+  );
+  readonly bancoTema = computed(() => {
+    const { tema, documento } = this.seleccion();
+    return !this.previaAdmin() && this.lectorMotorActivo() && tema?.enBanco
+      ? parametrosPracticaLibrillo({
+          id: tema.id,
+          documentoId: documento?.isDownloadable ? documento.id : undefined,
+        })
+      : undefined;
+  });
   readonly lectorPdfActivo = computed(
-    () => !this.lectorR12Activo() && this.pdfOriginalDisponible(),
+    () => !this.lectorMotorActivo() && this.pdfOriginalDisponible(),
   );
   readonly contextoPractica = computed(() => {
     const pdf = this.contextoPdf.contexto();
@@ -646,14 +670,33 @@ export class PreviaLibrillosComponent {
     );
   }
 
-  navegarDesdeR12(accion: 'volver' | 'pdf') {
-    if (!this.lectorR12Activo()) return;
-    if (accion === 'volver') return this.volverABiblioteca();
-    if (accion !== 'pdf' || !this.pdfOriginalDisponible()) return;
+  abrirPdfClasico() {
+    if (!this.lectorPdfMotorActivo()) return;
     return this.router.navigate([], {
       relativeTo: this.ruta,
       queryParamsHandling: 'merge',
-      queryParams: { vista: 'pdf', pagina: null, referencia: null },
+      queryParams: { vista: 'pdf-clasico' },
+      state: this.estadoRetornoBiblioteca(),
+    });
+  }
+
+  navegarDesdeR12(accion: 'volver' | 'pdf' | 'r12') {
+    if (!this.lectorMotorActivo()) return;
+    if (accion === 'volver') return this.volverABiblioteca();
+    if (accion === 'pdf' && !this.pdfOriginalDisponible()) return;
+    if (
+      accion === 'r12' &&
+      this.seleccion().documento?.librillo?.edicion !== 'R12'
+    )
+      return;
+    return this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParamsHandling: 'merge',
+      queryParams: {
+        vista: accion === 'r12' ? 'librillo' : 'pdf',
+        pagina: null,
+        referencia: null,
+      },
       state: this.estadoRetornoBiblioteca(),
     });
   }
@@ -702,7 +745,12 @@ export class PreviaLibrillosComponent {
         queryParams: {
           tema: tema.id,
           doc: referencia.doc,
-          vista: params.get('vista') === 'pdf' ? 'pdf' : 'librillo',
+          vista:
+            params.get('vista') === 'pdf-clasico'
+              ? 'pdf-clasico'
+              : params.get('vista') === 'pdf'
+                ? 'pdf'
+                : 'librillo',
           pagina: referencia.pagina,
           referencia: referencia.referencia,
         },
@@ -768,8 +816,7 @@ export class PreviaLibrillosComponent {
         if (
           actual.tema?.id === siguiente.tema?.id &&
           actual.documento?.id === siguiente.documento?.id &&
-          (url.queryParamMap.get('vista') === 'pdf') ===
-            (this.params().get('vista') === 'pdf')
+          url.queryParamMap.get('vista') === this.params().get('vista')
         ) {
           return true;
         }

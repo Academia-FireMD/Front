@@ -26,4 +26,46 @@ describe('HTML del lector R12', () => {
     alumno.flush('<html></html>');
     http.verify();
   });
+
+  it('mantiene formato y revisión V2 en metadatos, perfiles y previa editorial', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const api = TestBed.inject(EstudioApiService);
+    const http = TestBed.inject(HttpTestingController);
+    const recurso = { tipo: 'librillo', documentoId: 46 } as const;
+    const url = environment.apiUrl + '/documentos/46/librillo/estudio';
+    const revision = 'a'.repeat(64);
+    const contexto = { formato: 'pdf', revision } as const;
+    api.metadata(recurso, contexto).subscribe();
+    http.expectOne(url + '?formato=pdf&revision=' + revision).flush({});
+    api.htmlV2(recurso, { ...contexto, previa: 'borrador' }).subscribe();
+    http
+      .expectOne(
+        url + '/app?formato=pdf&revision=' + revision + '&vista=borrador',
+      )
+      .flush('<html></html>');
+    api
+      .ejecutar(
+        recurso,
+        { method: 'POST', path: '/guardar', body: { borrado: 4 } },
+        'R12',
+        'revision-interna',
+        contexto,
+      )
+      .subscribe();
+    const guardar = http.expectOne(
+      url + '/guardar?formato=pdf&revision=' + revision,
+    );
+    expect(guardar.request.headers.get('X-Librillo-Contenido')).toBe(
+      'revision-interna',
+    );
+    expect(guardar.request.body).toEqual({ borrado: 4 });
+    guardar.flush({});
+    api.cuadernoPdf(recurso, contexto).subscribe();
+    http
+      .expectOne(url + '/cuaderno?formato=pdf&revision=' + revision)
+      .flush({});
+    http.verify();
+  });
 });

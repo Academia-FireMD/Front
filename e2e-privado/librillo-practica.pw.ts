@@ -264,7 +264,9 @@ async function abrir(
 }
 
 async function irAlTema(page: Page, temaId: number) {
-  await page.goto('/app/librillos?tema=' + temaId);
+  // Esta suite conserva la cobertura del visor/banco anterior; el motor
+  // común tiene su propia suite y no comparte el fixture de anotaciones V1.
+  await page.goto('/app/librillos?tema=' + temaId + '&vista=pdf-clasico');
 }
 
 test.use({ colorScheme: 'light' });
@@ -1146,7 +1148,7 @@ for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
           tema +
           '&doc=' +
           doc +
-          '&vista=librillo&searchTerm=mapa&skip=10&take=20',
+          '&vista=pdf-clasico&searchTerm=mapa&skip=10&take=20',
       );
       const lector = page.locator('app-previa-librillos-pdf');
       await expect(page.getByTestId('pagina-librillo')).toHaveText(

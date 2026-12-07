@@ -81,6 +81,11 @@
     }
   </header>
 }
+@if (avisoLegacy()) {
+  <p class="visor-aviso" role="status">
+    Motor común no disponible; se ha abierto la edición anterior compatible.
+  </p>
+}
 <main class="visor-cuerpo">
   @if (url(); as src) {
     <iframe
@@ -95,6 +100,16 @@
   } @else if (fallo()) {
     <div class="visor-mensaje">
       <p role="alert">{{ fallo() }}</p>
+      @if (alternativaPdf()) {
+        <button
+          type="button"
+          pButton
+          class="p-button-outlined"
+          (click)="abrirAlternativaPdf()"
+        >
+          Abrir visor PDF clásico
+        </button>
+      }
       @if (!(edicionCambiada() && activeR12())) {
         <button
           type="button"

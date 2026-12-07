@@ -60,7 +60,7 @@ export function prepararDocumentoEstudio(
         "$('#docDemo').hidden = false; $('#docDemo').textContent = 'Solo lectura'; $('#docDemo').title = 'Vista previa: no guarda progreso';",
       );
     }
-    if (config.pdfOriginal) {
+    if (config.pdfOriginal && config.formato !== 'pdf') {
       documento = sustituir(
         documento,
         '<div class="doc">',
@@ -282,7 +282,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     .replace(
       /<head\s*>/i,
       () =>
-        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? "window.TF_HOME=()=>window.TF_ESTUDIO.navegacionR12('volver');" : ''}${esR12 ? (config.preview ? 'window.TF_LIBRILLO={retos:false,almacen:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};' : 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);') : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
+        `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><style id="estudio-campus-tema" media="screen">:root {}</style><script>${bridge}\n${esR12 ? librilloR12 : ''}\nwindow.TF_ESTUDIO=iniciarPuenteEstudio(${params});${esR12 ? "window.TF_HOME=()=>window.TF_ESTUDIO.navegacionR12('volver');" : ''}${esR12 ? (config.preview ? 'window.TF_LIBRILLO={retos:false,almacen:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};' : 'window.TF_LIBRILLO=conectarLibrilloR12(window.TF_ESTUDIO);') : ''}${esR12 && config.capacidades?.retos === false ? 'window.TF_LIBRILLO.retos=false;' : ''}window.TF_PERFILES_IMAGENES=${imagenesJson};</script>`,
     )
     .replace(/<\/head\s*>/i, () => `<style>${css}</style></head>`);
 }

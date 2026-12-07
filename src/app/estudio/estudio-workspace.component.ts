@@ -36,6 +36,7 @@ import { AulaInmersivaService } from '../cursos/ui/aula-inmersiva.service';
 import { AuthSessionSnapshot } from '../services/auth-session.service';
 import { AppConfigService } from '../services/app-config.service';
 import { AppearanceService } from '../services/appearance.service';
+import { ModuloApp } from '../shared/models/modulo-app.enum';
 import { isAppearancePreference } from '../shared/models/appearance.model';
 import { AuthService } from '../services/auth.service';
 import {
@@ -62,7 +63,22 @@ import {
   CapacidadesEstudioR12,
   mensajeDeInstancia,
 } from './estudio-capacidades';
-import { RecursoEstudio, EstudioApiService } from './estudio-api.service';
+import { DocumentosService } from '../documentacion/services/documentacion.service';
+import type {
+  EdicionPdf,
+  RectanguloPdf,
+} from './previa/librillo-pdf-api.service';
+import type { FragmentoPdf } from './previa/previa-librillos-pdf.component';
+import {
+  ProveedorPdfLibrillo,
+  solicitudPaginaPdf,
+} from './previa/librillo-pdf-proveedor';
+import {
+  RecursoEstudio,
+  EstudioApiService,
+  ContextoEstudioV2,
+  MetadataEstudioV2,
+} from './estudio-api.service';
 import { prepararDocumentoEstudio } from './estudio-documento';
 import {
   CanalEstudio,
@@ -89,6 +105,9 @@ interface InstanciaEstudio {
   cancel: Subject<void>;
   edition?: string;
   contenido?: string;
+  v2?: ContextoEstudioV2;
+  metadata?: MetadataEstudioV2;
+  pdf?: ProveedorPdfLibrillo;
   objectUrl?: string;
   lastRequest: number;
   flush?: () => void;
@@ -140,6 +159,7 @@ const TEXTO: Record<EstadoEstudio, string> = {
 })
 export class EstudioWorkspaceComponent {
   private readonly api = inject(EstudioApiService);
+  private readonly documentos = inject(DocumentosService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -163,11 +183,26 @@ export class EstudioWorkspaceComponent {
     return this.active?.edition === 'R12';
   }
 
+  motorComun() {
+    return this.url() !== null && this.active?.v2 !== undefined;
+  }
+
   readonly documentoPrevia = input<number>();
+  readonly formatoIntegrado = input<'r12' | 'pdf'>('r12');
+  readonly pdfClasico = output<void>();
+  readonly vistaEditorial = input<'borrador' | 'publicada'>();
+  readonly edicionPdfCargada = output<EdicionPdf>();
+  readonly seleccionPdf = output<FragmentoPdf>();
+  readonly editarItemPdf = output<{
+    tipo: 'test' | 'cards' | 'datos' | 'marca';
+    id: string;
+  }>();
+  readonly alternativaPdf = signal(false);
+  readonly avisoLegacy = signal(false);
   readonly documentoIntegrado = input<number>();
   readonly previaAdmin = input(false);
   readonly pdfOriginalDisponible = input(false);
-  readonly navegacionR12 = output<'volver' | 'pdf'>();
+  readonly navegacionR12 = output<'volver' | 'pdf' | 'r12'>();
   readonly tituloIntegrado = input<string>();
   get integrado() {
     return this.documentoIntegrado() !== undefined;
@@ -249,7 +284,11 @@ export class EstudioWorkspaceComponent {
     if (this.enPrevia || this.integrado) {
       this.cargar();
     } else {
-      combineLatest([this.route.paramMap, this.route.fragment])
+      combineLatest([
+        this.route.paramMap,
+        this.route.fragment,
+        this.route.queryParamMap,
+      ])
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.cargar());
     }
@@ -260,6 +299,7 @@ export class EstudioWorkspaceComponent {
     const previous = this.active;
     this.active = undefined;
     previous?.capacidades?.cerrar();
+    previous?.pdf?.cerrar();
     previous?.cancel.next();
     previous?.cancel.complete();
     previous?.flush?.();
@@ -282,6 +322,8 @@ export class EstudioWorkspaceComponent {
     if (numero !== this.secuenciaCarga) return;
     this.dispose();
     this.fallo.set('');
+    this.alternativaPdf.set(false);
+    this.avisoLegacy.set(false);
     this.edicion.set('');
     this.edicionCambiada.set(false);
     this.progreso.set('loading');
@@ -314,7 +356,12 @@ export class EstudioWorkspaceComponent {
       userId,
       recurso,
       instance: crypto.randomUUID(),
-      scope: ambitoBorrador(userId, session.isImpersonating, recurso),
+      scope: ambitoBorrador(
+        userId,
+        session.isImpersonating,
+        recurso,
+        this.formatoIntegrado(),
+      ),
       cancel: new Subject<void>(),
       lastRequest: 0,
       preview: this.enPrevia,
@@ -327,8 +374,13 @@ export class EstudioWorkspaceComponent {
   private async abrir(data: InstanciaEstudio) {
     try {
       const recurso = data.recurso;
-      const meta =
-        recurso.tipo === 'librillo'
+      let formato =
+        !this.integrado &&
+        this.route.snapshot.queryParamMap.get('vista') === 'pdf'
+          ? ('pdf' as const)
+          : this.formatoIntegrado();
+      let meta =
+        recurso.tipo === 'librillo' && formato !== 'pdf'
           ? this.integrado && data.preview
             ? {
                 documentoId: recurso.documentoId,
@@ -339,9 +391,119 @@ export class EstudioWorkspaceComponent {
                 this.api
                   .librillo(recurso.documentoId)
                   .pipe(takeUntil(data.cancel), timeout(15000)),
-              )
+              ).catch((error) => {
+                // Una ruta dinámica puede apuntar a un PDF sin catálogo R12/R07.
+                // La descarga autorizada comprueba de nuevo el acceso al original.
+                if (
+                  !this.integrado &&
+                  error instanceof HttpErrorResponse &&
+                  error.status === 404
+                ) {
+                  formato = 'pdf';
+                  return null;
+                }
+                throw error;
+              })
           : null;
       if (!this.vigente(data)) return;
+
+      if (
+        recurso.tipo === 'librillo' &&
+        (formato === 'pdf' || meta?.edicion === 'R12')
+      ) {
+        const contexto: ContextoEstudioV2 = {
+          formato,
+          previa: data.preview
+            ? (this.vistaEditorial() ?? 'publicada')
+            : undefined,
+        };
+        if (formato === 'pdf') {
+          if (
+            !this.configCampus.isModuloHabilitado(
+              ModuloApp.LIBRILLO_PDF_INTERACTIVO,
+            )
+          ) {
+            this.alternativaPdf.set(true);
+            throw new Error('Módulo PDF clásico');
+          }
+          data.scope = ambitoBorrador(
+            data.userId,
+            data.session.isImpersonating,
+            recurso,
+            'pdf',
+          );
+          data.edition = 'R12';
+          const { archivo, revision } = await firstValueFrom(
+            this.documentos
+              .descargarConRevision$(recurso.documentoId, data.preview)
+              .pipe(takeUntil(data.cancel), timeout(30000)),
+          );
+          if (!this.vigente(data)) return;
+          if (!revision || !/^[a-f0-9]{64}$/.test(revision)) {
+            this.alternativaPdf.set(true);
+            throw new Error('Falta la revisión PDF');
+          }
+          contexto.revision = revision;
+          data.pdf = new ProveedorPdfLibrillo(revision, () =>
+            this.vigente(data),
+          );
+          await data.pdf.abrir(archivo);
+        }
+        if (!this.vigente(data)) return;
+        try {
+          const metadata = await firstValueFrom(
+            this.api
+              .metadata(recurso, contexto)
+              .pipe(takeUntil(data.cancel), timeout(15000)),
+          );
+          if (!this.vigente(data)) return;
+          if (
+            metadata.versionMotor !== 2 ||
+            metadata.formato !== formato ||
+            typeof metadata.titulo !== 'string' ||
+            !metadata.titulo ||
+            typeof metadata.revisionContenido !== 'string' ||
+            !metadata.revisionContenido ||
+            metadata.revisionContenido.length > 200 ||
+            !metadata.capacidades ||
+            !['practica', 'cuaderno', 'retos', 'editor'].every(
+              (key) =>
+                typeof metadata.capacidades[
+                  key as keyof MetadataEstudioV2['capacidades']
+                ] === 'boolean',
+            ) ||
+            (data.pdf && metadata.paginas !== data.pdf.paginas)
+          )
+            throw new Error('Metadata V2 incompatible');
+          data.metadata = metadata;
+          data.v2 = {
+            ...contexto,
+            revision:
+              formato === 'pdf'
+                ? contexto.revision
+                : metadata.revisionContenido,
+          };
+          meta = {
+            documentoId: recurso.documentoId,
+            edicion: 'R12',
+            titulo: metadata.titulo,
+          };
+        } catch (error) {
+          if (!this.vigente(data)) return;
+          const ausente =
+            error instanceof HttpErrorResponse &&
+            (error.status === 501 ||
+              (error.status === 404 &&
+                typeof error.error?.message === 'string' &&
+                /^Cannot GET .*\/estudio(?:\?|$)/.test(error.error.message)));
+          if (!ausente) throw error;
+          if (formato === 'pdf') {
+            this.alternativaPdf.set(true);
+            throw error;
+          }
+          this.avisoLegacy.set(true);
+        }
+      }
       if (
         recurso.tipo === 'librillo' &&
         (meta?.documentoId !== recurso.documentoId ||
@@ -351,11 +513,19 @@ export class EstudioWorkspaceComponent {
         throw new Error('Edición interactiva no disponible');
       data.edition = meta?.edicion;
       const html = await firstValueFrom(
-        (this.integrado && data.preview
-          ? this.api.html(recurso, data.edition, true)
-          : this.api.html(recurso, data.edition)
+        (data.v2
+          ? this.api.htmlV2(recurso, data.v2)
+          : this.api.html(recurso, data.edition, this.integrado && data.preview)
         ).pipe(takeUntil(data.cancel), timeout(15000)),
       );
+      if (data.v2) {
+        const revisionHtml = new DOMParser()
+          .parseFromString(html, 'text/html')
+          .querySelector('meta[name="tf-librillo-contenido"]')
+          ?.getAttribute('content');
+        if (revisionHtml !== data.metadata?.revisionContenido)
+          throw new Error('La revisión del motor ha cambiado');
+      }
       let drafts: Record<string, string> = data.preview
         ? {}
         : await leerBorradores(data.scope, recurso).catch(() => {
@@ -370,6 +540,8 @@ export class EstudioWorkspaceComponent {
           ?.getAttribute('content');
         if (!revision || revision.length > 200 || /[\r\n]/.test(revision))
           throw new Error('Falta la revisión del contenido');
+        if (data.metadata && revision !== data.metadata.revisionContenido)
+          throw new Error('La revisión del motor ha cambiado');
         data.contenido = revision;
         const scopeGlobal = ambitoGlobalR12(
           data.userId,
@@ -462,6 +634,7 @@ export class EstudioWorkspaceComponent {
                   },
                   data.edition,
                   revision,
+                  data.v2,
                 )
                 .pipe(takeUntil(data.cancel), timeout(15000)),
             );
@@ -519,9 +692,14 @@ export class EstudioWorkspaceComponent {
           origin: window.location.origin,
           instance: data.instance,
           edition: meta?.edicion ?? '',
+          versionMotor: data.v2 ? 2 : undefined,
           drafts,
           preview: data.preview,
           previaPublicada: data.preview,
+          formato: data.v2?.formato,
+          editorialPdf:
+            data.preview && data.pdf ? this.vistaEditorial() : undefined,
+          capacidades: data.metadata?.capacidades,
           logoR12,
           pdfOriginal: this.integrado
             ? this.pdfOriginalDisponible()
@@ -548,14 +726,26 @@ export class EstudioWorkspaceComponent {
       this.url.set(
         this.sanitizer.bypassSecurityTrustResourceUrl(data.objectUrl + q),
       );
+      if (
+        data.pdf &&
+        this.vistaEditorial() &&
+        data.preview &&
+        recurso.tipo === 'librillo'
+      )
+        this.edicionPdfCargada.emit({
+          doc: recurso.documentoId,
+          revision: data.pdf.revision,
+        });
     } catch (error) {
       if (!this.vigente(data)) return;
       const status =
         error instanceof HttpErrorResponse ? error.status : undefined;
       this.fallo.set(
-        status === 403 || status === 404
-          ? 'Este contenido no está disponible para tu cuenta.'
-          : 'No se pudo abrir el visor. Vuelve a intentarlo.',
+        this.alternativaPdf()
+          ? 'El motor PDF común no está disponible para este archivo. Puedes abrir el visor PDF clásico.'
+          : status === 403 || status === 404
+            ? 'Este contenido no está disponible para tu cuenta.'
+            : 'No se pudo abrir el visor. Vuelve a intentarlo.',
       );
     }
   }
@@ -571,7 +761,9 @@ export class EstudioWorkspaceComponent {
             if (typeof nota?.x === 'string' && nota.x.trim())
               textos.push(nota.x);
         if (
-          (clave.endsWith(':r12') || clave === 'r07:estado') &&
+          (clave.endsWith(':r12') ||
+            /:pdf:[a-f0-9]{64}$/.test(clave) ||
+            clave === 'r07:estado') &&
           dato &&
           typeof dato === 'object'
         ) {
@@ -624,6 +816,7 @@ export class EstudioWorkspaceComponent {
       !active ||
       !frame ||
       !mensajeDeInstancia(event, frame, active.instance) ||
+      (active.v2 !== undefined && event.data['versionMotor'] !== 2) ||
       !this.vigente(active)
     )
       return;
@@ -637,7 +830,11 @@ export class EstudioWorkspaceComponent {
           this.apariencia.setPreference(msg['preferencia']);
           this.actualizarApariencia();
         }
-      } else if (msg['accion'] === 'volver' || msg['accion'] === 'pdf') {
+      } else if (
+        msg['accion'] === 'volver' ||
+        msg['accion'] === 'pdf' ||
+        (msg['accion'] === 'r12' && active.pdf && this.pdfOriginalDisponible())
+      ) {
         if (
           msg['accion'] === 'pdf' &&
           !(this.integrado
@@ -683,7 +880,20 @@ export class EstudioWorkspaceComponent {
     )
       return;
     active.lastRequest = id;
-    if (active.preview) {
+    if (
+      active.preview &&
+      !(
+        type === 'capability' &&
+        active.pdf &&
+        registro(msg['args']) &&
+        (msg['args']['op'] === 'pdf-pagina' ||
+          (active.v2?.previa === 'borrador' &&
+            this.vistaEditorial() === 'borrador' &&
+            ['pdf-seleccion', 'pdf-editar-item'].includes(
+              String(msg['args']['op']),
+            )))
+      )
+    ) {
       this.enviar(active, 'reply', { id, status: 403, result: null });
       return;
     }
@@ -709,6 +919,110 @@ export class EstudioWorkspaceComponent {
     let response: RespuestaPuente;
     try {
       if (
+        type === 'capability' &&
+        registro(args) &&
+        args['op'] === 'pdf-pagina'
+      ) {
+        const solicitud = solicitudPaginaPdf(args, data.pdf?.paginas ?? 0);
+        if (!solicitud || !data.pdf) {
+          this.enviar(data, 'reply', { id, status: 400, result: null });
+          return;
+        }
+        response = { status: 200, result: await data.pdf.pagina(solicitud) };
+      } else if (
+        type === 'capability' &&
+        registro(args) &&
+        (args['op'] === 'pdf-seleccion' || args['op'] === 'pdf-editar-item')
+      ) {
+        if (
+          !data.pdf ||
+          !data.preview ||
+          data.v2?.previa !== 'borrador' ||
+          this.vistaEditorial() !== 'borrador' ||
+          !data.metadata?.capacidades.editor
+        ) {
+          this.enviar(data, 'reply', { id, status: 403, result: null });
+          return;
+        }
+        if (args['op'] === 'pdf-editar-item') {
+          const { tipo, id: itemId } = args;
+          if (
+            (tipo !== 'test' &&
+              tipo !== 'cards' &&
+              tipo !== 'datos' &&
+              tipo !== 'marca') ||
+            typeof itemId !== 'string' ||
+            !/^[\w.:-]{1,160}$/.test(itemId)
+          ) {
+            this.enviar(data, 'reply', { id, status: 400, result: null });
+            return;
+          }
+          this.editarItemPdf.emit({ tipo, id: itemId });
+        } else {
+          const { pagina, rectangulos, fragmento } = args;
+          const unidad = (n: unknown): n is number =>
+            typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
+          if (
+            typeof pagina !== 'number' ||
+            !Number.isSafeInteger(pagina) ||
+            pagina < 1 ||
+            pagina > data.pdf.paginas ||
+            typeof fragmento !== 'string' ||
+            fragmento.length > 5000 ||
+            !Array.isArray(rectangulos) ||
+            !rectangulos.length ||
+            rectangulos.length > 128 ||
+            !rectangulos.every(
+              (r) =>
+                registro(r) &&
+                unidad(r['x']) &&
+                unidad(r['y']) &&
+                unidad(r['ancho']) &&
+                unidad(r['alto']) &&
+                r['ancho'] > 0 &&
+                r['alto'] > 0 &&
+                r['x'] + r['ancho'] <= 1.000001 &&
+                r['y'] + r['alto'] <= 1.000001,
+            )
+          ) {
+            this.enviar(data, 'reply', { id, status: 400, result: null });
+            return;
+          }
+          this.seleccionPdf.emit({
+            pagina,
+            fragmento,
+            rectangulos: rectangulos.map((r: RectanguloPdf) => ({
+              x: r.x,
+              y: r.y,
+              ancho: r.ancho,
+              alto: r.alto,
+            })),
+          });
+        }
+        response = { status: 204, result: null };
+      } else if (
+        type === 'capability' &&
+        registro(args) &&
+        args['op'] === 'pdf-cuaderno'
+      ) {
+        if (
+          !data.pdf ||
+          !data.v2 ||
+          data.preview ||
+          !data.metadata?.capacidades.cuaderno
+        ) {
+          this.enviar(data, 'reply', { id, status: 403, result: null });
+          return;
+        }
+        response = {
+          status: 200,
+          result: await firstValueFrom(
+            this.api
+              .cuadernoPdf(data.recurso, data.v2)
+              .pipe(takeUntil(data.cancel), timeout(15000)),
+          ),
+        };
+      } else if (
         type === 'capability' ||
         type === 'resumen-r12' ||
         type === 'global-r12'
@@ -796,7 +1110,12 @@ export class EstudioWorkspaceComponent {
         response = { status: 204, result: null };
       } else {
         const op = operacionEstudio(data.recurso, args, data.edition);
-        if (!op) {
+        if (
+          !op ||
+          (op.path === '/retos' &&
+            data.metadata &&
+            !data.metadata.capacidades.retos)
+        ) {
           this.enviar(data, 'reply', { id, status: 400, result: null });
           return;
         }
@@ -814,7 +1133,7 @@ export class EstudioWorkspaceComponent {
         }
         const result = await firstValueFrom(
           this.api
-            .ejecutar(data.recurso, op, data.edition, data.contenido)
+            .ejecutar(data.recurso, op, data.edition, data.contenido, data.v2)
             .pipe(takeUntil(data.cancel), timeout(15000)),
         );
         if (data.recurso.tipo === 'psico' && op.path === '/me') {
@@ -834,6 +1153,24 @@ export class EstudioWorkspaceComponent {
     } catch (error) {
       if (!this.vigente(data)) return;
       if (type === 'capability') {
+        if (
+          registro(args) &&
+          typeof args['op'] === 'string' &&
+          args['op'].startsWith('pdf-')
+        ) {
+          const status =
+            error instanceof HttpErrorResponse
+              ? error.status
+              : error instanceof Error && error.message === 'cancelled'
+                ? 409
+                : 500;
+          this.enviar(data, 'reply', {
+            id,
+            status,
+            result: { razon: status === 409 ? 'cancelled' : 'unavailable' },
+          });
+          return;
+        }
         this.enviar(data, 'reply', {
           id,
           status: 403,
@@ -894,7 +1231,12 @@ export class EstudioWorkspaceComponent {
   private enviar(data: InstanciaEstudio, type: string, payload = {}) {
     if (this.vigente(data))
       this.frame()?.nativeElement.contentWindow?.postMessage(
-        { instance: data.instance, type, ...payload },
+        {
+          instance: data.instance,
+          ...(data.v2 ? { versionMotor: 2 } : {}),
+          type,
+          ...payload,
+        },
         '*',
       );
   }
@@ -940,6 +1282,21 @@ export class EstudioWorkspaceComponent {
       tema: params.get('tema'),
       vista: this.activeR12() ? 'pdf' : 'librillo',
     };
+  }
+
+  abrirAlternativaPdf() {
+    if (!this.alternativaPdf()) return;
+    if (this.integrado) this.pdfClasico.emit();
+    else {
+      void this.router.navigate([RUTA_PREVIA_LIBRILLOS], {
+        queryParams: {
+          doc: this.route.snapshot.paramMap.get('documentoId'),
+          tema: this.route.snapshot.queryParamMap.get('tema'),
+          vista: 'pdf-clasico',
+        },
+        state: { misDocumentos: this.estadoDelVisor()?.misDocumentos },
+      });
+    }
   }
 
   async abrirPdfOriginal() {

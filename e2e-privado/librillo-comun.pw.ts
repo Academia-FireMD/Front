@@ -1,0 +1,181 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { visor } from './estudio.fixture';
+import { preparar } from './librillo-comun.fixture';
+
+test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al marco', async ({
+  context,
+}) => {
+  const { page, id, tema, operaciones, descargas, partes } = await preparar(
+    context,
+    {
+      r12: true,
+    },
+  );
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
+  );
+  const frame = visor(page);
+  await expect(frame.locator('.pdf-raster').first()).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await expect(frame.locator('.pdf-run').first()).toBeAttached();
+  await expect(frame.getByText('Nota antigua sintética')).toBeAttached();
+  expect(descargas).toContain('alumno:POST');
+  expect(operaciones).toContain('/cuaderno');
+  const datos = await frame
+    .locator('.pdf-run')
+    .first()
+    .evaluate((el) => ({
+      texto: el.textContent,
+      ancho: parseFloat((el as HTMLElement).style.width),
+    }));
+  expect(datos.texto).toContain('Documento de prueba');
+  expect(datos.ancho).toBeGreaterThan(1);
+  await expect(page.getByTestId('estudio-estado')).toHaveAttribute(
+    'data-estado',
+    'saved',
+  );
+  await expect(
+    page.getByText('El navegador no ha podido guardar el borrador.', {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByTestId('estudio-iframe')).toHaveAttribute(
+    'sandbox',
+    'allow-scripts allow-modals',
+  );
+  expect(
+    await frame.locator('body').evaluate(() => {
+      try {
+        return !!parent.document;
+      } catch {
+        return false;
+      }
+    }),
+  ).toBe(false);
+  const carpeta =
+    process.env['ESTUDIO_QA_CAPTURAS'] ?? test.info().outputPath('capturas');
+  mkdirSync(carpeta, { recursive: true });
+  for (const [width, height] of [
+    [1180, 820],
+    [820, 1180],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(frame.locator('.pdf-raster').first()).toHaveAttribute(
+      'src',
+      /^blob:/,
+    );
+    await page.screenshot({
+      path: join(carpeta, 'comun-pdf-' + width + '.png'),
+    });
+  }
+  await frame.locator('#pTest').getByText('Una', { exact: true }).click();
+  await expect
+    .poll(() => Object.values(partes).some((p) => p.j.includes('eval-prueba')))
+    .toBe(true);
+  await expect(page.getByTestId('estudio-estado')).toHaveAttribute(
+    'data-estado',
+    'saved',
+  );
+  await frame.locator('#hojaSel').selectOption('1');
+  await expect(frame.locator('.pdf-raster').nth(1)).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await page.getByRole('button', { name: 'Edición interactiva' }).click();
+  await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
+  for (const [width, height] of [
+    [1180, 820],
+    [820, 1180],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({
+      path: join(carpeta, 'comun-r12-' + width + '.png'),
+    });
+  }
+});
+
+test('PDF escaneado sin texto y previa administrativa no usan perfil personal', async ({
+  context,
+}) => {
+  const { page, id, tema, operaciones, descargas } = await preparar(context, {
+    admin: true,
+    escaneo: true,
+  });
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
+  );
+  const frame = visor(page);
+  await expect(frame.locator('.pdf-raster').first()).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await expect(
+    frame.getByText('PDF sin texto seleccionable.', { exact: false }).first(),
+  ).toBeVisible();
+  await expect(frame.locator('.pdf-run')).toHaveCount(0);
+  expect(descargas).toEqual(['admin:GET']);
+  expect(operaciones).toEqual(['metadata', '/app']);
+  const carpeta =
+    process.env['ESTUDIO_QA_CAPTURAS'] ?? test.info().outputPath('capturas');
+  mkdirSync(carpeta, { recursive: true });
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.screenshot({
+    path: join(carpeta, 'comun-pdf-escaneado-admin-820.png'),
+  });
+});
+
+test('fallo de acceso V2 no ofrece visor clásico', async ({ context }) => {
+  const { page, id, tema } = await preparar(context, { error: 403 });
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
+  );
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Este contenido no está disponible' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Abrir visor PDF clásico' }),
+  ).toHaveCount(0);
+});
+
+test('la ruta de estudio individual abre PDF autorizado sin edición catalogada', async ({
+  context,
+}) => {
+  const { page, id, tema } = await preparar(context);
+  await page.goto(
+    '/app/documentacion/alumno/librillo/' + id + '?tema=' + tema.id,
+  );
+  const frame = visor(page);
+  await expect(frame.locator('.pdf-raster').first()).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await expect(page.getByTestId('estudio-estado')).toHaveAttribute(
+    'data-estado',
+    'saved',
+  );
+});
+
+test('motor V2 ausente ofrece fallback explícito, sin confundir acceso', async ({
+  context,
+}) => {
+  const { page, id, tema } = await preparar(context, { error: 404 });
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Abrir visor PDF clásico' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir visor PDF clásico' }).click();
+  await expect(page).toHaveURL(/vista=pdf-clasico/);
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+});
