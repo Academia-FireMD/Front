@@ -157,10 +157,11 @@ jest.mock('../estudio-workspace.component', () => {
     @Input() tituloIntegrado?: string;
     @Input() pdfOriginalDisponible = false;
     @Input() formatoIntegrado = 'r12';
+    @Input() accionesExtra: readonly string[] = [];
+    @Output() accionDocumentoR12 = new EventEmitter();
     @Output() pdfClasico = new EventEmitter();
     @Output() navegacionR12 = new EventEmitter();
     readonly url = () => null;
-    readonly motorComun = () => false;
     readonly guardarAntesDeSalir = jest.fn(async () => undefined);
   }
   return { EstudioWorkspaceComponent: WorkspacePrueba };

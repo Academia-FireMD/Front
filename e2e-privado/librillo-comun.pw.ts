@@ -74,6 +74,21 @@ test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al 
       path: join(carpeta, 'comun-pdf-' + width + '.png'),
     });
   }
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await frame.locator('#thmBtn').click();
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await frame.locator('#campusExtra summary').click();
+  await expect(
+    frame.getByText('Banco del tema', { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: join(carpeta, 'comun-pdf-banco-oscuro-1180.png'),
+  });
+  await frame.locator('#campusExtra summary').press('Escape');
+  await expect(frame.locator('#campusExtra')).not.toHaveAttribute('open', '');
+  await frame.locator('#thmBtn').click();
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await frame.locator('#pTest').getByText('Una', { exact: true }).click();
   await expect
     .poll(() => Object.values(partes).some((p) => p.j.includes('eval-prueba')))
@@ -87,7 +102,11 @@ test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al 
     'src',
     /^blob:/,
   );
-  await page.getByRole('button', { name: 'Edición interactiva' }).click();
+  await frame.locator('#campusExtra summary').click();
+  await expect(
+    frame.getByText('Banco del tema', { exact: true }),
+  ).toBeVisible();
+  await frame.getByRole('button', { name: 'Edición interactiva' }).click();
   await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
   for (const [width, height] of [
     [1180, 820],

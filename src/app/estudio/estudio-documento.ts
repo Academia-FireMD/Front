@@ -60,11 +60,42 @@ export function prepararDocumentoEstudio(
         "$('#docDemo').hidden = false; $('#docDemo').textContent = 'Solo lectura'; $('#docDemo').title = 'Vista previa: no guarda progreso';",
       );
     }
-    if (config.pdfOriginal && config.formato !== 'pdf') {
+    if (
+      config.pdfOriginal &&
+      config.formato !== 'pdf' &&
+      !config.accionesExtra?.includes('pdf')
+    ) {
       documento = sustituir(
         documento,
         '<div class="doc">',
         '<button class="barbtn home r12-pdf" id="pdfOriginalBtn" aria-label="Abrir PDF original" title="Abrir PDF original" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 9h6M5 11.5h6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button><div class="doc">',
+      );
+    }
+    if (config.accionesExtra?.length) {
+      const etiquetas = {
+        pdf: 'Abrir PDF original',
+        r12: 'Edición interactiva',
+        edicion: 'Edición interactiva',
+        editor: 'Editar referencias',
+        'banco-test': 'Hacer test del banco',
+        'banco-tarjetas': 'Tarjetas del banco',
+      };
+      const opcion = (accion: keyof typeof etiquetas) =>
+        `<button type="button" data-accion="${accion}">${etiquetas[accion]}</button>`;
+      const normales = config.accionesExtra.filter(
+        (a) => !a.startsWith('banco-'),
+      );
+      const banco = config.accionesExtra.filter((a) => a.startsWith('banco-'));
+      documento = sustituir(
+        documento,
+        '<div class="doc">',
+        '<details class="r12-extra" id="campusExtra"><summary class="barbtn" aria-label="Más opciones del documento" title="Más opciones del documento"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg></summary><div class="r12-extra-panel">' +
+          normales.map(opcion).join('') +
+          (banco.length
+            ? '<div class="r12-extra-titulo">Banco del tema</div>' +
+              banco.map(opcion).join('')
+            : '') +
+          '</div></details><div class="doc">',
       );
     }
     documento = sustituir(
@@ -201,7 +232,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     documento = sustituir(
       documento,
       "const hb = $('#homeBtn'), lg = $('.bar .logo');",
-      "const hb = $('#homeBtn'), lg = $('.bar .logo'); const pdf = $('#pdfOriginalBtn'); if (pdf) pdf.addEventListener('click', () => window.TF_ESTUDIO.navegacionR12('pdf'));",
+      "const hb = $('#homeBtn'), lg = $('.bar .logo'); const pdf = $('#pdfOriginalBtn'); if (pdf) pdf.addEventListener('click', () => window.TF_ESTUDIO.navegacionR12('pdf')); const extra = $('#campusExtra'); if (extra) { extra.addEventListener('click', e => { const b = e.target.closest('[data-accion]'); if (b) { extra.open=false; window.TF_ESTUDIO.navegacionExtraR12(b.dataset.accion); } }); extra.addEventListener('keydown', e => { if(e.key==='Escape' && extra.open){ e.stopPropagation(); extra.open=false; extra.querySelector('summary').focus(); } }); document.addEventListener('pointerdown', e => { if(extra.open && !extra.contains(e.target)) extra.open=false; }); }",
     );
     const arranque = 'syncStart();';
     if (!documento.includes(arranque))
@@ -240,12 +271,21 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
           ? `
         .r12-sync-live { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
         .barbtn.r12-pdf { padding:7px 8px; }
+        .r12-extra { position:relative; flex:none; z-index:50; }
+        .r12-extra > summary { display:grid; place-items:center; width:34px; height:34px; padding:0; cursor:pointer; list-style:none; }
+        .r12-extra > summary::-webkit-details-marker { display:none; }
+        .r12-extra > summary:focus-visible { outline:2px solid var(--bar-ink); outline-offset:2px; }
+        .r12-extra-panel { position:absolute; top:calc(100% + 6px); left:0; min-width:205px; display:grid; gap:2px; padding:5px; border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 20px #0004; color:var(--ink); background:var(--panel); }
+        .r12-extra-panel button { text-align:start; min-height:44px; padding:8px 10px; border-radius:4px; color:var(--ink); font-family:var(--f-body); font-size:14px; }
+        .r12-extra-panel button:hover,.r12-extra-panel button:focus-visible { background:var(--brand-soft); outline:1px solid var(--brand); }
+        .r12-extra-titulo { font:600 12px var(--f-body); padding:8px 10px 2px; color:var(--muted, var(--ink)); }
+        @media (min-width:1100px) { .r12-extra {margin-inline:-7px;} }
         @media (min-width:1100px) {
           .barbtn.r12-pdf { margin-inline:-7px; }
         }
         @media (min-width:1360px) and (max-width:1599px) {
-          .bar:has(.r12-pdf):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
-          .bar:has(.r12-pdf):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
+          .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
+          .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
         }
         .bar .logo[data-campus-marca] { max-width:110px; object-fit:contain; }
         :root[data-campus-r12-marca="personalizada"] {

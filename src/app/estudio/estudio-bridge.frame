@@ -124,6 +124,9 @@ function iniciarPuenteEstudio(config) {
     navegacionR12: accion => {
       if (config.edition === 'R12' && (accion === 'volver' || ((accion === 'pdf' || (accion === 'r12' && config.formato === 'pdf')) && config.pdfOriginal))) send({type:'r12-navegacion',accion});
     },
+    navegacionExtraR12: accion => {
+      if (config.edition === 'R12' && config.versionMotor === 2 && config.accionesExtra?.includes(accion)) send({type:'r12-extra',accion});
+    },
     aparienciaR12: preferencia => {
       if (config.edition === 'R12' && ['light','dark','system'].includes(preferencia)) send({type:'r12-apariencia',preferencia});
     },
@@ -212,6 +215,7 @@ function iniciarPuenteEstudio(config) {
         n.toString(16).padStart(2, "0"),
       ).join(""),
     edition: config.edition,
+    versionMotor: config.versionMotor ?? 1,
     editorialPdf: config.editorialPdf ?? null,
     capacidades: config.capacidades ?? null,
   };

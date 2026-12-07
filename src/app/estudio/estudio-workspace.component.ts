@@ -12,6 +12,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  SimpleChanges,
   computed,
   effect,
   inject,
@@ -82,6 +83,7 @@ import {
 import { prepararDocumentoEstudio } from './estudio-documento';
 import {
   CanalEstudio,
+  AccionDocumentoR12,
   EstadoEstudio,
   RespuestaPuente,
 } from './estudio-frame-runtime';
@@ -183,11 +185,9 @@ export class EstudioWorkspaceComponent {
     return this.active?.edition === 'R12';
   }
 
-  motorComun() {
-    return this.url() !== null && this.active?.v2 !== undefined;
-  }
-
   readonly documentoPrevia = input<number>();
+  readonly accionesExtra = input<readonly AccionDocumentoR12[]>([]);
+  readonly accionDocumentoR12 = output<AccionDocumentoR12>();
   readonly formatoIntegrado = input<'r12' | 'pdf'>('r12');
   readonly pdfClasico = output<void>();
   readonly vistaEditorial = input<'borrador' | 'publicada'>();
@@ -266,6 +266,20 @@ export class EstudioWorkspaceComponent {
         this.reintentarVisible() ||
         this.estado() === 'limited'),
   );
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (
+      [
+        'vistaEditorial',
+        'documentoIntegrado',
+        'documentoPrevia',
+        'formatoIntegrado',
+        'previaAdmin',
+      ].some((key) => changes[key] && !changes[key].firstChange) &&
+      (this.integrado || this.enPrevia)
+    )
+      void this.cargar();
+  }
 
   ngOnInit() {
     const inmersivo = this.visorInmersivo;
@@ -693,6 +707,7 @@ export class EstudioWorkspaceComponent {
           instance: data.instance,
           edition: meta?.edicion ?? '',
           versionMotor: data.v2 ? 2 : undefined,
+          accionesExtra: data.v2 ? this.accionesExtra() : undefined,
           drafts,
           preview: data.preview,
           previaPublicada: data.preview,
@@ -822,6 +837,16 @@ export class EstudioWorkspaceComponent {
       return;
     const msg = event.data;
     const type = msg['type'];
+    if (type === 'r12-extra') {
+      const accion = msg['accion'] as AccionDocumentoR12;
+      if (
+        active.v2 &&
+        active.recurso.tipo === 'librillo' &&
+        this.accionesExtra().includes(accion)
+      )
+        this.accionDocumentoR12.emit(accion);
+      return;
+    }
     if (type === 'r12-apariencia' || type === 'r12-navegacion') {
       if (active.edition !== 'R12' || active.recurso.tipo !== 'librillo')
         return;
@@ -1109,7 +1134,12 @@ export class EstudioWorkspaceComponent {
         }
         response = { status: 204, result: null };
       } else {
-        const op = operacionEstudio(data.recurso, args, data.edition);
+        const op = operacionEstudio(
+          data.recurso,
+          args,
+          data.edition,
+          data.v2 ? 2 : undefined,
+        );
         if (
           !op ||
           (op.path === '/retos' &&

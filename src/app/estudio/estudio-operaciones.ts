@@ -57,11 +57,12 @@ export function operacionEstudio(
   recurso: RecursoEstudio,
   args: unknown,
   edicion?: string,
+  versionMotor?: 2,
 ): OperacionEstudio | null {
   if (!registro(args)) return null;
   return recurso.tipo === 'psico'
     ? operacionPsico(args)
-    : operacionLibrillo(args, edicion);
+    : operacionLibrillo(args, edicion, versionMotor);
 }
 
 function operacionPsico(
@@ -147,9 +148,10 @@ function esPerfil(value: unknown): value is PerfilPsico {
 function operacionLibrillo(
   args: Record<string, unknown>,
   edicion?: string,
+  versionMotor?: 2,
 ): OperacionEstudio | null {
   const { op, payload, borrado } = args;
-  if (op === 'retos') return operacionRetos(args, edicion);
+  if (op === 'retos') return operacionRetos(args, edicion, versionMotor);
   if (op === 'indice') return { method: 'GET', path: '/indice' };
   if (
     op === 'leer' &&
@@ -207,6 +209,7 @@ function operacionLibrillo(
 function operacionRetos(
   args: Record<string, unknown>,
   edicion?: string,
+  versionMotor?: 2,
 ): OperacionEstudio | null {
   const alias = /^[a-z0-9][a-z0-9._-]{1,18}[a-z0-9]$/;
   const accion = args['accion'];
@@ -238,7 +241,7 @@ function operacionRetos(
     };
   }
   if (accion === 'reto' && texto(destino, alias)) {
-    const { alias: alumno, n, a, e, b, nota, at } = body;
+    const { alias: alumno, n, a, e, b, nota, at, compartidoAt } = body;
     if (
       !texto(alumno, alias) ||
       !entero(n) ||
@@ -246,6 +249,7 @@ function operacionRetos(
       !entero(e) ||
       !entero(b) ||
       (at !== undefined && !entero(at)) ||
+      (versionMotor === 2 && !entero(compartidoAt)) ||
       typeof nota !== 'number' ||
       !Number.isFinite(nota) ||
       nota < 0 ||
@@ -265,6 +269,7 @@ function operacionRetos(
         b,
         nota,
         ...(at === undefined ? {} : { at }),
+        ...(versionMotor === 2 ? { compartidoAt } : {}),
       },
     };
   }

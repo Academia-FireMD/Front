@@ -811,34 +811,3 @@
     }
   }
 }
-
-.barra-motor-pdf {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.2rem 0.75rem;
-  background: var(--surface-card);
-  color: var(--text-color);
-  a,
-  button,
-  summary {
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    border: 0;
-    font: inherit;
-    background: transparent;
-    color: var(--text-color);
-    cursor: pointer;
-    text-decoration: underline;
-  }
-  details {
-    position: relative;
-    a {
-      display: flex;
-      padding: 0.2rem;
-    }
-  }
-}

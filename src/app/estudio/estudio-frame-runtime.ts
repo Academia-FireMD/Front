@@ -10,6 +10,13 @@ export type EstadoEstudio =
   | 'error'
   | 'limited';
 export type CanalEstudio = 'progreso' | 'reto';
+export type AccionDocumentoR12 =
+  | 'pdf'
+  | 'r12'
+  | 'edicion'
+  | 'editor'
+  | 'banco-test'
+  | 'banco-tarjetas';
 
 export interface RespuestaPuente {
   status: number;
@@ -27,6 +34,7 @@ export interface ConfigFrame {
   instance: string;
   edition: string;
   versionMotor?: 2;
+  accionesExtra?: readonly AccionDocumentoR12[];
   drafts: Record<string, string>;
   apariencia: AparienciaEstudio;
   preview?: boolean;

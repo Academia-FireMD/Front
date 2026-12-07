@@ -21,7 +21,10 @@ function conectarLibrilloR12(puente) {
     },
     unpub: a => call('compartir', null, {alias:a, at:Date.now(), j:null}),
     get: async a => { const x = (await call('compartido', a)).compartido; return x && typeof x.j === 'string' ? {...JSON.parse(x.j), a, at:x.at} : null; },
-    res: (a, r) => call('reto', a, r),
+    res: (a, r) => {
+      const {compartidoAt, ...legacy} = r;
+      return call('reto', a, puente.versionMotor === 2 ? {...legacy,compartidoAt} : legacy);
+    },
     rank: async a => (await call('ranking', a)).ranking,
   };
   return {

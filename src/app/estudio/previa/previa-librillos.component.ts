@@ -1,6 +1,7 @@
 import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import fuentesR12 from '../fuentes-r12/fuentes.frame';
 import { EstudioWorkspaceComponent } from '../estudio-workspace.component';
+import { AccionDocumentoR12 } from '../estudio-frame-runtime';
 import { Tema } from '../../shared/models/pregunta.model';
 import { leerResumenesR12, ResumenR12 } from '../estudio-resumen-r12';
 import {
@@ -394,6 +395,27 @@ export class PreviaLibrillosComponent {
         })
       : undefined;
   });
+  readonly accionesMotor = computed<AccionDocumentoR12[]>(() => {
+    const acciones: AccionDocumentoR12[] = [];
+    const documento = this.seleccion().documento;
+    if (this.lectorPdfMotorActivo()) {
+      if (documento?.librillo?.edicion === 'R12') acciones.push('r12');
+      else if (documento?.librillo && !this.previaAdmin())
+        acciones.push('edicion');
+      if (this.previaAdmin()) acciones.push('editor');
+    }
+    if (this.bancoTema()) {
+      if (this.testActivo()) acciones.push('banco-test');
+      if (this.flashcardsActivas()) acciones.push('banco-tarjetas');
+    }
+    if (
+      acciones.length &&
+      this.lectorR12Activo() &&
+      this.pdfOriginalDisponible()
+    )
+      acciones.unshift('pdf');
+    return acciones;
+  });
   readonly lectorPdfActivo = computed(
     () => !this.lectorMotorActivo() && this.pdfOriginalDisponible(),
   );
@@ -678,6 +700,44 @@ export class PreviaLibrillosComponent {
       queryParams: { vista: 'pdf-clasico' },
       state: this.estadoRetornoBiblioteca(),
     });
+  }
+
+  navegarAccionMotor(accion: AccionDocumentoR12) {
+    if (!this.accionesMotor().includes(accion)) return;
+    if (accion === 'r12' || accion === 'pdf')
+      return this.navegarDesdeR12(accion);
+    const { tema, documento } = this.seleccion();
+    if (!tema || !documento) return;
+    if (accion === 'edicion')
+      return this.router.navigate(
+        ['/app/documentacion/alumno/librillo', documento.id],
+        {
+          queryParams: {
+            tema: tema.id,
+            desde: this.origenBiblioteca,
+            vista: 'librillo',
+            original: 'pdf',
+          },
+          state: this.estadoRetornoBiblioteca(),
+        },
+      );
+    if (accion === 'editor')
+      return this.router.navigate(
+        ['/app/documentacion/librillo/editor', documento.id],
+        {
+          queryParams: this.parametrosRetornoAdmin(),
+        },
+      );
+    const banco = this.bancoTema();
+    if (!banco) return;
+    return this.router.navigate(
+      [
+        accion === 'banco-test'
+          ? '/app/test/alumno/realizar-test'
+          : '/app/test/alumno/realizar-flash-cards-test',
+      ],
+      { queryParams: banco },
+    );
   }
 
   navegarDesdeR12(accion: 'volver' | 'pdf' | 'r12') {

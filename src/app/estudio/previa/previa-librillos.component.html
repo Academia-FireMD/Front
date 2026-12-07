@@ -458,71 +458,6 @@
     @if (tema) {
       @for (recurso of recursosMontados(); track recurso) {
         @if (lectorMotorActivo() && vista.documento; as documentoR12) {
-          @if (
-            lectorPdfMotorActivo() || (visorR12()?.motorComun() && bancoTema())
-          ) {
-            <nav
-              class="barra-motor-pdf"
-              aria-label="Otras vistas del documento"
-            >
-              @if (
-                lectorPdfMotorActivo() &&
-                documentoR12.librillo?.edicion === "R12"
-              ) {
-                <button type="button" (click)="navegarDesdeR12('r12')">
-                  Edición interactiva
-                </button>
-              } @else if (
-                lectorPdfMotorActivo() &&
-                documentoR12.librillo &&
-                !previaAdmin()
-              ) {
-                <a
-                  [routerLink]="[
-                    '/app/documentacion/alumno/librillo',
-                    documentoR12.id,
-                  ]"
-                  [queryParams]="{
-                    tema: tema.id,
-                    desde: origenBiblioteca,
-                    vista: 'librillo',
-                    original: 'pdf',
-                  }"
-                  [state]="estadoRetornoBiblioteca()"
-                  >Edición interactiva</a
-                >
-              }
-              @if (lectorPdfMotorActivo() && previaAdmin()) {
-                <a
-                  [routerLink]="[
-                    '/app/documentacion/librillo/editor',
-                    documentoR12.id,
-                  ]"
-                  [queryParams]="parametrosRetornoAdmin()"
-                  >Editar referencias</a
-                >
-              }
-              @if (bancoTema(); as banco) {
-                <details>
-                  <summary>Banco del tema</summary>
-                  @if (testActivo()) {
-                    <a
-                      routerLink="/app/test/alumno/realizar-test"
-                      [queryParams]="banco"
-                      >Hacer test del banco</a
-                    >
-                  }
-                  @if (flashcardsActivas()) {
-                    <a
-                      routerLink="/app/test/alumno/realizar-flash-cards-test"
-                      [queryParams]="banco"
-                      >Tarjetas del banco</a
-                    >
-                  }
-                </details>
-              }
-            </nav>
-          }
           <app-estudio-workspace
             class="librillo-r12-integrado"
             [documentoIntegrado]="documentoR12.id"
@@ -534,6 +469,8 @@
                 ? documentoR12.librillo?.edicion === 'R12'
                 : pdfOriginalDisponible()
             "
+            [accionesExtra]="accionesMotor()"
+            (accionDocumentoR12)="navegarAccionMotor($event)"
             (pdfClasico)="abrirPdfClasico()"
             (navegacionR12)="navegarDesdeR12($event)"
           />

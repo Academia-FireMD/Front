@@ -13,6 +13,44 @@ const psico = { tipo: 'psico' } as const;
 const librillo = { tipo: 'librillo', documentoId: 14 } as const;
 
 describe('operaciones del visor', () => {
+  it('V2 exige la versión del paquete al registrar resultado de reto y V1 no la transmite', () => {
+    const datos = {
+      op: 'retos',
+      accion: 'reto',
+      alias: 'ana.r',
+      payload: {
+        alias: 'luis.p',
+        n: 12,
+        a: 10,
+        e: 1,
+        b: 1,
+        nota: 8.06,
+        at: 123,
+        compartidoAt: 456,
+      },
+    };
+    expect(operacionEstudio(librillo, datos, 'R12', 2)?.body).toEqual(
+      datos.payload,
+    );
+    const { compartidoAt, ...legacy } = datos.payload;
+    expect(operacionEstudio(librillo, datos, 'R12')?.body).toEqual(legacy);
+    for (const valor of [
+      undefined,
+      -1,
+      1.5,
+      Infinity,
+      Number.MAX_SAFE_INTEGER + 1,
+    ])
+      expect(
+        operacionEstudio(
+          librillo,
+          { ...datos, payload: { ...legacy, compartidoAt: valor } },
+          'R12',
+          2,
+        ),
+      ).toBeNull();
+  });
+
   it.each([
     ['/admin/weeks', 'GET'],
     ['https://example.test/psico/me', 'GET'],
