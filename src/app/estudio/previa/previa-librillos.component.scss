@@ -604,8 +604,7 @@
   height: auto;
 }
 .contenido-librillo.lector-comun {
-  --ancho-panel-estudio: clamp(13.5rem, 22vw, 20rem);
-  --alto-tarjetas-estudio: 48%;
+  --ancho-panel-estudio: clamp(14rem, 25vw, 26rem);
   position: relative;
   overflow: hidden;
   display: flex;
@@ -630,8 +629,14 @@
       background: var(--surface-ground);
       display: block;
     }
-    &.pestana-anotaciones {
-      --alto-tarjetas-estudio: 0%;
+    &.panel-izquierdo-oculto {
+      grid-template-columns: minmax(0, 1fr);
+      .lectura-librillo {
+        grid-column: 1;
+      }
+      app-librillo-practica {
+        display: none;
+      }
     }
   }
 }
@@ -662,7 +667,7 @@
 @media (max-width: 1024px) {
   .contenido-librillo.lector-comun {
     --ancho-panel-estudio: 100%;
-    --alto-tarjetas-estudio: 45%;
+
     &.con-pdf-y-practica {
       grid-template-columns: minmax(0, 1fr);
       .lectura-librillo {
@@ -678,18 +683,6 @@
         }
         app-librillo-practica {
           display: block;
-        }
-      }
-      &.pestana-anotaciones {
-        --alto-tarjetas-estudio: 43%;
-        app-librillo-practica {
-          display: block;
-          position: static;
-          width: 100%;
-          height: 100%;
-          overflow: visible;
-          pointer-events: none;
-          background: transparent;
         }
       }
     }
@@ -727,5 +720,94 @@
   .pestanas-librillo.navegacion-movil button {
     font-size: 0.72rem;
     letter-spacing: 0.01em;
+  }
+}
+
+.controles-paneles-pdf {
+  display: flex;
+  gap: 0.35rem;
+  button {
+    width: 36px;
+    height: 36px;
+    color: #fff;
+    border: 1px solid #444;
+    background: transparent;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    &[aria-pressed="true"] {
+      background: #303030;
+    }
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+}
+.pestanas-librillo.navegacion-movil small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-start: 0.15rem;
+  border-radius: 50%;
+  padding: 0 0.2rem;
+  background: #bd2327;
+  color: white;
+  font-size: 0.66rem;
+}
+@media (max-width: 1024px) {
+  .controles-paneles-pdf {
+    display: none;
+  }
+  .contenido-librillo.lector-comun.con-pdf-y-practica.panel-izquierdo-oculto.pestana-practica {
+    app-librillo-practica {
+      display: block;
+    }
+  }
+}
+
+.cabecera-estudio .accion-edicion-cabecera {
+  text-decoration: none;
+}
+@media (max-width: 1024px) {
+  .pestanas-librillo.navegacion-movil button {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+  }
+}
+
+.cabecera-estudio {
+  font-family: "Open Sans", Arial, sans-serif;
+  .titulo-temario {
+    font-family:
+      "Barlow Condensed", "Arial Narrow", "Open Sans", Arial, sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+  .volver-biblioteca,
+  .accion-edicion-cabecera {
+    min-width: 36px;
+    padding: 0.45rem;
+  }
+  .volver-biblioteca span {
+    display: none;
+  }
+}
+.contenido-librillo.lector-comun,
+.pestanas-librillo.navegacion-movil {
+  font-family: "Open Sans", Arial, sans-serif;
+}
+@media (max-width: 600px) {
+  .cabecera-estudio {
+    .titulo-temario {
+      font-size: 1.1rem;
+    }
+    .navegacion-cabecera-pdf {
+      flex: 1 1 100%;
+      order: 2;
+    }
   }
 }

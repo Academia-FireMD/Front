@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { EstudioWorkspaceComponent } from '../estudio-workspace.component';
 import { Tema } from '../../shared/models/pregunta.model';
 import { leerResumenesR12, ResumenR12 } from '../estudio-resumen-r12';
@@ -7,6 +7,7 @@ import {
   Component,
   DestroyRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   ElementRef,
   computed,
@@ -42,6 +43,7 @@ import {
   timeout,
 } from 'rxjs';
 import { usuarioIdDeSubject } from '../../cursos/services/hidraulica-interactivo.service';
+import { parametrosListaDocumentacion } from '../../documentacion/documentation-list-state';
 import { DocumentosDelTemaComponent } from '../../documentacion/documentos-del-tema/documentos-del-tema.component';
 import { OposicionIdentidadComponent } from '../../shared/alumno-cards/oposicion-identidad.component';
 import { DocumentosService } from '../../documentacion/services/documentacion.service';
@@ -92,6 +94,7 @@ const cargando = { estado: 'cargando', datos: [] as never[] } as const;
   standalone: true,
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     ButtonModule,
     InputTextModule,
     DocumentosDelTemaComponent,
@@ -375,6 +378,25 @@ export class PreviaLibrillosComponent {
       : null;
   });
   readonly pestana = this.contextoPdf.pestana;
+  readonly panelIzquierdo = signal(true);
+  readonly panelDerecho = signal(true);
+  readonly plantillaNavegacion = signal<TemplateRef<unknown> | undefined>(
+    undefined,
+  );
+  readonly plantillaTarjetas = signal<TemplateRef<unknown> | undefined>(
+    undefined,
+  );
+  readonly parametrosRetornoAdmin = computed(() => ({
+    temaId: this.seleccion().tema?.id ?? this.params().get('tema'),
+    ...parametrosListaDocumentacion(this.params()),
+  }));
+  readonly puedeEditarReferencias = computed(
+    () =>
+      this.previaAdmin() &&
+      this.lectorPdfActivo() &&
+      this.librillosActivos() &&
+      this.config.isModuloHabilitado(ModuloApp.LIBRILLO_PDF_INTERACTIVO),
+  );
 
   readonly resumenesR12 = signal<Record<number, ResumenR12>>({});
 
@@ -414,9 +436,14 @@ export class PreviaLibrillosComponent {
       () => {
         // Las referencias y páginas del mismo documento conservan su panel de práctica.
         this.claveSeleccion();
+        this.lectorPdfActivo();
         this.referenciaEnCurso = null;
         this.errorReferencia.set(false);
         this.pestana.set('lectura');
+        this.panelIzquierdo.set(true);
+        this.panelDerecho.set(true);
+        this.plantillaTarjetas.set(undefined);
+        this.plantillaNavegacion.set(undefined);
       },
       { allowSignalWrites: true },
     );
@@ -611,9 +638,7 @@ export class PreviaLibrillosComponent {
   volverABiblioteca() {
     if (this.previaAdmin()) {
       return this.router.navigate(['/app/documentacion'], {
-        queryParams: {
-          temaId: this.seleccion().tema?.id ?? this.params().get('tema'),
-        },
+        queryParams: this.parametrosRetornoAdmin(),
       });
     }
     const estado = this.estadoRetornoBiblioteca();

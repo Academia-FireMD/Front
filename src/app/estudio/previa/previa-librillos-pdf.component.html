@@ -1,6 +1,7 @@
 <div
   class="fotograma-pdf"
   [class.ver-notas]="vistaAnotaciones()"
+  [class.panel-derecho-oculto]="!panelDerecho()"
   [class.editor-pdf]="editor()"
   [class.lector-comun-pdf]="vistaLibrillo()"
   [class.previa-admin-pdf]="previaAdmin()"
@@ -44,51 +45,8 @@
           Anotaciones
         </button>
       }
-      <button
-        pButton
-        type="button"
-        class="p-button-text"
-        aria-label="Página anterior"
-        [disabled]="pagina() <= 1 || cargando()"
-        (click)="cambiarPagina(-1)"
-      >
-        <i class="pi pi-chevron-left" aria-hidden="true"></i>
-      </button>
-      @if (total()) {
-        @if (vistaLibrillo()) {
-          <select
-            aria-label="Ir a página"
-            class="selector-pagina-pdf"
-            [value]="pagina()"
-            (change)="irAPagina(+$any($event.target).value)"
-            [disabled]="cargando()"
-          >
-            @for (numero of paginas(); track numero) {
-              <option [value]="numero">
-                Página {{ numero }} de {{ total() }}
-              </option>
-            }
-          </select>
-        }
-        <span
-          [class.sr-only]="vistaLibrillo()"
-          data-testid="pagina-librillo"
-          aria-live="polite"
-          >Página {{ pagina() }} de {{ total() }}</span
-        >
-      }
-      <button
-        pButton
-        type="button"
-        class="p-button-text"
-        aria-label="Página siguiente"
-        [disabled]="pagina() >= total() || cargando()"
-        (click)="cambiarPagina(1)"
-      >
-        <i class="pi pi-chevron-right" aria-hidden="true"></i>
-      </button>
-      @if (vistaLibrillo() && !previaAdmin()) {
-        <app-appearance-toggle />
+      @if (!navegacionEnCabecera()) {
+        <ng-container *ngTemplateOutlet="navegacionPdf" />
       }
       @if (edicion() || vistaLibrillo()) {
         <div class="herramientas-pdf">
@@ -118,6 +76,11 @@
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
           </button>
+          @if (vistaLibrillo()) {
+            <span class="nivel-zoom" aria-live="polite"
+              >{{ zoom() * 100 | number: "1.0-0" }}%</span
+            >
+          }
           <button
             pButton
             type="button"
@@ -452,7 +415,9 @@
       class="notas-pdf"
       aria-label="Anotaciones del documento"
     >
-      @if (vistaLibrillo()) {
+      @if (panelTarjetas(); as tarjetas) {
+        <ng-container [ngTemplateOutlet]="tarjetas" />
+      } @else if (vistaLibrillo()) {
         <p class="panel-titulo-pdf">Memoriza y anota</p>
       }
       @if (previaAdmin()) {
@@ -785,3 +750,58 @@
     }
   </p-dialog>
 }
+
+<ng-template #navegacionPdf>
+  <div
+    class="navegacion-paginas-pdf"
+    role="group"
+    aria-label="Navegación de páginas"
+  >
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      aria-label="Página anterior"
+      [disabled]="pagina() <= 1 || cargando()"
+      (click)="cambiarPagina(-1)"
+    >
+      <i class="pi pi-chevron-left" aria-hidden="true"></i>
+    </button>
+    @if (total()) {
+      @if (vistaLibrillo()) {
+        <select
+          aria-label="Ir a página"
+          class="selector-pagina-pdf"
+          [value]="pagina()"
+          (change)="irAPagina(+$any($event.target).value)"
+          [disabled]="cargando()"
+        >
+          @for (numero of paginas(); track numero) {
+            <option [value]="numero">
+              Página {{ numero }} de {{ total() }}
+            </option>
+          }
+        </select>
+      }
+      <span
+        [class.sr-only]="vistaLibrillo()"
+        data-testid="pagina-librillo"
+        aria-live="polite"
+        >Página {{ pagina() }} de {{ total() }}</span
+      >
+    }
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      aria-label="Página siguiente"
+      [disabled]="pagina() >= total() || cargando()"
+      (click)="cambiarPagina(1)"
+    >
+      <i class="pi pi-chevron-right" aria-hidden="true"></i>
+    </button>
+    @if (vistaLibrillo() && !previaAdmin()) {
+      <app-appearance-toggle />
+    }
+  </div>
+</ng-template>

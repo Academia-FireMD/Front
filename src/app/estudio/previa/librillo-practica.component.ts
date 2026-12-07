@@ -12,6 +12,7 @@ import {
   ElementRef,
   HostListener,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -186,6 +187,10 @@ export class LibrilloPracticaComponent {
   readonly temaId = input.required<number>();
   readonly previaAdmin = input(false);
   readonly vistaLibrillo = input(false);
+  readonly tarjetasEnPdf = input(false);
+  private readonly panelTarjetas =
+    viewChild<TemplateRef<unknown>>('panelTarjetas');
+  readonly tarjetasDisponibles = output<TemplateRef<unknown>>();
   readonly ajustesAbiertos = signal(false);
   readonly documentoId = input<number>();
   readonly temas = input<readonly Pick<TemaLibrillo, 'id' | 'etiqueta'>[]>([]);
@@ -568,6 +573,11 @@ export class LibrilloPracticaComponent {
   }
 
   constructor() {
+    afterNextRender(() => {
+      const tarjetas = this.panelTarjetas();
+      if (tarjetas && this.tarjetasEnPdf())
+        this.tarjetasDisponibles.emit(tarjetas);
+    });
     effect(
       () => {
         this.bancoAdmin();

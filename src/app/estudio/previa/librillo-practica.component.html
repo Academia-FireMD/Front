@@ -284,7 +284,11 @@
   }
 </section>
 
-@if (vistaLibrillo()) {
+@if (vistaLibrillo() && !tarjetasEnPdf()) {
+  <ng-container *ngTemplateOutlet="panelTarjetas" />
+}
+
+<ng-template #panelTarjetas>
   <aside class="tarjetas-estudio" aria-labelledby="titulo-tarjetas-estudio">
     <p class="panel-etiqueta">Memoriza y anota</p>
     <details class="bloque-estudio" open>
@@ -404,7 +408,7 @@
       }
     </details>
   </aside>
-}
+</ng-template>
 
 <ng-template #indicadores let-progreso let-etiqueta="etiqueta">
   <dl class="progreso-librillo" [attr.aria-label]="etiqueta">

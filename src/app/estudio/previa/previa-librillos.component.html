@@ -40,6 +40,11 @@
       {{ tituloLectura() }}
     }
   </h1>
+  @if (lectorPdfActivo() && plantillaNavegacion(); as navegacion) {
+    <div class="navegacion-cabecera-pdf">
+      <ng-container [ngTemplateOutlet]="navegacion" />
+    </div>
+  }
   @if (
     !esBiblioteca() &&
     !lectorR12Activo() &&
@@ -89,6 +94,48 @@
       ><i class="pi pi-book" aria-hidden="true"></i
       ><span>Edición interactiva</span></a
     >
+  }
+  @if (!esBiblioteca() && lectorPdfActivo()) {
+    @if (puedeEditarReferencias()) {
+      <a
+        pButton
+        class="p-button-outlined accion-edicion accion-edicion-cabecera"
+        [routerLink]="[
+          '/app/documentacion/librillo/editor',
+          vista.documento?.id,
+        ]"
+        [queryParams]="parametrosRetornoAdmin()"
+        aria-label="Editar referencias del PDF"
+        title="Editar referencias del PDF"
+      >
+        <i class="pi pi-pencil" aria-hidden="true"></i
+        ><span>Editar referencias</span>
+      </a>
+    }
+    <div
+      class="controles-paneles-pdf"
+      role="group"
+      aria-label="Paneles de estudio"
+    >
+      @if (muestraPractica) {
+        <button
+          type="button"
+          [attr.aria-pressed]="panelIzquierdo()"
+          aria-label="Panel de práctica"
+          (click)="panelIzquierdo.set(!panelIzquierdo())"
+        >
+          <i class="pi pi-list" aria-hidden="true"></i>
+        </button>
+      }
+      <button
+        type="button"
+        [attr.aria-pressed]="panelDerecho()"
+        aria-label="Panel de tarjetas y notas"
+        (click)="panelDerecho.set(!panelDerecho())"
+      >
+        <i class="pi pi-book" aria-hidden="true"></i>
+      </button>
+    </div>
   }
   @if (!esBiblioteca() && lectorR12Activo()) {
     <details class="salida-r12">
@@ -466,6 +513,7 @@
             class="contenido-librillo"
             [class.lector-comun]="lectorPdfActivo()"
             [class.con-pdf-y-practica]="muestraPractica && lectorPdfActivo()"
+            [class.panel-izquierdo-oculto]="!panelIzquierdo()"
             [class.con-practica]="muestraPractica"
             [class.pestana-practica]="pestana() === 'practica'"
             [class.pestana-anotaciones]="pestana() === 'anotaciones'"
@@ -495,6 +543,11 @@
                     <app-previa-librillos-pdf
                       [documento]="documento"
                       [vistaLibrillo]="true"
+                      [panelTarjetas]="plantillaTarjetas()"
+                      [navegacionEnCabecera]="true"
+                      (navegacionDisponible)="plantillaNavegacion.set($event)"
+                      [panelDerecho]="panelDerecho()"
+                      (abrirPanelDerecho)="panelDerecho.set(true)"
                       [previaAdmin]="previaAdmin()"
                       [attr.data-practica-disponible]="
                         muestraPractica ? true : null
@@ -524,6 +577,8 @@
                 id="librillo-practica"
                 [temaId]="tema.id"
                 [vistaLibrillo]="lectorPdfActivo()"
+                [tarjetasEnPdf]="lectorPdfActivo()"
+                (tarjetasDisponibles)="plantillaTarjetas.set($event)"
                 [previaAdmin]="previaAdmin()"
                 [temas]="temasDePractica()"
                 [documentoId]="
@@ -554,6 +609,13 @@
                   (click)="pestana.set('practica')"
                 >
                   Test y datos
+                  @if (
+                    plantillaTarjetas() &&
+                      panelPractica()?.cantidadPanel("test");
+                    as cantidad
+                  ) {
+                    <small>{{ cantidad }}</small>
+                  }
                 </button>
               }
               <button
@@ -579,6 +641,13 @@
                 "
               >
                 {{ muestraPractica ? "Tarjetas y notas" : "Anotaciones" }}
+                @if (
+                  plantillaTarjetas() &&
+                    panelPractica()?.cantidadPanel("flashcards");
+                  as cantidad
+                ) {
+                  <small>{{ cantidad }}</small>
+                }
               </button>
             </nav>
           }

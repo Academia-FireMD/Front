@@ -300,12 +300,41 @@ test('lector común presenta test, PDF y tarjetas en horizontal y alterna panele
   await expect(
     tarjetas.getByRole('button', { name: 'Repasar flashcards' }),
   ).toBeVisible();
+  expect(izquierda!.width).toBeGreaterThanOrEqual(1180 * 0.24);
+  expect(derecha!.width).toBeGreaterThanOrEqual(1180 * 0.22);
+  const izquierdaToggle = page.getByRole('button', {
+    name: 'Panel de práctica',
+  });
+  const derechaToggle = page.getByRole('button', {
+    name: 'Panel de tarjetas y notas',
+  });
+  await izquierdaToggle.click();
+  await expect(panel).toBeHidden();
+  await derechaToggle.click();
+  await expect(tarjetas).toBeHidden();
+  await expect
+    .poll(
+      async () => (await lector.locator('.lectura-pdf').boundingBox())!.width,
+    )
+    .toBeGreaterThan(1000);
+  await izquierdaToggle.click();
+  await derechaToggle.click();
+  await expect(panel).toBeVisible();
+  await expect(tarjetas).toBeVisible();
   await capturarApariencia(page, 'lector-comun-1180');
   for (const [width, height] of [
     [820, 1180],
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () => {
+        const caja = (await page
+          .locator('app-layout .layout-content')
+          .boundingBox())!;
+        return [caja.x, caja.y, caja.width, caja.height];
+      })
+      .toEqual([0, 0, width, height]);
     const pestanas = page.getByRole('navigation', {
       name: 'Vista del Temario',
     });
@@ -620,14 +649,9 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
     document.body.append(ayuda);
   });
   const ayuda = page.locator('#ai-widget-btn');
-  await expect(ayuda).toBeVisible();
+  await expect(ayuda).toBeHidden();
   await expect(lector).toBeVisible();
-  await expect(ayuda).toHaveCSS('top', '0px');
-  const cajaAyuda = (await ayuda.boundingBox())!;
-  const barraCampus = (await page.locator('app-layout .bar').boundingBox())!;
-  expect(cajaAyuda.y + cajaAyuda.height).toBeLessThanOrEqual(
-    barraCampus.y + barraCampus.height + 1,
-  );
+  await expect(page.locator('app-layout .bar')).toBeHidden();
   await expect(panel).toBeHidden();
   await pestanas
     .getByRole('button', { name: 'Anotaciones', exact: true })
@@ -681,7 +705,7 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   await expect(dialogo.getByTestId('cronometro')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialogo).toHaveCount(0);
-  await expect(ayuda).toBeVisible();
+  await expect(ayuda).toBeHidden();
   await expect(empezar).toBeFocused();
   await expect(page).toHaveURL(urlAntes);
   expect(sesiones.finalizaciones).toBe(0);
@@ -745,6 +769,10 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
   await expect(volver).toHaveCount(0);
   expect(sesiones.descargasPdf).toBe(1);
+  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await expect(page).toHaveURL(/vista=documentos/);
+  await expect(ayuda).toBeVisible();
+  await expect(page.locator('app-layout .bar')).toBeVisible();
 });
 
 test('el tiempo del simulacro vence mientras su ventana está cerrada', async ({
@@ -822,8 +850,8 @@ test('mantiene el lector abierto si fallan el guardado remoto y la copia local',
   const nota = page.getByRole('textbox', { name: 'Tu nota para esta página' });
   await expect(nota).toHaveValue('Nota de la primera hoja');
   await nota.fill('Cambios que deben seguir visibles');
-  const perfil = page.locator('.lateral-bar .perfil');
-  await perfil.click();
+  const volver = page.getByRole('button', { name: 'Volver a Mis documentos' });
+  await volver.click();
   await expect.poll(() => intentos).toBeGreaterThan(0);
   await expect(
     page.getByRole('button', { name: /Reintentar guardado/ }).first(),
@@ -836,6 +864,415 @@ test('mantiene el lector abierto si fallan el guardado remoto y la copia local',
   ).toBeVisible();
   await expect(nota).toHaveValue('Cambios que deben seguir visibles');
   falloRemoto = false;
-  await perfil.click();
+  await volver.click();
+  await expect(page).toHaveURL(/vista=documentos/);
+  await expect(page.locator('.lateral-bar')).toBeVisible();
+  await page.locator('.lateral-bar .perfil').click();
   await expect(page).toHaveURL(/\/app\/profile$/);
 });
+
+test('repasa tarjetas de una página con su sesión, resultado e historial reales del campus', async ({
+  context,
+}) => {
+  test.skip(process.env['ESTUDIO_QA_VARIANTE'] !== 'staging');
+  const { page, tema, sesiones } = await abrir(
+    context,
+    { width: 390, height: 844 },
+    true,
+  );
+  const doc = servidorEstudio().DOC;
+  const revision = 'a'.repeat(64);
+  const origen = {
+    temaId: tema.id,
+    doc,
+    revision,
+    pagina: 2,
+    modo: 'practica',
+    alcance: 'pagina',
+  };
+  const tarjeta = {
+    id: 31,
+    identificador: 'QA-31',
+    temaId: tema.id,
+    tema,
+    descripcion: 'Concepto académico de prueba',
+    solucion: 'Solución académica de prueba',
+    dificultad: 'INTERMEDIO',
+  };
+  let inicios = 0,
+    finalizaciones = 0,
+    respuesta = false;
+  await page.route(/\/librillos\/temas\/\d+\/practica(?:\?|$)/, (route) => {
+    const pagina =
+      new URL(route.request().url()).searchParams.get('pagina') === '2';
+    const progreso = {
+      preguntas: { total: 0, vistas: 0, acertadas: 0 },
+      tarjetas: {
+        total: 1,
+        vistas: Number(respuesta),
+        dominadas: Number(respuesta),
+      },
+    };
+    return route.fulfill({
+      json: {
+        test: 0,
+        flashcards: 1,
+        testPagina: 0,
+        flashcardsPagina: pagina ? 1 : 0,
+        progreso,
+        progresoPagina: pagina ? progreso : null,
+        pendientes: { test: null, flashcards: null },
+        referencias: [],
+        muestra: {
+          pregunta: null,
+          tarjeta: {
+            id: tarjeta.id,
+            dificultad: tarjeta.dificultad,
+            descripcion: tarjeta.descripcion,
+          },
+        },
+      },
+    });
+  });
+  await page.route('**/practica/flashcards', (route) => {
+    inicios++;
+    expect(route.request().postDataJSON()).toMatchObject({
+      alcance: 'pagina',
+      doc,
+      revision,
+      pagina: 2,
+      cantidad: 1,
+    });
+    return route.fulfill({
+      status: 201,
+      json: { id: 403, origenLibrillo: origen },
+    });
+  });
+  await page.route('**/flashcards/por-id/403', (route) =>
+    route.fulfill({
+      json: {
+        id: 403,
+        status: finalizaciones ? 'FINALIZADO' : 'EMPEZADO',
+        flashcards: [
+          {
+            id: 71,
+            flashcardId: tarjeta.id,
+            flashcard: tarjeta,
+            respuesta: respuesta ? { estado: 'BIEN' } : null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/flashcards/registrar-respuesta', (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      testId: 403,
+      testItemId: 71,
+      flashcardId: tarjeta.id,
+      estado: 'BIEN',
+    });
+    respuesta = true;
+    return route.fulfill({ json: {} });
+  });
+  await page.route('**/flashcards/finalizar-test/403', (route) => {
+    finalizaciones++;
+    return route.fulfill({ json: {} });
+  });
+  await page.route('**/flashcards/test-stats/403', (route) =>
+    route.fulfill({
+      json: {
+        estado: {
+          BIEN: { count: 1 },
+          REVISAR: { count: 0 },
+          MAL: { count: 0 },
+        },
+      },
+    }),
+  );
+  await page.route('**/practica/historial?tipo=flashcards', (route) =>
+    route.fulfill({
+      json: {
+        siguienteCursor: null,
+        items: [
+          {
+            id: 403,
+            fecha: '2026-12-07T05:00:00.000Z',
+            mixto: false,
+            total: 1,
+            aprendidas: 1,
+            paraRepasar: 0,
+            dificultad: 0,
+          },
+        ],
+      },
+    }),
+  );
+  await irAlTema(page, tema.id);
+  const lector = page.locator('app-previa-librillos-pdf');
+  await page.getByLabel('Ir a página').selectOption('2');
+  await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
+  await page.getByRole('button', { name: 'Anotaciones', exact: true }).click();
+  const panel = page.locator('.tarjetas-estudio');
+  await expect(panel.getByText('De esta página')).toBeVisible();
+  const empezar = panel.getByRole('button', { name: 'Repasar flashcards' });
+  await empezar.click();
+  const dialogo = page.getByRole('dialog', { name: 'Repaso de flashcards' });
+  await expect(dialogo.getByTestId('flashcard-descripcion')).toContainText(
+    tarjeta.descripcion,
+  );
+  await expect(dialogo.getByText('Página 2', { exact: true })).toBeVisible();
+  await capturarApariencia(page, 'pdf-repaso-enunciado-390');
+  await dialogo.getByTestId('ver-solucion-btn').click();
+  await expect(dialogo.getByTestId('flashcard-solucion')).toContainText(
+    tarjeta.solucion,
+  );
+  await dialogo.getByTestId('btn-bien').click();
+  await expect(
+    dialogo.getByTestId('indicador-resultado').locator('strong'),
+  ).toHaveText('1');
+  await dialogo.getByRole('tab', { name: 'Historial del tema' }).click();
+  await expect(
+    dialogo.getByRole('list', { name: 'Sesiones finalizadas' }),
+  ).toBeVisible();
+  await capturarApariencia(page, 'pdf-repaso-historial-390');
+  await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(empezar).toBeFocused();
+  await page.getByRole('button', { name: 'Lectura', exact: true }).click();
+  await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
+  expect(inicios).toBe(1);
+  expect(finalizaciones).toBe(1);
+  expect(sesiones.descargasPdf).toBe(1);
+});
+
+for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
+  test(
+    'PDF administrativo ' + rol + ' usa solo lectura y banco académico',
+    async ({ context }) => {
+      test.skip(process.env['ESTUDIO_QA_VARIANTE'] !== 'staging');
+      const backend = servidorEstudio();
+      const page = await backend.preparar(context, 1, rol);
+      await page.route('**/api/app-config/modulos', (route) =>
+        route.fulfill({
+          json: {
+            DOCUMENTACION: true,
+            TEST: true,
+            FLASHCARDS: true,
+            LIBRILLOS: true,
+            LIBRILLO_PDF_INTERACTIVO: true,
+          },
+        }),
+      );
+
+      await page.setViewportSize({ width: 1180, height: 820 });
+      const doc = backend.DOC;
+      const tema = backend.TEMA;
+      const revision = 'a'.repeat(64);
+      const pedidos: { method: string; path: string }[] = [];
+      page.on('request', (req) => {
+        const url = new URL(req.url());
+        if (url.hostname === 'api-staging.tecnikafire.com')
+          pedidos.push({ method: req.method(), path: url.pathname });
+      });
+      await page.route('**/documentos/administracion', (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: doc,
+                identificador: 'Mapa académico',
+                fileName: 'mapa.pdf',
+                url: 'fixture',
+                temaId: tema,
+                tema: { id: tema, numero: 4, descripcion: 'Tema de prueba' },
+                esPublico: true,
+              },
+            ],
+            pagination: { count: 1 },
+          },
+        }),
+      );
+      await page.route('**/documentos/' + doc + '/previa-pdf', (route) => {
+        expect(route.request().method()).toBe('GET');
+        return route.fulfill({
+          contentType: 'application/pdf',
+          headers: {
+            'X-Librillo-Revision': revision,
+            'Access-Control-Expose-Headers': 'X-Librillo-Revision',
+          },
+          body: documentoPdf(),
+        });
+      });
+      await page.route(
+        '**/documentos/' + doc + '/librillo/pdf/editor?*',
+        (route) =>
+          route.fulfill({ json: { revision, paginas: 2, referencias: [] } }),
+      );
+      await page.route('**/preguntas', (route) => {
+        expect(route.request().postDataJSON().where.temaId).toBe(tema);
+        return route.fulfill({
+          json: {
+            data: [
+              {
+                id: 1,
+                temaId: tema,
+                dificultad: 'BASICO',
+                descripcion: 'Pregunta académica real de fixture',
+                respuestas: ['A', 'B'],
+              },
+            ],
+            pagination: { count: 1 },
+          },
+        });
+      });
+      await page.route('**/flashcards', (route) => {
+        expect(route.request().postDataJSON().where.temaId).toBe(tema);
+        return route.fulfill({
+          json: {
+            data: [
+              {
+                id: 2,
+                temaId: tema,
+                dificultad: 'INTERMEDIO',
+                descripcion: 'Tarjeta académica real de fixture',
+                solucion: 'Solución de fixture',
+              },
+            ],
+            pagination: { count: 68 },
+          },
+        });
+      });
+      await page.goto(
+        '/app/librillos?tema=' +
+          tema +
+          '&doc=' +
+          doc +
+          '&vista=librillo&searchTerm=mapa&skip=10&take=20',
+      );
+      const lector = page.locator('app-previa-librillos-pdf');
+      await expect(page.getByTestId('pagina-librillo')).toHaveText(
+        'Página 1 de 2',
+      );
+      await expect(
+        page.getByText('Pregunta académica real de fixture'),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Tarjeta académica real de fixture'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Hacer test' }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Repasar flashcards' }),
+      ).toHaveCount(0);
+      await page.getByRole('button', { name: 'Ver respuesta' }).click();
+      await expect(page.getByText('Solución de fixture')).toBeVisible();
+      await page.getByRole('button', { name: 'Ocultar respuesta' }).click();
+      await page.getByLabel('Ir a página').selectOption('2');
+      await expect(page.getByTestId('pagina-librillo')).toHaveText(
+        'Página 2 de 2',
+      );
+      await lector.getByRole('button', { name: 'Ampliar zoom' }).click();
+      await lector.getByRole('button', { name: 'Restaurar vista' }).click();
+      for (const [width, height] of [
+        [1180, 820],
+        [820, 1180],
+        [390, 844],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(async () => {
+            const hoja = await lector.locator('.hoja-pdf').boundingBox();
+            const espacio = await lector.locator('.espacio-pdf').boundingBox();
+            return !!hoja && !!espacio && hoja.width <= espacio.width;
+          })
+          .toBe(true);
+        await capturarApariencia(page, 'lector-admin-' + rol + '-' + width);
+        if (width <= 1024) {
+          const nav = page.getByRole('navigation', {
+            name: 'Vista del Temario',
+          });
+          await nav.getByRole('button', { name: 'Anotaciones' }).click();
+          await expect(
+            page.getByText('Cuaderno personal no disponible', { exact: false }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole('textbox', { name: 'Tu nota para esta página' }),
+          ).toHaveCount(0);
+          await nav.getByRole('button', { name: 'Lectura' }).click();
+        }
+      }
+      const editar = page.getByRole('link', {
+        name: 'Editar referencias del PDF',
+      });
+      await expect(editar).toBeVisible();
+      const destino = new URL((await editar.getAttribute('href'))!, page.url());
+      expect(destino.pathname).toBe(
+        '/app/documentacion/librillo/editor/' + doc,
+      );
+      expect(destino.searchParams.get('searchTerm')).toBe('mapa');
+      expect(destino.searchParams.get('skip')).toBe('10');
+      expect(destino.searchParams.has('pagina')).toBe(false);
+      expect(destino.searchParams.has('referencia')).toBe(false);
+      await page.route('**/documentos/publicos', (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: doc,
+                identificador: 'Mapa académico',
+                fileName: 'mapa.pdf',
+                url: 'fixture',
+                temaId: tema,
+              },
+            ],
+            pagination: { count: 1 },
+          },
+        }),
+      );
+      // El editor existente usa su propia descarga autorizada; la previa no.
+      expect(pedidos.filter((p) => /\/download$/.test(p.path))).toEqual([]);
+      await page.route('**/documentos/' + doc + '/download', (route) =>
+        route.fulfill({
+          contentType: 'application/pdf',
+          headers: {
+            'X-Librillo-Revision': revision,
+            'Access-Control-Expose-Headers': 'X-Librillo-Revision',
+          },
+          body: documentoPdf(),
+        }),
+      );
+      await editar.click();
+      await expect(
+        page.getByRole('heading', { name: 'Editar referencias del Librillo' }),
+      ).toBeVisible();
+      await expect(
+        page.locator('app-librillo-editor .hoja-pdf canvas'),
+      ).toBeVisible();
+      const volver = page.getByRole('link', {
+        name: 'Documentación',
+        exact: true,
+      });
+      const lista = new URL((await volver.getAttribute('href'))!, page.url());
+      expect(lista.searchParams.get('searchTerm')).toBe('mapa');
+      expect(lista.searchParams.get('skip')).toBe('10');
+      await page.goBack();
+      await expect(page.getByTestId('pagina-librillo')).toHaveText(
+        'Página 2 de 2',
+      );
+      const personal = pedidos.filter((p) =>
+        /\/practica|\/librillo\/pdf\/(anotaciones|importar|reiniciar)/.test(
+          p.path,
+        ),
+      );
+      expect(personal).toEqual([]);
+      expect(
+        await page.evaluate(() =>
+          Object.keys(localStorage).filter(
+            (k) =>
+              k.startsWith('previa-librillo:') || k.startsWith('librillo-pdf:'),
+          ),
+        ),
+      ).toEqual([]);
+    },
+  );
+}

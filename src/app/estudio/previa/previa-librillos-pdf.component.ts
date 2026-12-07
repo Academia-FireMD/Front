@@ -1,5 +1,8 @@
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
+  TemplateRef,
   AfterViewInit,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -103,6 +106,8 @@ interface CuadernoAnterior {
   selector: 'app-previa-librillos-pdf',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
+    DecimalPipe,
     ButtonModule,
     DialogModule,
     TooltipModule,
@@ -118,6 +123,13 @@ interface CuadernoAnterior {
 export class PreviaLibrillosPdfComponent implements AfterViewInit {
   readonly documento = input.required<DocumentoTemario>();
   readonly editor = input(false);
+  readonly panelTarjetas = input<TemplateRef<unknown>>();
+  readonly panelDerecho = input(true);
+  readonly navegacionEnCabecera = input(false);
+  private readonly navegacionPdf =
+    viewChild<TemplateRef<unknown>>('navegacionPdf');
+  readonly navegacionDisponible = output<TemplateRef<unknown>>();
+  readonly abrirPanelDerecho = output<void>();
   readonly previaAdmin = input(false);
   readonly vistaLibrillo = input(false);
   private readonly publicadoAdmin = signal<ReferenciaPdf[]>([]);
@@ -312,6 +324,11 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   );
 
   constructor() {
+    afterNextRender(() => {
+      const navegacion = this.navegacionPdf();
+      if (navegacion && this.navegacionEnCabecera())
+        this.navegacionDisponible.emit(navegacion);
+    });
     effect(
       () => {
         if (!this.soloLecturaEditorial()) return;
@@ -893,6 +910,7 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
   }
 
   mostrarAnotaciones() {
+    this.abrirPanelDerecho.emit();
     this.cerrarPaleta();
     this.lectura.set(false);
     this.contexto?.pestana.set('anotaciones');
