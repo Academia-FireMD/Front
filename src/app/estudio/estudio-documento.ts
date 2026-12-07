@@ -69,6 +69,11 @@ export function prepararDocumentoEstudio(
     }
     documento = sustituir(
       documento,
+      "$('#docTit').textContent = DOC.titulo;",
+      "$('#docTit').textContent = DOC.titulo; $('#docTit').title = DOC.titulo;",
+    );
+    documento = sustituir(
+      documento,
       '<button class="sync" id="sync" data-act="syncNow" hidden></button>',
       '<button class="sync" id="sync" data-act="syncNow" hidden></button><span class="r12-sync-live" id="syncLive" role="status"></span>',
     );
@@ -235,6 +240,13 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
           ? `
         .r12-sync-live { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
         .barbtn.r12-pdf { padding:7px 8px; }
+        @media (min-width:1100px) {
+          .barbtn.r12-pdf { margin-inline:-7px; }
+        }
+        @media (min-width:1360px) and (max-width:1599px) {
+          .bar:has(.r12-pdf):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
+          .bar:has(.r12-pdf):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
+        }
         .bar .logo[data-campus-marca] { max-width:110px; object-fit:contain; }
         :root[data-campus-r12-marca="personalizada"] {
           --brand:var(--primary-color); --brand-ink:var(--primary-color-text);

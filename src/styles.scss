@@ -35,9 +35,7 @@ body.aula-inmersiva-activa .layout-content {
 
 // Al regresar del lector, la biblioteca restaura el foco y el scroll sobre
 // su tamaño definitivo (evita truncar el scroll mientras vuelve la cabecera).
-app-layout
-  > .grid
-  > .layout-content:has(app-previa-librillos .biblioteca-documentos) {
+app-layout > .grid > .layout-content:has(.biblioteca-documentos) {
   transition: none;
 }
 
