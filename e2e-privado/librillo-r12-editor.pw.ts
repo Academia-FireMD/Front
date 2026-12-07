@@ -33,22 +33,54 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     revision = 'rev-inicial',
     contenido = 'contenido-inicial';
   let clavesPublicadas = structuredClone(claves);
-  const render = (doc: any, preview: boolean) =>
-    html
+  const render = (doc: any, preview: boolean) => {
+    const ids = doc.hojas.map((h: any, hi: number) =>
+      Object.fromEntries(
+        ['test', 'cards', 'datos'].map((tipo) => [
+          tipo,
+          (h[tipo] ?? []).map(
+            (_: any, i: number) =>
+              clavesPublicadas[hi][tipo][i] ?? `${tipo}-${hi}-${i}-borrador`,
+          ),
+        ]),
+      ),
+    );
+    return html
       .replace(
         script,
-        `window.TF_R12_PREVIEW=${preview};window.TF_BOOT(${JSON.stringify(doc).replaceAll('<', '\\u003c')},${JSON.stringify(clavesPublicadas)});`,
+        `window.TF_R12_PREVIEW=${preview};window.TF_BOOT(${JSON.stringify(doc).replaceAll('<', '\\u003c')},${JSON.stringify(ids)});`,
       )
       .replace(
         /(<meta name="tf-librillo-contenido" content=")[^"]+/,
         `$1${preview ? revision : contenido}`,
       );
-  const adminContext = await browser.newContext();
+  };
+  const adminContext = await browser.newContext({
+    viewport: { width: 1180, height: 820 },
+  });
   const alumnoContext = await browser.newContext();
   try {
     const admin = await backend.preparar(adminContext, 1, 'ADMIN');
     const alumno = await backend.preparar(alumnoContext, 1, 'ALUMNO');
-    await admin.route('**/user/profile', route => route.fulfill({ json: { ...alumnoFixture, id: 1, rol: 'ADMIN', aparienciaCampus: 'system' } }));
+    const peticionesPrivadas: string[] = [];
+    admin.on('request', (request) => {
+      if (
+        /\/librillo\/(indice|leer|guardar|reto|ranking|compartido|compartir)(?:[/?]|$)/.test(
+          request.url(),
+        )
+      )
+        peticionesPrivadas.push(request.url());
+    });
+    await admin.route('**/user/profile', (route) =>
+      route.fulfill({
+        json: {
+          ...alumnoFixture,
+          id: 1,
+          rol: 'ADMIN',
+          aparienciaCampus: 'system',
+        },
+      }),
+    );
     await admin.route('**/documentos/administracion', (route) =>
       route.fulfill({
         json: {
@@ -164,45 +196,103 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await admin
       .getByRole('link', { name: 'Editar Librillo R12 de Estatutos R12' })
       .click();
-    await admin.getByLabel('Hoja', { exact: true }).selectOption({ index: 1 });
-    await expect(admin.getByLabel('Hoja', { exact: true })).toHaveValue('1: 1');
-    await admin.getByLabel('Hoja', { exact: true }).selectOption({ index: 0 });
-    const texto = admin.getByLabel('Bloque 1', { exact: true });
-    await texto.fill((await texto.inputValue()) + ' ');
-    await admin
-      .getByRole('group', { name: 'Tarjeta 1', exact: true })
-      .getByLabel('Anverso')
-      .fill('Tarjeta corregida');
-    await admin
-      .getByRole('group', { name: 'Dato 1', exact: true })
-      .getByLabel('Valor correcto')
-      .fill('Grupo I revisado');
-    await admin
-      .getByRole('group', { name: 'Subrayado 1', exact: true })
-      .getByLabel('Dificultad')
-      .selectOption({ index: 0 });
-    const pregunta = admin.getByRole('group', {
-      name: 'Pregunta 1',
-      exact: true,
-    });
-    await pregunta
-      .getByLabel('Explicación')
-      .fill('Solución editorial actualizada');
-    await pregunta
-      .getByLabel('Fragmento 1')
-      .fill('la Diputación Provincial de Alicante');
-    await pregunta.getByLabel('Respuesta correcta').selectOption({ index: 2 });
-    await admin.getByRole('button', { name: 'Guardar borrador' }).click();
-    await expect(admin.getByRole('status')).toContainText('Borrador guardado');
-    expect(publicado.hojas[0].test[0].exp).toBe(fuente.hojas[0].test[0].exp);
-    await admin
-      .getByRole('button', { name: 'Vista previa', exact: true })
-      .click();
     const previa = admin.frameLocator(
-      'iframe[title="Vista previa privada del Librillo"]',
+      'iframe[title="Vista privada del Librillo R12"]',
     );
     await expect(previa.locator('#hojaSel option')).toHaveCount(19);
-    await expect(previa.locator('.bar .logo, #thmBtn')).toHaveCount(0);
+    await expect(previa.locator('html')).toHaveClass(/r12-editorial/);
+    const geometria = async (ancho: number, alto: number) => {
+      const host = await admin.locator('.editor-librillo-r12').boundingBox();
+      expect(host).toEqual({ x: 0, y: 0, width: ancho, height: alto });
+      const frame = await admin
+        .locator('iframe[title="Vista privada del Librillo R12"]')
+        .boundingBox();
+      expect(frame?.width).toBe(ancho);
+      expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBe(alto);
+    };
+    await geometria(1180, 820);
+    await previa.locator('#hojaSel').selectOption('1');
+    await expect(previa.locator('#hojaSel')).toHaveValue('1');
+    await previa.locator('#hojaSel').selectOption('0');
+    const modo = admin.getByRole('button', { name: 'Vista alumno' });
+    const dialogo = admin.getByRole('dialog');
+    const guardar = async () => {
+      await dialogo
+        .getByRole('button', { name: 'Guardar en borrador' })
+        .click();
+      await expect(
+        admin.getByRole('status').filter({ hasText: 'Borrador guardado' }),
+      ).toBeVisible();
+      await expect(dialogo).toHaveCount(0);
+      await expect(previa.locator('#hojaSel option')).toHaveCount(19);
+    };
+    await previa.locator('.sheet[data-h="0"] .blk[data-b="0"]').click();
+    await previa.getByRole('button', { name: 'Editar texto' }).click();
+    const texto = dialogo.getByLabel('Texto del bloque');
+    await texto.fill((await texto.inputValue()) + ' ');
+    await guardar();
+    await previa.getByRole('button', { name: 'Editar tarjeta' }).click();
+    await dialogo.getByLabel('Anverso').fill('Tarjeta corregida');
+    await guardar();
+    await expect(previa.locator('#ab-c .front')).toContainText(
+      'Tarjeta corregida',
+    );
+    await previa.locator('.acc[data-k="d"] .ah').click();
+    await previa.getByRole('button', { name: 'Editar dato' }).first().click();
+    await dialogo.getByLabel('Valor correcto').fill('Grupo I revisado');
+    await guardar();
+    await previa
+      .getByRole('button', { name: 'Subrayados', exact: true })
+      .click();
+    await dialogo.getByRole('button').filter({ hasText: '1.' }).first().click();
+    await dialogo.getByLabel('Dificultad').selectOption({ index: 0 });
+    // Si ya era fácil, el cambio explícito de dificultad sigue siendo válido.
+    await dialogo.getByLabel('Dificultad').selectOption({ index: 1 });
+    await guardar();
+    await previa.getByRole('button', { name: 'Editar pregunta' }).click();
+    await dialogo
+      .getByLabel('Explicación')
+      .fill('Solución editorial actualizada');
+    await dialogo
+      .getByLabel('Fragmento 1')
+      .fill('la Diputación Provincial de Alicante');
+    await dialogo
+      .getByRole('button', { name: 'Seleccionar en hoja' })
+      .first()
+      .click();
+    await expect(dialogo).toHaveCount(0);
+    const primerBloque = previa.locator('.sheet[data-h="0"] .blk[data-b="0"]');
+    await primerBloque.scrollIntoViewIfNeeded();
+    await primerBloque.evaluate((el) => {
+      const selection = window.getSelection()!;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await previa
+      .getByRole('button', { name: 'Usar selección', exact: true })
+      .click();
+    await expect(dialogo.getByLabel('Fragmento 1')).toHaveValue(
+      borrador.hojas[0].bloques[0][1],
+    );
+    // Restablecer el fragmento literal de la pregunta para conservar semántica.
+    await dialogo
+      .getByLabel('Fragmento 1')
+      .fill('la Diputación Provincial de Alicante');
+    await dialogo
+      .getByLabel('Bloque de referencia')
+      .first()
+      .selectOption({ index: 0 });
+    await dialogo.getByLabel('Respuesta correcta').selectOption({ index: 2 });
+    await guardar();
+    expect(publicado.hojas[0].test[0].exp).toBe(fuente.hojas[0].test[0].exp);
+    const carpeta = process.env['ESTUDIO_QA_EDITOR_CAPTURAS'];
+    if (carpeta) await admin.screenshot({ path: carpeta + '/editor-1180.png' });
+    await modo.click();
+    await expect(previa.locator('#hojaSel option')).toHaveCount(19);
+    await expect(previa.locator('.editorial-btn')).toHaveCount(0);
     await previa.locator('#hojaSel').selectOption('1');
     await previa.locator('#hojaSel').focus();
     await admin.emulateMedia({ colorScheme: 'dark' });
@@ -216,13 +306,35 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await expect(previa.locator('#ab-t .fb')).toContainText(
       'Solución editorial actualizada',
     );
+    // Vista privada: no ha guardado progreso en la cuenta del administrador.
+    expect(peticionesPrivadas).toEqual([]);
     await alumno.reload();
     await expect(lector.locator('#ab-t .fb')).toContainText(
       fuente.hojas[0].test[0].exp,
     );
-    await admin.getByRole('button', { name: 'Volver a edición' }).click();
+    await admin.getByRole('button', { name: 'Editar', exact: true }).click();
+    await expect(previa.locator('html')).toHaveClass(/r12-editorial/);
+    await admin.setViewportSize({ width: 820, height: 1180 });
+    await geometria(820, 1180);
+    await previa.locator('#hojaSel').selectOption('1');
+    await admin.getByLabel('Tipo de material').selectOption('cards');
+    await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await dialogo
+      .getByLabel('Anverso')
+      .fill('Nueva tarjeta de la segunda hoja');
+    await dialogo.getByLabel('Reverso').fill('Respuesta de prueba');
+    await guardar();
+    expect(borrador.hojas[1].cards.at(-1).f).toBe(
+      'Nueva tarjeta de la segunda hoja',
+    );
+    await expect(previa.locator('#hojaSel')).toHaveValue('1');
+    if (carpeta) await admin.screenshot({ path: carpeta + '/editor-820.png' });
+    await previa.locator('#hojaSel').selectOption('0');
+
     await admin.getByRole('button', { name: 'Publicar', exact: true }).click();
-    await expect(admin.getByRole('status')).toContainText('Cambios publicados');
+    await expect(
+      admin.getByRole('status').filter({ hasText: 'Cambios publicados' }),
+    ).toBeVisible();
     backend.opciones.contenidoRevision = contenido;
     await alumno.reload();
     await expect(lector.locator('#hojaSel option')).toHaveCount(19);
@@ -233,16 +345,29 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await expect(lector.locator('#ab-t .fb')).toContainText(
       'Solución editorial actualizada',
     );
-    await pregunta.getByLabel('Explicación').fill('Trabajo sin sobrescribir');
+    await admin.setViewportSize({ width: 1180, height: 820 });
+    await previa.locator('#hojaSel').selectOption('0');
+    await previa.getByRole('button', { name: 'Editar pregunta' }).click();
+    await dialogo.getByLabel('Explicación').fill('Trabajo sin sobrescribir');
     revision = 'revision-concurrente';
-    await admin.getByRole('button', { name: 'Guardar borrador' }).click();
+    await dialogo.getByRole('button', { name: 'Guardar en borrador' }).click();
     await expect(admin.getByRole('alert')).toContainText('Otra persona');
-    await expect(pregunta.getByLabel('Explicación')).toHaveValue(
+    await expect(dialogo.getByLabel('Explicación')).toHaveValue(
       'Trabajo sin sobrescribir',
     );
     await expect(
       admin.getByRole('button', { name: 'Publicar', exact: true }),
     ).toBeDisabled();
+    await dialogo.getByRole('button', { name: 'Ver copia local' }).click();
+    await expect(dialogo.getByLabel('Copia local del documento')).toHaveValue(
+      /Trabajo sin sobrescribir/,
+    );
+    admin.once('dialog', (d) => d.accept());
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await admin.getByRole('link', { name: 'Volver a Documentación' }).click();
+    await expect(admin).toHaveURL(/\/app\/documentacion(?:\?|$)/);
+    await expect(admin.locator('app-layout .lateral-bar').first()).toBeVisible();
+    expect(peticionesPrivadas).toEqual([]);
   } finally {
     await adminContext.close();
     await alumnoContext.close();

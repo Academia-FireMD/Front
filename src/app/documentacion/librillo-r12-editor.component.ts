@@ -11,39 +11,84 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom, timeout } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
+import { InputTextareaModule } from 'primeng/inputtextarea';
 import { aparienciaEstudio } from '../estudio/estudio-tema';
 import { prepararDocumentoEstudio } from '../estudio/estudio-documento';
 import { AuthService } from '../services/auth.service';
+import { AppearanceService } from '../services/appearance.service';
+import { isAppearancePreference } from '../shared/models/appearance.model';
 import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
   DocumentoR12,
+  EditorialR12,
   EjercicioR12,
-  HojaR12,
   LibrilloR12EditorService,
   ReferenciaR12,
 } from './librillo-r12-editor.service';
+import {
+  adaptarSeleccionEditorial,
+  IncidenciaEditorial,
+  incidenciasEditoriales,
+  ObjetivoEditorial,
+  objetivoValido,
+  PosicionEditorial,
+  posicionValida,
+  referenciaSeleccion,
+  SeleccionEditorial,
+  seleccionValida,
+  TipoEditorial,
+} from './librillo-r12-seleccion';
+
+type Formulario = ObjetivoEditorial & {
+  nuevo?: boolean;
+  texto: string;
+  ejercicio: EjercicioR12;
+  refs: ReferenciaR12[];
+  dificultad: number;
+};
+const nombres: Record<TipoEditorial, string> = {
+  bloques: 'Bloque',
+  test: 'Pregunta',
+  cards: 'Tarjeta',
+  datos: 'Dato',
+  sub: 'Subrayado',
+};
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [
+    FormsModule,
+    RouterLink,
+    ButtonModule,
+    DialogModule,
+    InputTextModule,
+    InputTextareaModule,
+  ],
   templateUrl: './librillo-r12-editor.component.html',
   styleUrl: './librillo-r12-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'editor-librillo-r12' },
 })
 export class LibrilloR12EditorComponent {
   private readonly api = inject(LibrilloR12EditorService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroy = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly appearance = inject(AppearanceService);
   private readonly sesion = this.auth.sessionSnapshot();
   readonly id = Number(this.route.snapshot.paramMap.get('documentoId'));
   readonly parametrosLista = parametrosListaDocumentacion(
     this.route.snapshot.queryParamMap,
   );
+  readonly nombres = nombres;
   readonly documento = signal<DocumentoR12 | null>(null);
   readonly hoja = signal(0);
   readonly revision = signal('');
@@ -54,15 +99,27 @@ export class LibrilloR12EditorComponent {
   readonly aviso = signal('');
   readonly error = signal('');
   readonly previa = signal<SafeResourceUrl | null>(null);
+  readonly modo = signal<'edicion' | 'alumno'>('edicion');
+  readonly formulario = signal<Formulario | null>(null);
+  readonly dialogo = signal(false);
+  readonly listaSub = signal(false);
+  readonly problemas = signal<IncidenciaEditorial[]>([]);
+  readonly seleccion = signal<SeleccionEditorial | null>(null);
+  readonly tipoAgregar = signal<Exclude<TipoEditorial, 'bloques'>>('test');
+  readonly eligiendoReferencia = signal<number | null>(null);
+  readonly copia = signal('');
+  private anterior?: DocumentoR12;
+  private posicion: PosicionEditorial = { hoja: 0, desplazamiento: 0 };
   private url?: string;
   private instanciaPrevia?: string;
+  private revisionPrevia?: string;
+  private destruido = false;
   private readonly framePrevia =
     viewChild<ElementRef<HTMLIFrameElement>>('framePrevia');
 
   @HostListener('window:campus-appearance-change')
   actualizarAparienciaPrevia() {
     if (!this.instanciaPrevia || !this.previa()) return;
-    // El sandbox tiene origen opaco: solo se envía al Window del iframe activo.
     this.framePrevia()?.nativeElement.contentWindow?.postMessage(
       {
         instance: this.instanciaPrevia,
@@ -74,7 +131,10 @@ export class LibrilloR12EditorComponent {
   }
 
   constructor() {
-    this.destroy.onDestroy(() => this.cerrarPrevia());
+    this.destroy.onDestroy(() => {
+      this.destruido = true;
+      this.cerrarPrevia();
+    });
     this.auth.currentIdentity$
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(() => {
@@ -102,29 +162,43 @@ export class LibrilloR12EditorComponent {
       window.confirm('Hay cambios sin guardar. ¿Salir del editor?')
     );
   }
+  private sesionVigente() {
+    return !this.destruido && this.auth.isSessionCurrent(this.sesion);
+  }
   async cargar() {
     if (!Number.isSafeInteger(this.id) || this.id <= 0) {
       this.error.set('Documento no disponible.');
       return;
     }
+    if (
+      !this.sesionVigente() ||
+      this.ocupado() ||
+      (this.cambios() &&
+        !window.confirm(
+          '¿Descartar los cambios locales y abrir la última revisión?',
+        ))
+    )
+      return;
     this.ocupado.set(true);
     this.error.set('');
     try {
       const r = await firstValueFrom(
         this.api.abrir(this.id).pipe(timeout(15000)),
       );
-      if (this.auth.isSessionCurrent(this.sesion)) this.aplicar(r);
+      if (!this.sesionVigente()) return;
+      this.anterior = r.publicado ? structuredClone(r.documento) : undefined;
+      this.aplicar(r);
+      this.formulario.set(null);
+      this.dialogo.set(false);
+      this.eligiendoReferencia.set(null);
+      await this.cargarFrame();
     } catch {
       this.error.set('No se pudo abrir la edición R12.');
     } finally {
       this.ocupado.set(false);
     }
   }
-  private aplicar(r: {
-    documento: DocumentoR12;
-    revision: string;
-    publicado: boolean;
-  }) {
+  private aplicar(r: EditorialR12) {
     if (!r.documento?.hojas?.length || !r.revision)
       throw new Error('Documento inválido');
     this.documento.set(structuredClone(r.documento));
@@ -132,16 +206,253 @@ export class LibrilloR12EditorComponent {
     this.publicado.set(r.publicado);
     this.cambios.set(false);
     this.conflicto.set(false);
+    this.seleccion.set(null);
+    this.problemas.set(incidenciasEditoriales(r.documento, this.anterior));
   }
-  actual() {
-    return this.documento()?.hojas[this.hoja()];
+
+  @HostListener('window:message', ['$event'])
+  recibir(e: MessageEvent) {
+    const m = e.data;
+    const doc = this.documento();
+    if (
+      !this.sesionVigente() ||
+      !doc ||
+      !this.instanciaPrevia ||
+      !this.previa() ||
+      e.origin !== 'null' ||
+      e.source !== this.framePrevia()?.nativeElement.contentWindow ||
+      m?.instance !== this.instanciaPrevia ||
+      this.revisionPrevia !== this.revision()
+    )
+      return;
+    if (m.type === 'r12-navegacion') {
+      if (m.accion === 'volver')
+        void this.router.navigate(['/app/documentacion'], {
+          queryParams: this.parametrosLista,
+        });
+      // No hay contexto PDF en una revisión privada.
+      return;
+    }
+    if (m.type === 'r12-apariencia' && isAppearancePreference(m.preferencia)) {
+      this.appearance.setPreference(m.preferencia);
+      return;
+    }
+    if (m.type !== 'r12-editor' || m.revision !== this.revision()) return;
+    if (posicionValida(doc, m.posicion)) {
+      this.posicion = m.posicion;
+      this.hoja.set(m.posicion.hoja);
+    }
+    if (this.modo() !== 'edicion' || this.ocupado() || this.conflicto()) return;
+    if (m.accion === 'abrir' && objetivoValido(doc, m.objetivo))
+      this.abrir(m.objetivo);
+    else if (
+      m.accion === 'subrayados' &&
+      Number.isSafeInteger(m.hoja) &&
+      m.hoja === this.hoja() &&
+      !this.formulario()
+    )
+      this.listaSub.set(true);
+    else if (m.accion === 'sin-seleccion')
+      this.aviso.set('Selecciona un fragmento de texto dentro de un bloque.');
+    else if (
+      (m.accion === 'seleccion' || m.accion === 'subrayar') &&
+      seleccionValida(doc, m.seleccion)
+    ) {
+      const ref = referenciaSeleccion(doc, m.seleccion);
+      if (!ref) {
+        this.error.set(
+          'Selecciona un literal más amplio: esta aparición no se puede identificar de forma inequívoca.',
+        );
+        return;
+      }
+      this.seleccion.set(m.seleccion);
+      const i = this.eligiendoReferencia();
+      if (i !== null && this.formulario()) {
+        if (m.seleccion.hoja !== this.formulario()!.hoja) {
+          this.error.set(
+            'Selecciona un fragmento de la misma hoja que el elemento editado.',
+          );
+          return;
+        }
+        this.formulario()!.refs[i] = ref;
+        this.eligiendoReferencia.set(null);
+        this.dialogo.set(true);
+        this.marcar();
+      } else if (m.accion === 'subrayar' && !this.formulario()) {
+        this.agregar('sub', m.seleccion.hoja);
+      } else {
+        this.aviso.set(
+          'Fragmento seleccionado. Puedes utilizarlo al editar una referencia.',
+        );
+      }
+    }
+  }
+
+  async cambiarModo(modo: 'edicion' | 'alumno') {
+    if (
+      this.modo() === modo ||
+      this.ocupado() ||
+      this.cambios() ||
+      this.conflicto() ||
+      this.formulario()
+    )
+      return;
+    this.modo.set(modo);
+    this.ocupado.set(true);
+    try {
+      await this.cargarFrame();
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  async cargarFrame() {
+    if (!this.sesionVigente() || this.conflicto()) return;
+    this.cerrarPrevia();
+    try {
+      const html = await firstValueFrom(
+        this.api.previa(this.id).pipe(timeout(15000)),
+      );
+      if (!this.sesionVigente()) return;
+      const revision = new DOMParser()
+        .parseFromString(html, 'text/html')
+        .querySelector('meta[name="tf-librillo-contenido"]')
+        ?.getAttribute('content');
+      if (revision !== this.revision()) {
+        this.conflicto.set(true);
+        this.error.set(
+          'La revisión del borrador ha cambiado. Tus cambios siguen aquí.',
+        );
+        this.cerrarPrevia();
+        return;
+      }
+      const instance = crypto.randomUUID();
+      const config = { origin: location.origin, instance };
+      const page = adaptarSeleccionEditorial(
+        prepararDocumentoEstudio(
+          html,
+          { tipo: 'librillo', documentoId: this.id },
+          {
+            ...config,
+            edition: 'R12',
+            drafts: {},
+            apariencia: aparienciaEstudio(),
+            preview: true,
+            pagina: this.posicion.hoja + 1,
+          },
+        ),
+        {
+          ...config,
+          revision,
+          editar: this.modo() === 'edicion',
+          posicion: this.posicion,
+        },
+      );
+      this.cerrarPrevia();
+      this.instanciaPrevia = instance;
+      this.revisionPrevia = revision;
+      this.url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+      this.previa.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.url));
+    } catch {
+      this.cerrarPrevia();
+      this.error.set(
+        'No se pudo abrir la hoja. Tus cambios guardados permanecen en el servidor.',
+      );
+    }
+  }
+  private cerrarPrevia() {
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = undefined;
+    this.instanciaPrevia = undefined;
+    this.revisionPrevia = undefined;
+    this.previa.set(null);
+  }
+  tituloFormulario(f: Formulario) {
+    return (
+      (f.nuevo ? 'Añadir ' : 'Editar ') +
+      nombres[f.tipo].toLowerCase() +
+      (f.nuevo ? '' : ' ' + (f.indice + 1)) +
+      ' · Hoja ' +
+      (f.hoja + 1)
+    );
+  }
+  abrir(objetivo: ObjetivoEditorial) {
+    if (this.formulario() || this.conflicto() || this.ocupado()) return;
+    const doc = this.documento();
+    if (!doc || !objetivoValido(doc, objetivo)) return;
+    const h = doc.hojas[objetivo.hoja],
+      { tipo, indice } = objetivo;
+    const ejercicio = ['test', 'cards', 'datos'].includes(tipo)
+      ? structuredClone(h[tipo as 'test' | 'cards' | 'datos']![indice])
+      : { ev: [] };
+    const sub = tipo === 'sub' ? h.sub[indice] : undefined;
+    this.formulario.set({
+      ...objetivo,
+      texto: tipo === 'bloques' ? h.bloques[indice][1] : '',
+      ejercicio,
+      refs: sub
+        ? [structuredClone(sub.slice(1) as ReferenciaR12)]
+        : ejercicio.ev,
+      dificultad: sub?.[0] ?? ejercicio.d ?? 2,
+    });
+    this.listaSub.set(false);
+    this.dialogo.set(true);
+    this.error.set('');
+  }
+  agregar(tipo = this.tipoAgregar(), hoja = this.hoja()) {
+    const h = this.documento()?.hojas[hoja];
+    if (!h || this.formulario() || this.conflicto() || this.ocupado()) return;
+    const s = this.seleccion(),
+      ref = s?.hoja === hoja ? referenciaSeleccion(this.documento()!, s) : null;
+    const ev: ReferenciaR12[] = ref ? [ref] : [];
+    const ejercicio: EjercicioR12 =
+      tipo === 'test'
+        ? { q: '', o: ['', '', '', ''], ok: 0, exp: '', trampa: '', d: 2, ev }
+        : tipo === 'cards'
+          ? { f: '', b: '', d: 2, ev }
+          : { q: '', v: '', g: 'c', alt: [], ev };
+    this.formulario.set({
+      hoja,
+      tipo,
+      indice: h[tipo]?.length ?? 0,
+      nuevo: true,
+      texto: '',
+      ejercicio,
+      dificultad: 2,
+      refs: tipo === 'sub' ? [ref ?? ''] : ev,
+    });
+    this.dialogo.set(true);
+    this.marcar();
+  }
+  agregarAlternativa(f: Formulario) {
+    (f.ejercicio.alt ??= []).push('');
+    this.marcar();
   }
   marcar() {
     this.cambios.set(true);
     this.aviso.set('');
+    this.copia.set('');
+  }
+  cancelar() {
+    if (this.ocupado()) return;
+    if (this.cambios() && !window.confirm('¿Descartar esta edición local?'))
+      return;
+    this.formulario.set(null);
+    this.dialogo.set(false);
+    this.eligiendoReferencia.set(null);
+    this.cambios.set(false);
+    if (!this.conflicto()) this.error.set('');
+    this.copia.set('');
+    requestAnimationFrame(() => this.framePrevia()?.nativeElement.focus());
   }
   referencia(ref: ReferenciaR12) {
     return typeof ref === 'string' ? ref : ref[0];
+  }
+  bloqueReferencia(ref: ReferenciaR12) {
+    return Array.isArray(ref) && typeof ref[1] === 'number' ? ref[1] : -1;
+  }
+  ultimaReferencia(ref: ReferenciaR12) {
+    return Array.isArray(ref) && ref[2] === true;
   }
   cambiarReferencia(refs: ReferenciaR12[], i: number, texto: string) {
     const ref = refs[i];
@@ -150,12 +461,6 @@ export class LibrilloR12EditorComponent {
         ? texto
         : ([texto, ...ref.slice(1)] as ReferenciaR12);
     this.marcar();
-  }
-  bloqueReferencia(ref: ReferenciaR12) {
-    return Array.isArray(ref) && typeof ref[1] === 'number' ? ref[1] : -1;
-  }
-  ultimaReferencia(ref: ReferenciaR12) {
-    return Array.isArray(ref) && ref[2] === true;
   }
   ajustarReferencia(
     refs: ReferenciaR12[],
@@ -166,149 +471,152 @@ export class LibrilloR12EditorComponent {
     refs[i] = [this.referencia(refs[i]), bloque, ultima];
     this.marcar();
   }
-  quitarReferencia(refs: ReferenciaR12[], i: number) {
-    refs.splice(i, 1);
-    this.marcar();
-  }
-  agregarReferencia(refs: ReferenciaR12[]) {
-    refs.push('');
-    this.marcar();
-  }
-  comprobar(): string[] {
-    const problemas: string[] = [];
-    for (const [i, h] of (this.documento()?.hojas ?? []).entries()) {
-      const existe = (ref: ReferenciaR12) => {
-        const [txt, bloque] = typeof ref === 'string' ? [ref, undefined] : ref;
-        return (
-          !!txt &&
-          h.bloques.some(
-            (b, n) =>
-              (bloque == null || bloque < 0 || bloque === n) &&
-              b[1].includes(txt),
-          )
-        );
-      };
-      for (const e of [...h.test, ...h.cards, ...(h.datos ?? [])])
-        if (!e.ev.every(existe))
-          problemas.push(
-            `Hoja ${i + 1}: hay un fragmento que no aparece en su texto.`,
-          );
-      if (h.sub.some((s) => !existe(s.slice(1) as ReferenciaR12)))
-        problemas.push(
-          `Hoja ${i + 1}: hay un subrayado que no aparece en su texto.`,
-        );
-      if (
-        h.test.some(
-          (q) =>
-            !q.o?.length ||
-            !Number.isInteger(q.ok) ||
-            q.ok! < 0 ||
-            q.ok! >= q.o.length,
-        )
-      )
-        problemas.push(`Hoja ${i + 1}: revisa la respuesta correcta.`);
+  usarSeleccion(i: number) {
+    const f = this.formulario(),
+      s = this.seleccion(),
+      doc = this.documento();
+    if (!f || !doc || this.conflicto()) return;
+    if (s && s.hoja === f.hoja) {
+      const ref = referenciaSeleccion(doc, s);
+      if (ref) {
+        f.refs[i] = ref;
+        this.marcar();
+        return;
+      }
     }
-    return [...new Set(problemas)];
+    this.seleccionarReferencia(i);
+  }
+  seleccionarReferencia(i: number) {
+    this.eligiendoReferencia.set(i);
+    this.dialogo.set(false);
+  }
+  volverFormulario() {
+    this.eligiendoReferencia.set(null);
+    this.dialogo.set(true);
+  }
+  referenciaIncorrecta(f: Formulario, i: number) {
+    const h = this.documento()?.hojas[f.hoja];
+    if (!h) return true;
+    const ref = f.refs[i],
+      txt = this.referencia(ref),
+      b = this.bloqueReferencia(ref);
+    return (
+      !txt ||
+      !h.bloques.some(
+        (bloque, j) => (b < 0 || j === b) && bloque[1].includes(txt),
+      )
+    );
+  }
+  private documentoLocal(): DocumentoR12 | null {
+    const origen = this.documento();
+    if (!origen) return null;
+    const doc = structuredClone(origen),
+      f = this.formulario();
+    if (!f) return doc;
+    const h = doc.hojas[f.hoja];
+    if (f.tipo === 'bloques') h.bloques[f.indice][1] = f.texto;
+    else if (f.tipo === 'sub') {
+      const ref = f.refs[0] ?? '';
+      h.sub[f.indice] = [
+        f.dificultad,
+        ...(Array.isArray(ref) ? ref : [ref]),
+      ] as (typeof h.sub)[number];
+    } else {
+      const e = structuredClone(f.ejercicio);
+      e.ev = structuredClone(f.refs);
+      if (f.tipo !== 'datos') e.d = f.dificultad;
+      (h[f.tipo] ??= [])[f.indice] = e;
+    }
+    return doc;
   }
   verificar() {
-    const errores = this.comprobar();
-    this.error.set(errores.join(' '));
-    this.aviso.set(errores.length ? '' : 'Comprobación correcta.');
-    return !errores.length;
+    const doc = this.documentoLocal();
+    if (!doc) return false;
+    const problemas = incidenciasEditoriales(doc, this.anterior);
+    this.problemas.set(problemas);
+    this.aviso.set(problemas.length ? '' : 'Comprobación correcta.');
+    this.error.set(
+      problemas.length
+        ? 'Hay referencias o respuestas que necesitan revisión.'
+        : '',
+    );
+    return !problemas.length;
+  }
+  copiar() {
+    const doc = this.documentoLocal();
+    if (!doc) return;
+    this.copia.set(JSON.stringify(doc, null, 2));
   }
   async guardar(accion: 'borrador' | 'publicar') {
-    const doc = this.documento();
-    if (
-      !doc ||
-      this.ocupado() ||
-      this.conflicto() ||
-      !this.auth.isSessionCurrent(this.sesion) ||
-      (accion === 'publicar' && !this.verificar())
-    )
+    const doc = this.documentoLocal();
+    if (!doc || this.ocupado() || this.conflicto() || !this.sesionVigente())
       return;
+    if (accion === 'publicar' && (this.formulario() || !this.verificar()))
+      return;
+    // El borrador puede contener referencias afectadas para repararlas después,
+    // pero la API exige una estructura válida y literales no vacíos.
+    if (this.formulario()?.refs.some((r) => !this.referencia(r))) {
+      this.error.set(
+        'Completa o retira los fragmentos vacíos antes de guardar.',
+      );
+      return;
+    }
     this.ocupado.set(true);
     this.error.set('');
     try {
       const respuesta = await firstValueFrom(
         this.api
-          .guardar(this.id, structuredClone(doc), this.revision(), accion)
+          .guardar(this.id, doc, this.revision(), accion)
           .pipe(timeout(15000)),
       );
-      if (!this.auth.isSessionCurrent(this.sesion)) return;
+      if (!this.sesionVigente()) return;
+      if (accion === 'publicar')
+        this.anterior = structuredClone(respuesta.documento);
       this.aplicar(respuesta);
+      this.formulario.set(null);
+      this.dialogo.set(false);
+      this.eligiendoReferencia.set(null);
+      this.copia.set('');
       this.aviso.set(
         accion === 'publicar' ? 'Cambios publicados.' : 'Borrador guardado.',
       );
+      await this.cargarFrame();
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 409) {
         this.conflicto.set(true);
         this.error.set(
           'Otra persona ha cambiado esta edición. Tus cambios siguen aquí; cópialos antes de recargar.',
         );
-      } else
+      } else {
+        const enlaces =
+          e instanceof HttpErrorResponse ? e.error?.enlaces : null;
+        if (Array.isArray(enlaces)) {
+          const incidencias: IncidenciaEditorial[] = enlaces.flatMap(
+            (ruta: unknown) => {
+              if (typeof ruta !== 'string') return [];
+              const m =
+                /^hojas\.(\d+)\.(test|cards|datos|sub|bloques)\.(\d+)/.exec(
+                  ruta,
+                );
+              if (!m) return [];
+              const o = {
+                hoja: Number(m[1]),
+                tipo: m[2] as TipoEditorial,
+                indice: Number(m[3]),
+              };
+              return objetivoValido(doc, o)
+                ? [{ ...o, mensaje: 'Referencia afectada: ' + ruta }]
+                : [];
+            },
+          );
+          this.problemas.set(incidencias);
+        }
         this.error.set(
           'No se pudieron guardar los cambios. Revisa las referencias y vuelve a intentarlo.',
         );
-    } finally {
-      this.ocupado.set(false);
-    }
-  }
-  async abrirPrevia() {
-    if (this.cambios()) {
-      this.error.set('Guarda el borrador antes de abrir la vista previa.');
-      return;
-    }
-    if (
-      this.ocupado() ||
-      this.conflicto() ||
-      !this.auth.isSessionCurrent(this.sesion)
-    )
-      return;
-    this.ocupado.set(true);
-    this.error.set('');
-    try {
-      const html = await firstValueFrom(
-        this.api.previa(this.id).pipe(timeout(15000)),
-      );
-      if (!this.auth.isSessionCurrent(this.sesion)) return;
-      const revision = new DOMParser()
-        .parseFromString(html, 'text/html')
-        .querySelector('meta[name="tf-librillo-contenido"]')
-        ?.getAttribute('content');
-      if (revision !== this.revision()) {
-        this.conflicto.set(true);
-        this.error.set(
-          'La revisión del borrador ha cambiado. Tus cambios siguen aquí.',
-        );
-        return;
       }
-      const instancia = crypto.randomUUID();
-      const page = prepararDocumentoEstudio(
-        html,
-        { tipo: 'librillo', documentoId: this.id },
-        {
-          origin: location.origin,
-          instance: instancia,
-          edition: 'R12',
-          drafts: {},
-          apariencia: aparienciaEstudio(),
-          preview: true,
-        },
-      );
-      this.cerrarPrevia();
-      this.instanciaPrevia = instancia;
-      this.url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
-      this.previa.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.url));
-    } catch {
-      this.error.set('No se pudo abrir la vista previa.');
     } finally {
       this.ocupado.set(false);
     }
-  }
-  cerrarPrevia() {
-    if (this.url) URL.revokeObjectURL(this.url);
-    this.url = undefined;
-    this.instanciaPrevia = undefined;
-    this.previa.set(null);
   }
 }
