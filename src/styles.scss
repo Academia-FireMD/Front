@@ -33,38 +33,62 @@ body.aula-inmersiva-activa .layout-content {
   }
 }
 
-// El lector ocupa el espacio disponible, respetando la franja del campus.
+// Al regresar del lector, la biblioteca restaura el foco y el scroll sobre
+// su tamaño definitivo (evita truncar el scroll mientras vuelve la cabecera).
 app-layout
-  .layout-content:has(
-    app-estudio-workspace:is(.visor-r12, .librillo-r12-integrado),
-    .contenido-librillo.lector-comun
-  ) {
-  // El motor calcula la hoja al abrir. Una transición desde ancho cero
-  // puede guardar como progreso una hoja que el alumno no ha leído.
+  > .grid
+  > .layout-content:has(app-previa-librillos .biblioteca-documentos) {
   transition: none;
-  width: auto !important;
-  min-width: 0;
-  flex: 1 1 0;
-  padding: 0;
 }
 
-// El lanzador deja libres las pestañas del lector en pantallas estrechas.
-@media (max-width: 1069px) {
-  body:has(
-      app-estudio-workspace:is(.visor-r12, .librillo-r12-integrado),
-      .contenido-librillo.lector-comun
+// La navegación del campus cede el área al librillo mientras esté abierto.
+// El selector depende del lector montado, de modo que al volver se recupera
+// el layout habitual, incluido el estado del menú anterior.
+body:has(
+  app-layout
+    > .grid
+    > .layout-content
+    :is(
+      app-estudio-workspace.visor-r12,
+      app-estudio-workspace.librillo-r12-integrado,
+      .contenido-librillo.lector-comun,
+      .editor-librillo-r12
     )
-    :is(#ai-widget-btn, app-ai-assistant-widget .ai-pw-bubble) {
-    bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)) !important;
+) {
+  margin: 0;
+  overflow: hidden;
 
-    // En móvil el campus ya reserva una barra arriba para la navegación.
-    @media (max-width: 575.98px) {
-      top: 0 !important;
-      right: 0.75rem !important;
-      bottom: auto !important;
-      width: 44px !important;
-      height: 44px !important;
+  app-layout > .grid {
+    width: 100%;
+    height: 100dvh !important;
+    margin: 0;
+    flex-wrap: nowrap;
+
+    > .bar,
+    > .lateral-bar {
+      display: none !important;
     }
+
+    > .layout-content {
+      width: 100% !important;
+      height: 100% !important;
+      align-self: stretch;
+      min-width: 0;
+      flex: 1 1 0;
+      padding: 0;
+      transition: none;
+      overflow: hidden;
+    }
+  }
+
+  // El asistente flotante no debe cubrir el texto ni la práctica.
+  :is(
+    #ai-widget-btn,
+    #ai-widget-panel,
+    #ai-widget-backdrop,
+    app-ai-assistant-widget
+  ) {
+    display: none !important;
   }
 }
 

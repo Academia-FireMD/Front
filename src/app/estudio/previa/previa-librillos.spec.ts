@@ -119,6 +119,11 @@ describe('Retorno de la edición interactiva R07', () => {
   });
 });
 
+jest.mock('../fuentes-r12/fuentes.frame', () => ({
+  __esModule: true,
+  default: '@font-face { font-family: Open Sans; }',
+}));
+
 jest.mock('./previa-librillos-pdf.component', () => {
   const { Component, Input } = jest.requireActual('@angular/core');
 
@@ -139,7 +144,8 @@ jest.mock('./previa-librillos-pdf.component', () => {
 });
 
 jest.mock('../estudio-workspace.component', () => {
-  const { Component, Input } = jest.requireActual('@angular/core');
+  const { Component, Input, Output, EventEmitter } =
+    jest.requireActual('@angular/core');
   @Component({
     selector: 'app-estudio-workspace',
     standalone: true,
@@ -149,6 +155,9 @@ jest.mock('../estudio-workspace.component', () => {
     @Input() documentoIntegrado!: number;
     @Input() previaAdmin = false;
     @Input() tituloIntegrado?: string;
+    @Input() pdfOriginalDisponible = false;
+    @Output() navegacionR12 = new EventEmitter();
+    readonly url = () => null;
     readonly guardarAntesDeSalir = jest.fn(async () => undefined);
   }
   return { EstudioWorkspaceComponent: WorkspacePrueba };

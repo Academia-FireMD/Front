@@ -180,7 +180,7 @@ export class LibrilloEditorComponent {
     this.fallo.set('');
     try {
       const { data } = await this.pedir(
-        this.documentos.getDocumentosPublicos$({
+        this.documentos.getDocumentosAdministracion$({
           take: 1,
           skip: 0,
           searchTerm: '',

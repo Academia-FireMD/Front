@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   HostListener,
   inject,
@@ -18,10 +19,11 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputTextareaModule } from 'primeng/inputtextarea';
-import { aparienciaEstudio } from '../estudio/estudio-tema';
+import { aparienciaEstudio, logoR12Estudio } from '../estudio/estudio-tema';
 import { prepararDocumentoEstudio } from '../estudio/estudio-documento';
 import { AuthService } from '../services/auth.service';
 import { AppearanceService } from '../services/appearance.service';
+import { AppConfigService } from '../services/app-config.service';
 import { isAppearancePreference } from '../shared/models/appearance.model';
 import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
@@ -83,6 +85,7 @@ export class LibrilloR12EditorComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly appearance = inject(AppearanceService);
+  private readonly configCampus = inject(AppConfigService);
   private readonly sesion = this.auth.sessionSnapshot();
   readonly id = Number(this.route.snapshot.paramMap.get('documentoId'));
   readonly parametrosLista = parametrosListaDocumentacion(
@@ -124,13 +127,17 @@ export class LibrilloR12EditorComponent {
       {
         instance: this.instanciaPrevia,
         type: 'appearance',
-        apariencia: aparienciaEstudio(),
+        apariencia: aparienciaEstudio(this.appearance.preference()),
       },
       '*',
     );
   }
 
   constructor() {
+    effect(() => {
+      this.appearance.preference();
+      this.actualizarAparienciaPrevia();
+    });
     this.destroy.onDestroy(() => {
       this.destruido = true;
       this.cerrarPrevia();
@@ -326,6 +333,10 @@ export class LibrilloR12EditorComponent {
         this.cerrarPrevia();
         return;
       }
+      const logoR12 = await logoR12Estudio(
+        this.configCampus.appConfig().logoUrl,
+      );
+      if (!this.sesionVigente() || revision !== this.revision()) return;
       const instance = crypto.randomUUID();
       const config = { origin: location.origin, instance };
       const page = adaptarSeleccionEditorial(
@@ -336,8 +347,9 @@ export class LibrilloR12EditorComponent {
             ...config,
             edition: 'R12',
             drafts: {},
-            apariencia: aparienciaEstudio(),
+            apariencia: aparienciaEstudio(this.appearance.preference()),
             preview: true,
+            logoR12,
             pagina: this.posicion.hoja + 1,
           },
         ),

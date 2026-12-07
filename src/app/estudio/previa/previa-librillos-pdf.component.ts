@@ -407,7 +407,10 @@ export class PreviaLibrillosPdfComponent implements AfterViewInit {
       const [{ archivo, revision }, libreria] = await Promise.all([
         firstValueFrom(
           this.documentos
-            .descargarConRevision$(documento.id, this.previaAdmin())
+            .descargarConRevision$(
+              documento.id,
+              this.previaAdmin() || this.editor(),
+            )
             .pipe(timeout(30000), takeUntilDestroyed(this.destruir)),
         ),
         import('pdfjs-dist/legacy/build/pdf.mjs') as Promise<

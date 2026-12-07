@@ -193,18 +193,25 @@ export function adaptarSeleccionEditorial(
   let timer;
   const informar = () => enviar('posicion', {posicion:posicion()});
   sc.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(informar, 70); }, {passive:true});
-  const restaurar = () => { goHoja(cfg.posicion.hoja, false); if (sc.clientHeight) { navJump(SH[S.hoja].sec.offsetTop + cfg.posicion.desplazamiento); navAnchor(); } informar(); };
-  requestAnimationFrame(() => requestAnimationFrame(restaurar));
+  // El motor ya ha renderizado las hojas y registrado su ancla de lectura.
+  // Restauramos antes de que un usuario pueda elegir otra hoja.
+  const restaurar = () => {
+    goHoja(cfg.posicion.hoja, false);
+    if (sc.clientHeight) {
+      navJump(SH[S.hoja].sec.offsetTop + cfg.posicion.desplazamiento); navAnchor();
+    }
+    informar();
+  };
   const observar = new MutationObserver(() => { informar(); if (cfg.editar) montar(); });
   observar.observe($('#hojaSel'), {childList:true});
-  if (!cfg.editar) return;
+  if (!cfg.editar) { restaurar(); return; }
   document.documentElement.classList.add('r12-editorial');
   const estilo = document.createElement('style');
   estilo.textContent = '.r12-editorial #selbar{display:none!important}.r12-editorial .editorial-btn{font:inherit;font-size:12px;line-height:1.2;min-height:32px;color:var(--campus-acento,currentColor);background:transparent;border:1px solid currentColor;border-radius:6px;padding:4px 8px;cursor:pointer}.r12-editorial .editorial-tools{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.r12-editorial .editorial-activo{outline:1px dashed var(--campus-acento,currentColor);outline-offset:3px}.r12-editorial .blk{user-select:text;-webkit-user-select:text}.r12-editorial .qmeta{flex-wrap:wrap}.r12-editorial .drw{align-items:center}';
   document.head.append(estilo);
   let bloque = 0, hojaBloque = S.hoja, sel = null;
   function boton(label, fn) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'editorial-btn'; b.textContent = label;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'editorial-btn'; b.textContent = label; b.setAttribute('aria-label', label.replace(/^✎ /, ''));
     b.addEventListener('pointerdown', e => { if (sel) e.preventDefault(); });
     b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b;
   }
@@ -265,7 +272,7 @@ export function adaptarSeleccionEditorial(
     sel = a >= 0 && b > a ? {hoja:hojaBloque,bloque,inicio:a,fin:b} : null;
   });
   for (const id of ['#ab-t','#ab-c','#ab-d','#tools']) observar.observe($(id), {childList:true});
-  montar();
+  montar(); restaurar();
 })(${datos});
 };`,
   );

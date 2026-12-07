@@ -102,15 +102,21 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await expect(comun).toBeVisible();
   const href = await comun.getAttribute('href');
   const acciones = comun.locator('..');
-  await expect(acciones.getByRole('button', { name: /^Abrir PDF/ })).toHaveCount(0);
   await expect(
-    acciones.getByRole('button', { name: 'Descargar' }),
+    acciones.getByRole('button', { name: /^Abrir PDF/ }),
   ).toHaveCount(0);
+  await expect(acciones.getByRole('button', { name: 'Descargar' })).toHaveCount(
+    0,
+  );
   await comun.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
   await visor(page).locator('#hojaSel').selectOption('1');
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
-  await expect(page.getByText(/Hoja 2 de 19 · \d+ de \d+ preguntas contestadas/)).toBeVisible();
+  await expect(page.locator('.lateral-bar')).toBeHidden();
+  await visor(page).locator('#homeBtn').click();
+  await expect(page.locator('.lateral-bar')).toBeVisible();
+  await expect(
+    page.getByText(/Hoja 2 de 19 · \d+ de \d+ preguntas contestadas/),
+  ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Documento común' }),
   ).toBeVisible();
@@ -126,7 +132,9 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   ).toHaveAttribute('href', href!);
   await page.getByRole('link', { name: 'Documento común' }).click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await expect(page.locator('.lateral-bar')).toBeHidden();
+  await visor(page).locator('#homeBtn').click();
+  await expect(page.locator('.lateral-bar')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Ayuntamiento de Valencia' }),
   ).toBeVisible();
@@ -210,24 +218,51 @@ test('una oposición presenta sus documentos específicos y comunes en una sola 
 });
 
 for (const width of [390, 1180]) {
-  test(`Temario devuelve al documento R12 con filtro y también desde URL directa a ${width}px`, async ({ context }) => {
+  test(`Temario devuelve al documento R12 con filtro y también desde URL directa a ${width}px`, async ({
+    context,
+  }) => {
     const backend = servidorEstudio();
     backend.opciones.dinamica = 'R12';
     const page = await backend.preparar(context);
     await page.setViewportSize({ width, height: 820 });
-    await page.route('**/documentos/tree', route => route.fulfill({ json: [{
-      id: 16, nombre: 'Normativa', temas: [{ id: backend.TEMA, numero: 4, descripcion: 'Estatutos de prueba', documentos: [{
-        id: backend.DOC, identificador: 'Documento R12', isDownloadable: false, librillo: { edicion: 'R12', titulo: 'Estatutos' },
-      }] }],
-    }] }));
+    await page.route('**/documentos/tree', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 16,
+            nombre: 'Normativa',
+            temas: [
+              {
+                id: backend.TEMA,
+                numero: 4,
+                descripcion: 'Estatutos de prueba',
+                documentos: [
+                  {
+                    id: backend.DOC,
+                    identificador: 'Documento R12',
+                    isDownloadable: false,
+                    librillo: { edicion: 'R12', titulo: 'Estatutos' },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
     const menuTemario = async () => {
-      if (width === 390) await page.getByRole('button', { name: 'Abrir menú del campus' }).click();
-      await page.getByRole('link', { name: 'Temario', exact: true }).click();
+      await expect(
+        page.locator('app-layout > .grid > .lateral-bar'),
+      ).toBeHidden();
+      await visor(page).locator('#homeBtn').click();
     };
     await page.goto('/app/librillos?vista=documentos');
     const buscar = page.getByRole('searchbox', { name: 'Buscar documentos' });
     await buscar.fill('Documento R12');
-    const enlace = page.getByRole('link', { name: 'Documento R12', exact: true });
+    const enlace = page.getByRole('link', {
+      name: 'Documento R12',
+      exact: true,
+    });
     await enlace.click();
     await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
     await menuTemario();
@@ -243,7 +278,10 @@ for (const width of [390, 1180]) {
     const modulo = page.getByRole('button', { name: 'Normativa', exact: true });
     await expect(modulo).toHaveAttribute('aria-expanded', 'false');
     await modulo.click();
-    const tema = page.getByRole('button', { name: '4 · Estatutos de prueba', exact: true });
+    const tema = page.getByRole('button', {
+      name: '4 · Estatutos de prueba',
+      exact: true,
+    });
     await expect(tema).toHaveAttribute('aria-expanded', 'false');
     await tema.click();
     await enlace.click();
@@ -252,10 +290,16 @@ for (const width of [390, 1180]) {
     await expect(modulo).toHaveAttribute('aria-expanded', 'true');
     await expect(tema).toHaveAttribute('aria-expanded', 'true');
     await expect(enlace).toBeFocused();
-    await page.goto(`/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`);
+    await page.goto(
+      `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`,
+    );
     await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
     await menuTemario();
-    await expect(page.getByRole('link', { name: 'Documento R12', exact: true })).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Normativa', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page.getByRole('link', { name: 'Documento R12', exact: true }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Normativa', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true');
   });
 }

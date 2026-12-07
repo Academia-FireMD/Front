@@ -137,7 +137,7 @@
       </button>
     </div>
   }
-  @if (!esBiblioteca() && lectorR12Activo()) {
+  @if (!esBiblioteca() && lectorR12Activo() && !visorR12()?.url()) {
     <details class="salida-r12">
       <summary
         aria-label="Opciones de navegación del librillo"
@@ -179,7 +179,7 @@
         }
       </div>
     </details>
-  } @else if (!esBiblioteca() && previaAdmin()) {
+  } @else if (!esBiblioteca() && previaAdmin() && !lectorR12Activo()) {
     <span class="indicador-previa-admin">Vista previa administrativa</span>
   }
 </header>
@@ -463,6 +463,8 @@
             [documentoIntegrado]="documentoR12.id"
             [previaAdmin]="previaAdmin()"
             [tituloIntegrado]="documentoR12.librillo?.titulo"
+            [pdfOriginalDisponible]="pdfOriginalDisponible()"
+            (navegacionR12)="navegarDesdeR12($event)"
           />
         } @else {
           @if (!practicaDisponible() && parametrosPractica(); as parametros) {

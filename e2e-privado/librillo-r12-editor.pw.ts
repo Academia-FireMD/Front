@@ -294,6 +294,7 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await expect(previa.locator('#hojaSel option')).toHaveCount(19);
     await expect(previa.locator('.editorial-btn')).toHaveCount(0);
     await previa.locator('#hojaSel').selectOption('1');
+    await expect(previa.locator('#hojaSel')).toHaveValue('1');
     await previa.locator('#hojaSel').focus();
     await admin.emulateMedia({ colorScheme: 'dark' });
     await expect(previa.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -366,7 +367,9 @@ test('el editor guarda y publica sin exponer el borrador al alumno', async ({
     await dialogo.getByRole('button', { name: 'Cancelar' }).click();
     await admin.getByRole('link', { name: 'Volver a Documentación' }).click();
     await expect(admin).toHaveURL(/\/app\/documentacion(?:\?|$)/);
-    await expect(admin.locator('app-layout .lateral-bar').first()).toBeVisible();
+    await expect(
+      admin.locator('app-layout .lateral-bar').first(),
+    ).toBeVisible();
     expect(peticionesPrivadas).toEqual([]);
   } finally {
     await adminContext.close();

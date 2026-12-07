@@ -104,7 +104,8 @@ async function prepararAdmin(
       body: documentoPdf(),
     });
   });
-  await page.route('**/documentos/' + idDoc + '/download', (route) => {
+  await page.route('**/documentos/' + idDoc + '/previa-pdf', (route) => {
+    expect(route.request().method()).toBe('GET');
     acciones.pdf++;
     return route.fulfill({
       contentType: 'application/pdf',
@@ -243,9 +244,11 @@ test.describe('Documentación y Temario integrados', () => {
       ).toBeVisible();
       await page.goto(rutaTemario + '?tema=' + temaId + '&vista=documentos');
       await expect(page).toHaveURL(rutaAdmin + '?temaId=' + temaId);
-      await expect.poll(() => consultas.at(-1)?.where).toMatchObject({
-        temaId: { in: [temaId] },
-      });
+      await expect
+        .poll(() => consultas.at(-1)?.where)
+        .toMatchObject({
+          temaId: { in: [temaId] },
+        });
     });
   }
 

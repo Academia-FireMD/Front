@@ -77,7 +77,7 @@ describe('Vista previa en el editor del Librillo', () => {
           provide: DocumentosService,
           useValue: {
             descargarConRevision$,
-            getDocumentosPublicos$: () =>
+            getDocumentosAdministracion$: () =>
               of({
                 data: [
                   {

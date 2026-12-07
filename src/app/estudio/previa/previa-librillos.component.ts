@@ -1,4 +1,5 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import fuentesR12 from '../fuentes-r12/fuentes.frame';
 import { EstudioWorkspaceComponent } from '../estudio-workspace.component';
 import { Tema } from '../../shared/models/pregunta.model';
 import { leerResumenesR12, ResumenR12 } from '../estudio-resumen-r12';
@@ -110,6 +111,7 @@ const cargando = { estado: 'cargando', datos: [] as never[] } as const;
 })
 export class PreviaLibrillosComponent {
   private readonly location = inject(Location);
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
@@ -127,7 +129,7 @@ export class PreviaLibrillosComponent {
   readonly salidaPendiente = signal<string | null>(null);
   private opcionesSalidaPendiente?: NavigationBehaviorOptions;
   private readonly visorPdf = viewChild(PreviaLibrillosPdfComponent);
-  private readonly visorR12 = viewChild(EstudioWorkspaceComponent);
+  protected readonly visorR12 = viewChild(EstudioWorkspaceComponent);
   readonly panelPractica = viewChild(LibrilloPracticaComponent);
   private readonly botonRegreso =
     viewChild<ElementRef<HTMLButtonElement>>('botonRegreso');
@@ -401,6 +403,15 @@ export class PreviaLibrillosComponent {
   readonly resumenesR12 = signal<Record<number, ResumenR12>>({});
 
   constructor() {
+    // Los PDF convencionales comparten las fuentes locales del lector R12.
+    // Solo están registradas en el documento mientras se utiliza este visor.
+    effect((onCleanup) => {
+      if (this.esBiblioteca() || !this.lectorPdfActivo()) return;
+      const estilo = this.document.createElement('style');
+      estilo.textContent = fuentesR12;
+      this.document.head.append(estilo);
+      onCleanup(() => estilo.remove());
+    });
     effect(
       (onCleanup) => {
         const biblioteca = this.biblioteca();
@@ -633,6 +644,18 @@ export class PreviaLibrillosComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  navegarDesdeR12(accion: 'volver' | 'pdf') {
+    if (!this.lectorR12Activo()) return;
+    if (accion === 'volver') return this.volverABiblioteca();
+    if (accion !== 'pdf' || !this.pdfOriginalDisponible()) return;
+    return this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParamsHandling: 'merge',
+      queryParams: { vista: 'pdf', pagina: null, referencia: null },
+      state: this.estadoRetornoBiblioteca(),
+    });
   }
 
   volverABiblioteca() {

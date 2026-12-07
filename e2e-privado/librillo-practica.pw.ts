@@ -1213,34 +1213,8 @@ for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
       expect(destino.searchParams.get('skip')).toBe('10');
       expect(destino.searchParams.has('pagina')).toBe(false);
       expect(destino.searchParams.has('referencia')).toBe(false);
-      await page.route('**/documentos/publicos', (route) =>
-        route.fulfill({
-          json: {
-            data: [
-              {
-                id: doc,
-                identificador: 'Mapa académico',
-                fileName: 'mapa.pdf',
-                url: 'fixture',
-                temaId: tema,
-              },
-            ],
-            pagination: { count: 1 },
-          },
-        }),
-      );
-      // El editor existente usa su propia descarga autorizada; la previa no.
+      // La vista administrativa y su editor comparten la misma descarga sin progreso.
       expect(pedidos.filter((p) => /\/download$/.test(p.path))).toEqual([]);
-      await page.route('**/documentos/' + doc + '/download', (route) =>
-        route.fulfill({
-          contentType: 'application/pdf',
-          headers: {
-            'X-Librillo-Revision': revision,
-            'Access-Control-Expose-Headers': 'X-Librillo-Revision',
-          },
-          body: documentoPdf(),
-        }),
-      );
       await editar.click();
       await expect(
         page.getByRole('heading', { name: 'Editar referencias del Librillo' }),
@@ -1248,6 +1222,7 @@ for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
       await expect(
         page.locator('app-librillo-editor .hoja-pdf canvas'),
       ).toBeVisible();
+      expect(pedidos.filter((p) => /\/download$/.test(p.path))).toEqual([]);
       const volver = page.getByRole('link', {
         name: 'Documentación',
         exact: true,
