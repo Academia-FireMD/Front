@@ -82,7 +82,11 @@
   </header>
 }
 @if (avisoLegacy()) {
-  <p class="visor-aviso" role="status">
+  <p
+    [class.visor-aviso]="!activeR12()"
+    [class.p-sr-only]="activeR12()"
+    role="status"
+  >
     Motor común no disponible; se ha abierto la edición anterior compatible.
   </p>
 }
