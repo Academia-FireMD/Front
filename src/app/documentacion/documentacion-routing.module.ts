@@ -1,6 +1,11 @@
-import { NgModule } from '@angular/core';
-import { elegirEditorLibrillo } from './librillo-material-editor.service';
-import { CanDeactivateFn, RouterModule, Routes } from '@angular/router';
+import { inject, NgModule } from '@angular/core';
+import {
+  CanDeactivateFn,
+  RedirectFunction,
+  Router,
+  RouterModule,
+  Routes,
+} from '@angular/router';
 import { roleGuard } from '../guards/auth/role.guard';
 import { SubscriptionGuard } from '../guards/subscription.guard';
 import { SuscripcionTipo } from '../shared/models/subscription.model';
@@ -11,12 +16,7 @@ import { ReleaseManagementComponent } from './release-management/release-managem
 import { environment } from '../../environments/environment';
 import { RUTA_PREVIA_LIBRILLOS } from '../estudio/previa/previa-librillos';
 import { documentacionAlumnoGuard } from '../estudio/previa/previa-librillos.guard';
-import type { LibrilloEditorComponent } from './librillo-editor.component';
 import type { EstudioWorkspaceComponent } from '../estudio/estudio-workspace.component';
-
-const confirmarSalidaEditor: CanDeactivateFn<LibrilloEditorComponent> = (
-  editor,
-) => editor.confirmarSalida();
 
 const guardarSalidaEdicion: CanDeactivateFn<EstudioWorkspaceComponent> = async (
   visor,
@@ -45,29 +45,27 @@ const rutasPrevia: Routes = environment.librillosMenu
     ]
   : [];
 
+const editorCanonico: RedirectFunction = ({ params, queryParams }) => {
+  const { legacy, ...resto } = queryParams;
+  return inject(Router).createUrlTree(
+    ['/app/documentacion/librillo/editor', params['documentoId']],
+    { queryParams: resto },
+  );
+};
 const routes: Routes = [
   ...rutasPrevia,
   {
     path: 'librillo/editor-r12/:documentoId',
-    title: 'Editar Librillo R12',
-    canActivate: [roleGuard, moduloGuard],
-    canDeactivate: [
-      (
-        editor: import('./librillo-r12-editor.component').LibrilloR12EditorComponent,
-      ) => editor.confirmarSalida(),
-    ],
-    data: {
-      expectedRole: 'ADMIN',
-      modulo: ModuloApp.DOCUMENTACION,
-      requiereFlag: true,
-    },
-    loadComponent: () =>
-      import('./librillo-r12-editor.component').then(
-        (m) => m.LibrilloR12EditorComponent,
-      ),
+    redirectTo: editorCanonico,
+    pathMatch: 'full',
   },
   {
     path: 'librillo/editor-comun/:documentoId',
+    redirectTo: editorCanonico,
+    pathMatch: 'full',
+  },
+  {
+    path: 'librillo/editor/:documentoId',
     title: 'Editar Librillo',
     canActivate: [roleGuard, moduloGuard],
     canDeactivate: [
@@ -77,7 +75,7 @@ const routes: Routes = [
     ],
     data: {
       expectedRole: 'ADMIN',
-      modulo: ModuloApp.LIBRILLO_PDF_INTERACTIVO,
+      modulo: ModuloApp.DOCUMENTACION,
       requiereFlag: true,
     },
     loadComponent: () =>
@@ -86,18 +84,17 @@ const routes: Routes = [
       ),
   },
   {
-    path: 'librillo/editor/:documentoId',
-    title: 'Editar referencias del Librillo',
-    canActivate: [roleGuard, moduloGuard, elegirEditorLibrillo],
-    canDeactivate: [confirmarSalidaEditor],
+    path: 'librillo/aprobacion/:documentoId/:aprobacionId',
+    title: 'Revisar publicación del Librillo',
+    canActivate: [roleGuard, moduloGuard],
     data: {
       expectedRole: 'ADMIN',
-      modulo: ModuloApp.LIBRILLO_PDF_INTERACTIVO,
+      modulo: ModuloApp.DOCUMENTACION,
       requiereFlag: true,
     },
     loadComponent: () =>
-      import('./librillo-editor.component').then(
-        (m) => m.LibrilloEditorComponent,
+      import('./librillo-aprobacion.component').then(
+        (m) => m.LibrilloAprobacionComponent,
       ),
   },
   {

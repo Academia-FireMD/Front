@@ -367,8 +367,7 @@ export class PreviaLibrillosComponent {
     () =>
       this.librillosActivos() &&
       this.seleccion().documento?.librillo?.edicion === 'R12' &&
-      !this.params().has('referencia') &&
-      !['pdf', 'pdf-clasico'].includes(this.params().get('vista') ?? ''),
+      !this.pdfOriginalDisponible(),
   );
   readonly pdfOriginalDisponible = computed(() => {
     const { documento } = this.seleccion();
@@ -397,23 +396,11 @@ export class PreviaLibrillosComponent {
   });
   readonly accionesMotor = computed<AccionDocumentoR12[]>(() => {
     const acciones: AccionDocumentoR12[] = [];
-    const documento = this.seleccion().documento;
-    if (this.lectorPdfMotorActivo()) {
-      if (documento?.librillo?.edicion === 'R12') acciones.push('r12');
-      else if (documento?.librillo && !this.previaAdmin())
-        acciones.push('edicion');
-      if (this.previaAdmin()) acciones.push('editor');
-    }
+
     if (this.bancoTema()) {
       if (this.testActivo()) acciones.push('banco-test');
       if (this.flashcardsActivas()) acciones.push('banco-tarjetas');
     }
-    if (
-      acciones.length &&
-      this.lectorR12Activo() &&
-      this.pdfOriginalDisponible()
-    )
-      acciones.unshift('pdf');
     return acciones;
   });
   readonly lectorPdfActivo = computed(
@@ -441,9 +428,11 @@ export class PreviaLibrillosComponent {
   readonly puedeEditarReferencias = computed(
     () =>
       this.previaAdmin() &&
-      this.lectorPdfActivo() &&
-      this.librillosActivos() &&
-      this.config.isModuloHabilitado(ModuloApp.LIBRILLO_PDF_INTERACTIVO),
+      !!this.seleccion().documento &&
+      (this.lectorR12Activo() ||
+        (this.pdfOriginalDisponible() &&
+          this.librillosActivos() &&
+          this.pdfInteractivo())),
   );
 
   readonly resumenesR12 = signal<Record<number, ResumenR12>>({});
@@ -551,8 +540,7 @@ export class PreviaLibrillosComponent {
         queryParams: {
           tema: recurso.tema.id,
           doc: id,
-          vista:
-            recurso.documento.librillo?.edicion === 'R12' ? 'pdf' : 'librillo',
+          vista: 'librillo',
           pagina: null,
           referencia: null,
         },
@@ -572,7 +560,8 @@ export class PreviaLibrillosComponent {
     const recurso = this.biblioteca().get(id);
     if (
       this.librillosActivos() &&
-      recurso?.documento.librillo?.edicion === 'R12'
+      (recurso?.documento.librillo?.edicion === 'R12' ||
+        !!(recurso && pdfDisponible(recurso.documento)))
     ) {
       void this.router.navigate([], {
         relativeTo: this.ruta,
@@ -741,24 +730,13 @@ export class PreviaLibrillosComponent {
   }
 
   navegarDesdeR12(accion: 'volver' | 'pdf' | 'r12') {
-    if (!this.lectorMotorActivo()) return;
-    if (accion === 'volver') return this.volverABiblioteca();
-    if (accion === 'pdf' && !this.pdfOriginalDisponible()) return;
-    if (
-      accion === 'r12' &&
-      this.seleccion().documento?.librillo?.edicion !== 'R12'
-    )
-      return;
-    return this.router.navigate([], {
-      relativeTo: this.ruta,
-      queryParamsHandling: 'merge',
-      queryParams: {
-        vista: accion === 'r12' ? 'librillo' : 'pdf',
-        pagina: null,
-        referencia: null,
-      },
-      state: this.estadoRetornoBiblioteca(),
-    });
+    if (accion === 'volver') return this.salirAlCampus();
+    return undefined;
+  }
+
+  async salirAlCampus() {
+    await this.visorR12()?.guardarAntesDeSalir();
+    return this.volverABiblioteca();
   }
 
   volverABiblioteca() {

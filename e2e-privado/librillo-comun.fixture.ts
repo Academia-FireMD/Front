@@ -98,6 +98,8 @@ export async function preparar(
     escaneo?: boolean;
     admin?: boolean;
     r12?: boolean;
+    sinPdf?: boolean;
+    editor?: boolean;
     error?: number;
   } = {},
 ) {
@@ -114,8 +116,8 @@ export async function preparar(
   const documento = {
     id,
     identificador: 'Documento sintético',
-    fileName: 'sintetico.pdf',
-    isDownloadable: true,
+    fileName: opciones.sinPdf ? null : 'sintetico.pdf',
+    isDownloadable: !opciones.sinPdf,
     ...(opciones.r12
       ? { librillo: { edicion: 'R12', titulo: 'Documento sintético' } }
       : {}),
@@ -202,7 +204,8 @@ export async function preparar(
     expect(['pdf', 'r12']).toContain(formato);
     if (formato === 'pdf' || accion)
       expect(u.searchParams.get('revision')).toBe(rev);
-    if (opciones.admin) expect(u.searchParams.get('vista')).toBe('publicada');
+    if (opciones.admin && !opciones.editor)
+      expect(u.searchParams.get('vista')).toBe('publicada');
     if (!accion)
       return route.fulfill(
         opciones.error

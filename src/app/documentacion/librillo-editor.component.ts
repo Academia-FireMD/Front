@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
+  Input,
   computed,
   inject,
   signal,
@@ -68,6 +69,7 @@ const TIPOS: Array<{ tipo: TipoReferenciaPdf; nombre: string }> = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibrilloEditorComponent {
+  @Input() integrado = false;
   private readonly api = inject(LibrilloPdfApiService);
   private readonly documentos = inject(DocumentosService);
   private readonly preguntas = inject(PreguntasService);

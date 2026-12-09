@@ -254,19 +254,7 @@
       </div>
       <div class="flex flex-wrap justify-content-end gap-2">
         @if (documentoEditando; as documento) {
-          @if (puedeEditarR12(documento)) {
-            <a
-              pButton
-              class="p-button-text"
-              [routerLink]="[
-                '/app/documentacion/librillo/editor-r12',
-                documento.id,
-              ]"
-              [queryParams]="parametrosLista()"
-              >Editar Librillo R12</a
-            >
-          }
-          @if (puedeEditarReferencias(documento)) {
+          @if (puedeEditarReferencias(documento) || puedeEditarR12(documento)) {
             <a
               pButton
               class="p-button-text"
@@ -276,7 +264,7 @@
               ]"
               [queryParams]="parametrosLista()"
             >
-              <span>Editar referencias del Librillo</span>
+              <span>Editar Librillo</span>
             </a>
           }
         }
@@ -452,35 +440,20 @@
         <div
           class="acciones-documentacion flex flex-row flex-wrap align-items-center gap-2"
         >
-          @if (listaAdmin && puedeEditarReferencias(document)) {
+          @if (
+            listaAdmin &&
+            (puedeEditarReferencias(document) || puedeEditarR12(document))
+          ) {
             <a
               pButton
               class="p-button-outlined enlace-librillo"
               [routerLink]="['/app/documentacion/librillo/editor', document.id]"
               [queryParams]="parametrosLista()"
-              [attr.aria-label]="
-                'Editar referencias del Librillo de ' + document.identificador
-              "
+              [attr.aria-label]="'Editar Librillo de ' + document.identificador"
             >
               <i class="pi pi-book" aria-hidden="true"></i>
-              <span>Editar referencias</span>
+              <span>Editar Librillo</span>
             </a>
-          }
-          @if (listaAdmin && puedeEditarR12(document)) {
-            <a
-              pButton
-              class="p-button-outlined enlace-librillo"
-              [routerLink]="[
-                '/app/documentacion/librillo/editor-r12',
-                document.id,
-              ]"
-              [queryParams]="parametrosLista()"
-              [attr.aria-label]="
-                'Editar Librillo R12 de ' + document.identificador
-              "
-              ><i class="pi pi-book" aria-hidden="true"></i
-              ><span>Editar Librillo R12</span></a
-            >
           }
           <span
             class="text-xs hidden md:block unbreakable-text"

@@ -1,15 +1,16 @@
-@if (activeR12() && !url() && !enPrevia && !integrado) {
-  <div class="r12-salida">
+@if (tipo === "librillo" && !enPrevia && !integrado) {
+  <div class="visor-header">
     <button
       #volverButton
+      pButton
       type="button"
-      class="r12-volver"
-      [attr.aria-label]="etiquetaVolver()"
+      class="p-button-text visor-volver"
+      aria-label="Volver al campus"
       (click)="volver()"
       [disabled]="saliendo()"
       data-testid="estudio-volver"
     >
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> Volver al campus
     </button>
   </div>
 }
@@ -17,7 +18,7 @@
   !activeR12() && (tipo === "librillo" || desdeGestion() || mostrarEstado())
 ) {
   <header class="visor-header">
-    @if ((tipo === "librillo" && !enPrevia && !integrado) || desdeGestion()) {
+    @if (desdeGestion()) {
       <button
         #volverButton
         type="button"
@@ -39,18 +40,6 @@
           <span>{{ edicion() }}</span>
         }
       </h1>
-      @if (!enPrevia && parametrosPdfOriginal) {
-        <button
-          type="button"
-          pButton
-          class="p-button-outlined visor-original"
-          (click)="abrirPdfOriginal()"
-          [disabled]="saliendo()"
-        >
-          <i class="pi pi-file-pdf" aria-hidden="true"></i>
-          Abrir PDF original
-        </button>
-      }
     }
     @if (mostrarEstado()) {
       <div class="visor-sync">
@@ -172,6 +161,7 @@
   </p>
 }
 @if (
+  historialTextual() ||
   recuperaciones().length ||
   borradoresPdfClasicos().length ||
   cuadernosPdfAnteriores().length
@@ -184,6 +174,18 @@
       Hay trabajo personal de una versión o visor anterior. Puedes consultar su
       texto y copiar lo que siga siendo aplicable.
     </p>
+    @if (historialTextual()) {
+      <button
+        type="button"
+        [disabled]="cargandoHistorialTextual()"
+        (click)="consultarHistorialTextual()"
+      >
+        Consultar trabajo anterior en el servidor
+      </button>
+      @if (estadoHistorialTextual()) {
+        <p role="status">{{ estadoHistorialTextual() }}</p>
+      }
+    }
     <button
       type="button"
       (click)="mostrarRecuperacion.set(!mostrarRecuperacion())"
@@ -199,8 +201,14 @@
         La tinta, las imágenes y las respuestas anteriores se conservan en la
         copia descargable. No se asignan automáticamente al texto nuevo.
       </p>
-      @for (copia of recuperaciones(); track copia.fecha) {
-        <p>Guardado {{ copia.fecha | date: "short" }}</p>
+      @for (copia of recuperaciones(); track $index) {
+        <p>
+          {{
+            copia.fecha
+              ? "Guardado " + (copia.fecha | date: "short")
+              : "Copia anterior"
+          }}
+        </p>
         @for (texto of textosRecuperables(copia); track $index) {
           <blockquote>{{ texto }}</blockquote>
         }

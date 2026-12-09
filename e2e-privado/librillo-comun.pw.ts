@@ -106,19 +106,23 @@ test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al 
   await expect(
     frame.getByText('Banco del tema', { exact: true }),
   ).toBeVisible();
-  await frame.getByRole('button', { name: 'Edición interactiva' }).click();
-  await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
-  for (const [width, height] of [
-    [1180, 820],
-    [820, 1180],
-    [390, 844],
-    [1440, 900],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await page.screenshot({
-      path: join(carpeta, 'comun-r12-' + width + '.png'),
-    });
-  }
+  await expect(
+    frame.getByRole('button', { name: 'Edición interactiva' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Volver al campus' }),
+  ).toBeVisible();
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=librillo',
+  );
+  await expect(visor(page).locator('.pdf-raster').first()).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Mis documentos' }),
+  ).toBeVisible();
 });
 
 test('PDF escaneado sin texto y previa administrativa no usan perfil personal', async ({
@@ -197,4 +201,46 @@ test('motor V2 ausente ofrece fallback explícito, sin confundir acceso', async 
   await page.getByRole('button', { name: 'Abrir visor PDF clásico' }).click();
   await expect(page).toHaveURL(/vista=pdf-clasico/);
   await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+});
+
+test('el alumno abre un documento textual sin PDF, sin selector y con salida Angular visible', async ({
+  context,
+}) => {
+  const { page, id, tema } = await preparar(context, {
+    r12: true,
+    sinPdf: true,
+  });
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
+  );
+  const frame = visor(page);
+  await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Volver al campus' }),
+  ).toBeVisible();
+  const carpeta =
+    process.env['ESTUDIO_QA_CAPTURAS'] ?? test.info().outputPath('capturas');
+  mkdirSync(carpeta, { recursive: true });
+  for (const [width, height] of [
+    [1180, 820],
+    [820, 1180],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(
+      page.getByRole('button', { name: 'Volver al campus' }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: join(carpeta, 'comun-texto-claro-' + width + '.png'),
+    });
+  }
+  await frame.locator('#thmBtn').click();
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.screenshot({ path: join(carpeta, 'comun-texto-oscuro-820.png') });
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Mis documentos' }),
+  ).toBeVisible();
 });

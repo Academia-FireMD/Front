@@ -1,12 +1,14 @@
-<header class="editor-bar" aria-label="Edición del Librillo PDF">
+<header class="editor-bar" aria-label="Edición del Librillo">
   <button
     pButton
     type="button"
     icon="pi pi-arrow-left"
-    aria-label="Volver a Documentación"
+    label="Volver al campus"
+    aria-label="Volver al campus"
     class="p-button-sm p-button-text"
     (click)="volver()"
   ></button>
+  <strong class="editor-titulo">{{ titulo() }}</strong>
   <div class="modo" role="group" aria-label="Modo editorial">
     <button
       pButton
@@ -15,7 +17,7 @@
       icon="pi pi-pencil"
       class="p-button-sm"
       [class.p-button-outlined]="modo() !== 'borrador'"
-      [disabled]="ocupado() || !!formulario()"
+      [disabled]="ocupado() || !!formulario() || vinculos()"
       (click)="vista('borrador')"
     ></button>
     <button
@@ -25,11 +27,11 @@
       icon="pi pi-eye"
       class="p-button-sm"
       [class.p-button-outlined]="modo() !== 'publicada'"
-      [disabled]="ocupado() || !!formulario()"
+      [disabled]="ocupado() || !!formulario() || vinculos()"
       (click)="vista('publicada')"
     ></button>
   </div>
-  @if (modo() === "borrador") {
+  @if (modo() === "borrador" && !vinculos()) {
     <div class="agregar">
       <select
         aria-label="Tipo de material"
@@ -54,7 +56,11 @@
       <button
         pButton
         type="button"
-        label="Material"
+        [label]="
+          pendientes()
+            ? 'Material · ' + pendientes() + ' pendientes'
+            : 'Material'
+        "
         icon="pi pi-list"
         class="p-button-sm p-button-text"
         (click)="lista.set(true)"
@@ -71,38 +77,43 @@
           : "Borrador guardado")
   }}</span>
   <div class="acciones">
-    <button
-      pButton
-      class="p-button-sm p-button-text"
-      type="button"
-      label="Comprobar"
-      icon="pi pi-check-square"
-      (click)="verificar()"
-      [disabled]="!revision() || ocupado()"
-    ></button>
-    <button
-      pButton
-      class="p-button-sm"
-      type="button"
-      label="Publicar"
-      icon="pi pi-upload"
-      (click)="guardar('publicar')"
-      [disabled]="
-        !revision() ||
-        publicado() ||
-        ocupado() ||
-        conflicto() ||
-        !!formulario() ||
-        modo() !== 'borrador'
-      "
-    ></button>
-    <a
-      pButton
-      class="p-button-sm p-button-text"
-      label="Vínculos existentes"
-      [routerLink]="['/app/documentacion/librillo/editor', id]"
-      [queryParams]="parametrosLegacy"
-    ></a>
+    @if (!vinculos()) {
+      <button
+        pButton
+        class="p-button-sm p-button-text"
+        type="button"
+        label="Comprobar"
+        icon="pi pi-check-square"
+        (click)="verificar()"
+        [disabled]="!revision() || ocupado()"
+      ></button>
+      <button
+        pButton
+        class="p-button-sm"
+        type="button"
+        label="Publicar"
+        icon="pi pi-upload"
+        (click)="guardar('publicar')"
+        [disabled]="
+          !revision() ||
+          publicado() ||
+          ocupado() ||
+          conflicto() ||
+          !!formulario() ||
+          modo() !== 'borrador'
+        "
+      ></button>
+    }
+    @if (formato() === "pdf" && modo() === "borrador") {
+      <button
+        pButton
+        type="button"
+        class="p-button-sm p-button-outlined"
+        [label]="vinculos() ? 'Volver al material' : 'Vínculos existentes'"
+        (click)="abrirVinculos()"
+        [disabled]="ocupado() || conflicto() || !!formulario()"
+      ></button>
+    }
   </div>
 </header>
 @if (error()) {
@@ -121,7 +132,16 @@
 }
 @if (eligiendoReferencia()) {
   <div class="mensaje" role="status">
-    Selecciona un fragmento o zona del PDF y pulsa Usar selección.
+    Selecciona un literal o zona del documento y pulsa Usar selección.
+    @if (formato() === "r12") {
+      <button
+        pButton
+        type="button"
+        class="p-button-text"
+        [label]="auxiliarTexto() ? 'Ocultar texto auxiliar' : 'Texto auxiliar'"
+        (click)="mostrarAuxiliarTexto()"
+      ></button>
+    }
     <button
       pButton
       type="button"
@@ -142,18 +162,98 @@
     ></button>
   </div>
 }
-<app-estudio-workspace
-  class="librillo-r12-integrado"
-  [documentoIntegrado]="id"
-  formatoIntegrado="pdf"
-  [previaAdmin]="true"
-  [vistaEditorial]="modo()"
-  (edicionPdfCargada)="edicionCargada($event)"
-  (seleccionPdf)="recibirSeleccion($event)"
-  (editarItemPdf)="editarItem($event)"
-  (navegacionR12)="volver()"
->
-</app-estudio-workspace>
+@if (vinculos()) {
+  <section class="panel-vinculos" aria-label="Vínculos existentes">
+    <p class="mensaje">
+      Los vínculos al banco se guardan y publican individualmente. No forman
+      parte del borrador de material del documento.
+    </p>
+    <app-librillo-editor [integrado]="true"></app-librillo-editor>
+  </section>
+} @else if (formato()) {
+  <app-estudio-workspace
+    class="librillo-r12-integrado"
+    [documentoIntegrado]="id"
+    [formatoIntegrado]="formato()!"
+    [tituloIntegrado]="titulo()"
+    [previaAdmin]="true"
+    [vistaEditorial]="modo()"
+    [paginasEditorial]="paginas()"
+    (edicionPdfCargada)="edicionCargada($event)"
+    (seleccionPdf)="recibirSeleccion($event)"
+    (seleccionTextual)="recibirSeleccionTextual($event)"
+    (seleccionTextualVacia)="
+      aviso.set('Selecciona un literal del texto antes de usar la referencia.')
+    "
+    (editarItemPdf)="editarItem($event)"
+    (navegacionR12)="volver()"
+  />
+}
+@if (auxiliarTexto() && eligiendoReferencia() && formato() === "r12") {
+  <section class="hoja-textual" aria-label="Hoja del documento">
+    <nav class="hoja-nav" aria-label="Navegación de hojas">
+      <button
+        pButton
+        type="button"
+        label="Anterior"
+        icon="pi pi-chevron-left"
+        (click)="cargarTexto(pagina() - 1)"
+        [disabled]="pagina() <= 1 || cargandoTexto()"
+      ></button>
+      <strong>Hoja {{ pagina() }} de {{ paginas() }}</strong>
+      <button
+        pButton
+        type="button"
+        label="Siguiente"
+        icon="pi pi-chevron-right"
+        (click)="cargarTexto(pagina() + 1)"
+        [disabled]="pagina() >= paginas() || cargandoTexto()"
+      ></button>
+    </nav>
+    @if (texto(); as hoja) {
+      <p class="seleccion-ayuda">
+        Selecciona un literal dentro del texto y usa «Vincular fragmento» (sin
+        selección se vincula el bloque completo).
+      </p>
+      @for (segmento of hoja.segmentos; track segmento.id; let i = $index) {
+        <article class="bloque-textual">
+          <p #fragmento>{{ segmento.texto }}</p>
+          <button
+            pButton
+            type="button"
+            class="p-button-text"
+            label="Vincular fragmento"
+            (pointerdown)="$event.preventDefault()"
+            (click)="seleccionarTexto(segmento, fragmento)"
+            [disabled]="conflicto() || cargandoTexto()"
+          ></button>
+        </article>
+      }
+      @if (desde() || hoja.total > desde() + hoja.segmentos.length) {
+        <div class="hoja-nav">
+          <button
+            pButton
+            type="button"
+            label="Bloques anteriores"
+            (click)="cargarTexto(pagina(), desde() - 100)"
+            [disabled]="!desde() || cargandoTexto()"
+          ></button>
+          <button
+            pButton
+            type="button"
+            label="Más bloques"
+            (click)="cargarTexto(pagina(), desde() + 100)"
+            [disabled]="
+              hoja.total <= desde() + hoja.segmentos.length || cargandoTexto()
+            "
+          ></button>
+        </div>
+      }
+    } @else if (cargandoTexto()) {
+      <p role="status">Cargando hoja…</p>
+    }
+  </section>
+}
 
 <p-dialog
   header="Material del documento"
@@ -172,7 +272,12 @@
   <ul class="material-list">
     @for (item of material().items; track item.id) {
       <li>
-        <span>{{ etiquetas[item.tipo] }} · {{ tituloItem(item) }}</span>
+        <span
+          >{{ etiquetas[item.tipo] }} · {{ tituloItem(item) }}
+          @if (item.pendiente) {
+            <strong class="pendiente"> · Pendiente de anclar</strong>
+          }
+        </span>
         <button
           pButton
           type="button"
@@ -185,7 +290,12 @@
     }
     @for (m of material().marcas; track m.id) {
       <li>
-        <span>{{ m.tipo }} · {{ textoAncla(m.ancla) }}</span>
+        <span
+          >{{ m.tipo }} · {{ m.ancla ? textoAncla(m.ancla) : "Sin referencia" }}
+          @if (m.pendiente) {
+            <strong class="pendiente"> · Pendiente de anclar</strong>
+          }
+        </span>
         <button
           pButton
           type="button"
@@ -326,9 +436,19 @@
             en una página concreta.
           </p>
         }
+        @if (f.pendiente) {
+          <p class="pendiente">
+            Referencia pendiente. Selecciona una nueva ubicación para reparar
+            este elemento.
+          </p>
+        }
         @for (a of f.anclas; track $index) {
           <div class="referencia">
-            <span>{{ textoAncla(a) }}</span
+            <span
+              >{{ textoAncla(a) }}
+              @if (!anclaVigente(a)) {
+                <strong class="pendiente"> · Histórica / pendiente</strong>
+              }</span
             ><button
               pButton
               type="button"
@@ -343,7 +463,7 @@
         <button
           pButton
           type="button"
-          label="Usar selección del PDF"
+          label="Seleccionar referencia"
           icon="pi pi-crosshairs"
           class="p-button-outlined"
           (click)="elegirReferencia()"

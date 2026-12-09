@@ -58,3 +58,67 @@ app-estudio-workspace {
     position: static;
   }
 }
+
+.editor-titulo {
+  font-size: 0.95rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel-vinculos {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.panel-vinculos app-librillo-editor {
+  flex: 1;
+  min-height: 0;
+}
+.hoja-textual {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem clamp(0.75rem, 4vw, 3rem);
+  color: var(--text-color);
+}
+.hoja-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  max-width: 52rem;
+  margin: 0.5rem auto;
+}
+.bloque-textual {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  padding: 0.8rem 1.1rem;
+  margin: 0.8rem auto;
+  max-width: 52rem;
+}
+.bloque-textual p {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  margin: 0 0 0.5rem;
+}
+.seleccion-ayuda {
+  max-width: 52rem;
+  margin: 0.5rem auto;
+  color: var(--text-color-secondary);
+}
+.pendiente {
+  color: var(--orange-600, #bd650c);
+}
+
+.contexto-documento {
+  position: static;
+}
+
+.hoja-textual {
+  flex: 0 1 38%;
+  border-top: 1px solid var(--surface-border);
+  background: var(--surface-ground);
+}

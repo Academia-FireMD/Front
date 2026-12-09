@@ -1,14 +1,16 @@
 <header class="cabecera-editor">
-  <a
-    routerLink="/app/documentacion"
-    [queryParams]="parametrosLista"
-    pButton
-    class="p-button-text"
-  >
-    <i class="pi pi-arrow-left" aria-hidden="true"></i
-    ><span>Documentación</span>
-  </a>
-  <h1>Editar referencias del Librillo</h1>
+  @if (!integrado) {
+    <a
+      routerLink="/app/documentacion"
+      [queryParams]="parametrosLista"
+      pButton
+      class="p-button-text"
+    >
+      <i class="pi pi-arrow-left" aria-hidden="true"></i
+      ><span>Documentación</span>
+    </a>
+  }
+  <h1>Vínculos existentes</h1>
   @if (documento(); as archivo) {
     <span>{{ archivo.identificador }}</span>
     @if (vistaPrevia()) {

@@ -65,7 +65,7 @@ describe('Documentos del tema', () => {
     fixture.detectChanges();
     const titulo = fixture.nativeElement.querySelector('a.doc-info');
     expect(titulo.getAttribute('href')).toBe(
-      '/app/documentacion/alumno/librillo/145?tema=47&desde=librillos&vista=documentos&original=pdf',
+      '/app/librillos?tema=47&doc=145&vista=librillo',
     );
     expect(titulo.getAttribute('aria-label')).toBe('Título del módulo');
     expect(
@@ -100,19 +100,22 @@ describe('Documentos del tema', () => {
     );
   });
 
-  it('permite abrir el PDF desde un R12 que también tiene edición interactiva', async () => {
+  it('abre una sola representación para R12 con PDF y no ofrece selector', () => {
     documento.librillo = { edicion: 'R12', titulo: 'Edición' };
     fixture.componentRef.setInput('modoTemario', true);
     fixture.detectChanges();
-    const abrir = jest.fn();
-    fixture.componentInstance.abrirPdf.subscribe(abrir);
-    const boton = fixture.nativeElement.querySelector(
-      '[aria-label="Abrir PDF de Título del módulo"]',
-    ) as HTMLButtonElement;
-    expect(boton).not.toBeNull();
-    boton.click();
-    await fixture.whenStable();
-    expect(abrir).toHaveBeenCalledWith(145);
+    const titulo = fixture.nativeElement.querySelector('a.doc-info');
+    expect(titulo.getAttribute('href')).toBe(
+      '/app/librillos?tema=47&doc=145&vista=librillo',
+    );
+    expect(
+      fixture.nativeElement.querySelector(
+        '[aria-label="Abrir PDF de Título del módulo"]',
+      ),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.descarga-biblioteca'),
+    ).not.toBeNull();
   });
 
   it('solo abre PDF del tema con permiso y actualiza NEW tras el acuse', async () => {

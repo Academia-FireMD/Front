@@ -1,3 +1,7 @@
+import {
+  adaptarSeleccionEditorial,
+  SeleccionEditorial,
+} from '../documentacion/librillo-r12-seleccion';
 import { DatePipe, Location } from '@angular/common';
 import { AppearanceToggleComponent } from '../shared/components/appearance-toggle/appearance-toggle.component';
 import { ButtonModule } from 'primeng/button';
@@ -199,8 +203,12 @@ export class EstudioWorkspaceComponent {
   readonly formatoIntegrado = input<'r12' | 'pdf'>('r12');
   readonly pdfClasico = output<void>();
   readonly vistaEditorial = input<'borrador' | 'publicada'>();
+  readonly paginasEditorial = input<number>();
   readonly edicionPdfCargada = output<EdicionPdf>();
   readonly seleccionPdf = output<FragmentoPdf>();
+  readonly seleccionTextual = output<SeleccionEditorial>();
+  readonly seleccionTextualVacia = output<void>();
+  private hojaEditorial = 0;
   readonly editarItemPdf = output<{
     tipo: 'test' | 'cards' | 'datos' | 'marca';
     id: string;
@@ -242,6 +250,9 @@ export class EstudioWorkspaceComponent {
   readonly borradorReiniciado = signal(false);
   readonly saliendo = signal(false);
   readonly recuperaciones = signal<RecuperacionR12[]>([]);
+  readonly historialTextual = signal(false);
+  readonly cargandoHistorialTextual = signal(false);
+  readonly estadoHistorialTextual = signal('');
   readonly mostrarRecuperacion = signal(false);
   readonly borradoresPdfClasicos = signal<BorradorPdfLocal[]>([]);
   readonly cuadernosPdfAnteriores = signal<CuadernoPdfAnterior[]>([]);
@@ -336,6 +347,9 @@ export class EstudioWorkspaceComponent {
     if (previous?.objectUrl) URL.revokeObjectURL(previous.objectUrl);
     this.url.set(null);
     this.recuperaciones.set([]);
+    this.historialTextual.set(false);
+    this.cargandoHistorialTextual.set(false);
+    this.estadoHistorialTextual.set('');
     this.mostrarRecuperacion.set(false);
     this.borradoresPdfClasicos.set([]);
     this.cuadernosPdfAnteriores.set([]);
@@ -411,11 +425,31 @@ export class EstudioWorkspaceComponent {
   private async abrir(data: InstanciaEstudio) {
     try {
       const recurso = data.recurso;
-      let formato =
-        !this.integrado &&
-        this.route.snapshot.queryParamMap.get('vista') === 'pdf'
-          ? ('pdf' as const)
-          : this.formatoIntegrado();
+      let formato: 'pdf' | 'r12' = this.formatoIntegrado();
+      if (!this.integrado && recurso.tipo === 'librillo') {
+        try {
+          const arbol = await firstValueFrom(
+            this.documentos
+              .getDocumentTree$()
+              .pipe(takeUntil(data.cancel), timeout(15000)),
+          );
+          const doc = arbol
+            .flatMap((m) => m.temas)
+            .flatMap((t) => t.documentos)
+            .find((d) => d.id === recurso.documentoId);
+          if (doc)
+            formato =
+              doc.isDownloadable &&
+              /\.pdf(?:$|[?#])/i.test(doc.fileName || doc.url || '')
+                ? 'pdf'
+                : 'r12';
+          else if (this.route.snapshot.queryParamMap.get('vista') === 'pdf')
+            formato = 'pdf';
+        } catch {
+          if (this.route.snapshot.queryParamMap.get('vista') === 'pdf')
+            formato = 'pdf';
+        }
+      }
       let meta =
         recurso.tipo === 'librillo' && formato !== 'pdf'
           ? this.integrado && data.preview
@@ -696,12 +730,36 @@ export class EstudioWorkspaceComponent {
             return;
           }
         }
-        const recuperaciones = await leerRecuperacionesR12(data.scope).catch(
-          () => {
-            this.borradorNoDisponible.set(true);
-            return [];
-          },
-        );
+        const recuperaciones: RecuperacionR12[] = await leerRecuperacionesR12(
+          data.scope,
+        ).catch(() => {
+          this.borradorNoDisponible.set(true);
+          return [];
+        });
+        if (!this.vigente(data)) return;
+        if (data.v2?.formato === 'pdf' && !data.session.isImpersonating) {
+          // Solo lectura: no mezclar la geometría ni escribir en el ámbito anterior.
+          const previo = ambitoBorrador(data.userId, false, recurso, 'r12');
+          try {
+            const historial = await leerRecuperacionesR12(previo);
+            const antiguo = await leerBorradores(previo, recurso);
+            recuperaciones.push(...historial);
+            if (
+              Object.keys(antiguo).some(
+                (k) => k !== 'r12:contenido' && k !== 'reinicio',
+              )
+            ) {
+              recuperaciones.push({
+                revision: antiguo['r12:contenido'] || 'anterior',
+                fecha: 0,
+                datos: antiguo,
+                pendiente: true,
+              });
+            }
+          } catch {
+            /* La copia anterior no impide abrir el documento. */
+          }
+        }
         if (!this.vigente(data)) return;
         this.recuperaciones.set(recuperaciones.filter((r) => r.pendiente));
         Object.assign(drafts, globales);
@@ -722,7 +780,7 @@ export class EstudioWorkspaceComponent {
           ? await logoR12Estudio(this.configCampus.appConfig().logoUrl)
           : undefined;
       if (!this.vigente(data)) return;
-      const page = prepararDocumentoEstudio(
+      let page = prepararDocumentoEstudio(
         html,
         recurso,
         {
@@ -739,9 +797,7 @@ export class EstudioWorkspaceComponent {
             data.preview && data.pdf ? this.vistaEditorial() : undefined,
           capacidades: data.metadata?.capacidades,
           logoR12,
-          pdfOriginal: this.integrado
-            ? this.pdfOriginalDisponible()
-            : !!this.parametrosPdfOriginal,
+          pdfOriginal: false,
           pagina: this.integrado
             ? (usuarioIdDeSubject(
                 this.route.snapshot.queryParamMap.get('pagina'),
@@ -751,6 +807,30 @@ export class EstudioWorkspaceComponent {
         },
         imagenes,
       );
+      if (
+        data.preview &&
+        data.v2?.formato === 'r12' &&
+        this.vistaEditorial() === 'borrador'
+      ) {
+        page = adaptarSeleccionEditorial(page, {
+          instance: data.instance,
+          origin: location.origin,
+          revision: data.v2.revision!,
+          editar: true,
+          soloMaterial: true,
+          versionMotor: 2,
+          posicion: {
+            hoja: Math.min(
+              this.hojaEditorial,
+              Math.max(
+                0,
+                (data.metadata?.paginas ?? this.paginasEditorial() ?? 1) - 1,
+              ),
+            ),
+            desplazamiento: 0,
+          },
+        });
+      }
       const fragment = this.route.snapshot.fragment;
       const q =
         recurso.tipo === 'psico' &&
@@ -764,6 +844,8 @@ export class EstudioWorkspaceComponent {
       this.url.set(
         this.sanitizer.bypassSecurityTrustResourceUrl(data.objectUrl + q),
       );
+      this.historialTextual.set(this.puedeRecuperarPdf(data));
+      this.estadoHistorialTextual.set('');
       if (this.puedeRecuperarPdf(data)) void this.cargarRecuperacionPdf(data);
       if (
         data.pdf &&
@@ -786,6 +868,94 @@ export class EstudioWorkspaceComponent {
             ? 'Este contenido no está disponible para tu cuenta.'
             : 'No se pudo abrir el visor. Vuelve a intentarlo.',
       );
+    }
+  }
+
+  async consultarHistorialTextual() {
+    const data = this.active;
+    if (
+      !data ||
+      !this.puedeRecuperarPdf(data) ||
+      this.cargandoHistorialTextual()
+    )
+      return;
+    this.cargandoHistorialTextual.set(true);
+    this.estadoHistorialTextual.set('');
+    try {
+      const contexto: ContextoEstudioV2 = { formato: 'r12' };
+      const metadata = await firstValueFrom(
+        this.api
+          .metadata(data.recurso, contexto)
+          .pipe(takeUntil(data.cancel), timeout(15000)),
+      );
+      contexto.revision = metadata.revisionContenido;
+      const indice = await firstValueFrom(
+        this.api
+          .ejecutar(
+            data.recurso,
+            { method: 'GET', path: '/indice' },
+            'R12',
+            contexto.revision,
+            contexto,
+          )
+          .pipe(takeUntil(data.cancel), timeout(15000)),
+      );
+      if (!registro(indice) || !registro(indice['partes']))
+        throw new Error('Índice no disponible');
+      const claves = Object.keys(indice['partes']).filter((k) =>
+        /^(?:prog|subr|preg|pos|(?:tinta|notas)\d{1,20}|img[a-z0-9]{4,20})$/.test(
+          k,
+        ),
+      );
+      const partes: Record<string, string> = {};
+      for (let i = 0; i < claves.length; i += 64) {
+        const lectura = await firstValueFrom(
+          this.api
+            .ejecutar(
+              data.recurso,
+              {
+                method: 'POST',
+                path: '/leer',
+                body: { nombres: claves.slice(i, i + 64) },
+              },
+              'R12',
+              contexto.revision,
+              contexto,
+            )
+            .pipe(takeUntil(data.cancel), timeout(15000)),
+        );
+        if (!registro(lectura) || !registro(lectura['partes']))
+          throw new Error('Copia no disponible');
+        for (const [k, v] of Object.entries(lectura['partes']))
+          if (registro(v) && typeof v['j'] === 'string') partes[k] = v['j'];
+      }
+      if (!this.puedeRecuperarPdf(data)) return;
+      if (!Object.keys(partes).length) {
+        this.estadoHistorialTextual.set(
+          'No hay trabajo anterior guardado en el servidor.',
+        );
+        return;
+      }
+      this.recuperaciones.update((x) => [
+        ...x,
+        {
+          revision: contexto.revision!,
+          fecha: 0,
+          datos: partes,
+          pendiente: true,
+        },
+      ]);
+      this.mostrarRecuperacion.set(true);
+      this.historialTextual.set(false);
+    } catch (e) {
+      if (this.puedeRecuperarPdf(data))
+        this.estadoHistorialTextual.set(
+          e instanceof HttpErrorResponse && e.status === 404
+            ? 'No hay copia anterior disponible.'
+            : 'No se pudo consultar la copia anterior. Vuelve a intentarlo.',
+        );
+    } finally {
+      if (this.vigente(data)) this.cargandoHistorialTextual.set(false);
     }
   }
 
@@ -894,7 +1064,7 @@ export class EstudioWorkspaceComponent {
       try {
         let dato = JSON.parse(valor);
         if (typeof dato === 'string') dato = JSON.parse(dato);
-        if (/:n-?\d+$/.test(clave) && Array.isArray(dato.t))
+        if (/(:n-?\d+|^notas\d+)$/.test(clave) && Array.isArray(dato.t))
           for (const nota of dato.t)
             if (typeof nota?.x === 'string' && nota.x.trim())
               textos.push(nota.x);
@@ -969,6 +1139,56 @@ export class EstudioWorkspaceComponent {
       return;
     const msg = event.data;
     const type = msg['type'];
+    if (type === 'r12-editor') {
+      if (
+        !active.preview ||
+        active.v2?.formato !== 'r12' ||
+        this.vistaEditorial() !== 'borrador' ||
+        msg['revision'] !== active.v2.revision
+      )
+        return;
+      const posicion = msg['posicion'];
+      if (
+        registro(posicion) &&
+        Number.isSafeInteger(posicion['hoja']) &&
+        Number(posicion['hoja']) >= 0 &&
+        Number(posicion['hoja']) <
+          (active.metadata?.paginas ?? this.paginasEditorial() ?? 0)
+      )
+        this.hojaEditorial = Number(posicion['hoja']);
+      if (
+        msg['accion'] === 'editar-item' &&
+        ['test', 'cards', 'datos'].includes(String(msg['tipo'])) &&
+        typeof msg['id'] === 'string' &&
+        msg['id'].length <= 200
+      ) {
+        this.editarItemPdf.emit({
+          tipo: msg['tipo'] as 'test' | 'cards' | 'datos',
+          id: msg['id'],
+        });
+      }
+      if (msg['accion'] === 'sin-seleccion') this.seleccionTextualVacia.emit();
+      const s = msg['seleccion'];
+      if (
+        msg['accion'] === 'seleccion' &&
+        registro(s) &&
+        ['hoja', 'bloque', 'inicio', 'fin'].every(
+          (k) => Number.isSafeInteger(s[k]) && Number(s[k]) >= 0,
+        ) &&
+        Number(s['hoja']) <
+          (active.metadata?.paginas ?? this.paginasEditorial() ?? 0) &&
+        Number(s['fin']) > Number(s['inicio']) &&
+        Number(s['fin']) - Number(s['inicio']) <= 5000
+      ) {
+        this.seleccionTextual.emit({
+          hoja: Number(s['hoja']),
+          bloque: Number(s['bloque']),
+          inicio: Number(s['inicio']),
+          fin: Number(s['fin']),
+        });
+      }
+      return;
+    }
     if (type === 'r12-extra') {
       const accion = msg['accion'] as AccionDocumentoR12;
       if (

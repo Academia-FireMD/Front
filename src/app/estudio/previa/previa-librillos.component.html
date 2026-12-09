@@ -12,18 +12,16 @@
   @if (!esBiblioteca() && lectorPdfActivo()) {
     <img class="marca-estudio" src="/white_logo.png" alt="Técnika Fire" />
   }
-  @if (!esBiblioteca() && !lectorMotorActivo()) {
+  @if (!esBiblioteca()) {
     <button
       pButton
       type="button"
       class="p-button-text volver-biblioteca"
-      [attr.aria-label]="
-        previaAdmin() ? 'Volver a Documentación' : 'Volver a Mis documentos'
-      "
-      (click)="volverABiblioteca()"
+      aria-label="Volver al campus"
+      (click)="salirAlCampus()"
     >
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      <span>{{ previaAdmin() ? "Documentación" : "Mis documentos" }}</span>
+      <i class="pi pi-arrow-left" aria-hidden="true"></i
+      ><span>Volver al campus</span>
     </button>
   }
   <h1
@@ -45,73 +43,19 @@
       <ng-container [ngTemplateOutlet]="navegacion" />
     </div>
   }
-  @if (
-    !esBiblioteca() &&
-    !lectorMotorActivo() &&
-    tema &&
-    librillosActivos() &&
-    vista.documento?.librillo?.edicion === "R12"
-  ) {
+  @if (!esBiblioteca() && puedeEditarReferencias()) {
     <a
       pButton
-      [id]="'librillo-edicion-' + vista.documento?.id"
-      class="p-button-sm p-button-outlined accion-edicion accion-edicion-cabecera"
-      aria-label="Abrir edición interactiva"
-      [routerLink]="[]"
-      [queryParams]="{
-        tema: tema.id,
-        doc: vista.documento?.id,
-        vista: 'librillo',
-        pagina: null,
-        referencia: null,
-      }"
-      queryParamsHandling="merge"
-      ><i class="pi pi-book" aria-hidden="true"></i
-      ><span>Edición interactiva</span></a
+      class="p-button-outlined accion-edicion accion-edicion-cabecera"
+      [routerLink]="['/app/documentacion/librillo/editor', vista.documento?.id]"
+      [queryParams]="parametrosRetornoAdmin()"
+      aria-label="Editar Librillo"
     >
-  } @else if (
-    !esBiblioteca() &&
-    !lectorMotorActivo() &&
-    tema &&
-    !previaAdmin() &&
-    librillosActivos() &&
-    vista.documento?.isDownloadable &&
-    vista.documento?.librillo
-  ) {
-    <a
-      pButton
-      [id]="'librillo-edicion-' + vista.documento?.id"
-      class="p-button-sm p-button-outlined accion-edicion accion-edicion-cabecera"
-      aria-label="Abrir edición interactiva"
-      [routerLink]="['/app/documentacion/alumno/librillo', vista.documento?.id]"
-      [queryParams]="{
-        tema: tema.id,
-        desde: origenBiblioteca,
-        vista: 'librillo',
-        original: lectorPdfActivo() ? 'pdf' : null,
-      }"
-      [state]="estadoRetornoBiblioteca()"
-      ><i class="pi pi-book" aria-hidden="true"></i
-      ><span>Edición interactiva</span></a
-    >
+      <i class="pi pi-pencil" aria-hidden="true"></i
+      ><span>Editar Librillo</span>
+    </a>
   }
   @if (!esBiblioteca() && lectorPdfActivo()) {
-    @if (puedeEditarReferencias()) {
-      <a
-        pButton
-        class="p-button-outlined accion-edicion accion-edicion-cabecera"
-        [routerLink]="[
-          '/app/documentacion/librillo/editor',
-          vista.documento?.id,
-        ]"
-        [queryParams]="parametrosRetornoAdmin()"
-        aria-label="Editar referencias del PDF"
-        title="Editar referencias del PDF"
-      >
-        <i class="pi pi-pencil" aria-hidden="true"></i
-        ><span>Editar referencias</span>
-      </a>
-    }
     <div
       class="controles-paneles-pdf"
       role="group"
@@ -137,49 +81,7 @@
       </button>
     </div>
   }
-  @if (!esBiblioteca() && lectorMotorActivo() && !visorR12()?.url()) {
-    <details class="salida-r12">
-      <summary
-        aria-label="Opciones de navegación del librillo"
-        title="Opciones de navegación del librillo"
-      >
-        <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      </summary>
-      <div class="acciones-r12">
-        @if (previaAdmin()) {
-          <span class="indicador-previa-admin"
-            >Vista previa administrativa</span
-          >
-        }
-        <button
-          type="button"
-          class="volver-r12"
-          [attr.aria-label]="
-            previaAdmin() ? 'Volver a Documentación' : 'Volver a Mis documentos'
-          "
-          (click)="volverABiblioteca()"
-        >
-          <i class="pi pi-arrow-left" aria-hidden="true"></i>
-          {{ previaAdmin() ? "Documentación" : "Mis documentos" }}
-        </button>
-        @if (lectorR12Activo() && pdfOriginalDisponible() && tema) {
-          <a
-            [routerLink]="[]"
-            [queryParams]="{
-              tema: tema.id,
-              doc: vista.documento?.id,
-              vista: 'pdf',
-              pagina: null,
-              referencia: null,
-            }"
-            queryParamsHandling="merge"
-          >
-            <i class="pi pi-file-pdf" aria-hidden="true"></i> Abrir PDF original
-          </a>
-        }
-      </div>
-    </details>
-  } @else if (!esBiblioteca() && previaAdmin() && !lectorMotorActivo()) {
+  @if (!esBiblioteca() && previaAdmin()) {
     <span class="indicador-previa-admin">Vista previa administrativa</span>
   }
 </header>
@@ -464,11 +366,6 @@
             [previaAdmin]="previaAdmin()"
             [tituloIntegrado]="documentoR12.librillo?.titulo || tituloLectura()"
             [formatoIntegrado]="lectorPdfMotorActivo() ? 'pdf' : 'r12'"
-            [pdfOriginalDisponible]="
-              lectorPdfMotorActivo()
-                ? documentoR12.librillo?.edicion === 'R12'
-                : pdfOriginalDisponible()
-            "
             [accionesExtra]="accionesMotor()"
             (accionDocumentoR12)="navegarAccionMotor($event)"
             (pdfClasico)="abrirPdfClasico()"

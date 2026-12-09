@@ -403,7 +403,7 @@ describe('Navegación del Temario', () => {
     );
   });
 
-  it('prefiere R12 si el árbol lo autoriza, pero conserva la elección PDF explícita', async () => {
+  it('prefiere el PDF canónico aun cuando una URL antigua solicita el texto', async () => {
     r12Activo = true;
     const r12 = {
       ...doc,
@@ -422,23 +422,15 @@ describe('Navegación del Temario', () => {
     expect(componente.lectorR12Activo()).toBe(false);
     expect(componente.lectorPdfActivo()).toBe(true);
     await harness.navigateByUrl(ruta + '?tema=9&doc=21&vista=librillo');
-    expect(componente.lectorR12Activo()).toBe(true);
-    expect(componente.lectorPdfActivo()).toBe(false);
+    expect(componente.lectorR12Activo()).toBe(false);
+    expect(componente.lectorPdfActivo()).toBe(true);
     expect(componente.pdfOriginalDisponible()).toBe(true);
-    const menu =
-      harness.routeNativeElement?.querySelector<HTMLDetailsElement>(
-        '.salida-r12',
-      );
-    expect(menu?.open).toBe(false);
-    expect(menu?.querySelector('summary')?.getAttribute('aria-label')).toBe(
-      'Opciones de navegación del librillo',
-    );
-    expect(menu?.querySelector('a')?.getAttribute('href')).toContain(
-      'vista=pdf',
-    );
-    expect(menu?.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Volver a Mis documentos',
-    );
+    expect(harness.routeNativeElement?.querySelector('.salida-r12')).toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector(
+        'button[aria-label="Volver al campus"]',
+      ),
+    ).not.toBeNull();
     expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
   });
 
@@ -464,7 +456,7 @@ describe('Navegación del Temario', () => {
       doc.identificador,
     );
     expect(
-      root.querySelector('[aria-label="Volver a Mis documentos"]'),
+      root.querySelector('[aria-label="Volver al campus"]'),
     ).not.toBeNull();
     expect(root.querySelector('p-dropdown, [role="tablist"]')).toBeNull();
     expect(visor(harness).documento).toBe(doc);

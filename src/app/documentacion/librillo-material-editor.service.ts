@@ -1,7 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { RectanguloPdf } from '../estudio/previa/librillo-pdf-api.service';
 
@@ -22,6 +20,8 @@ export type ContenidoMaterial = {
   ok?: number;
   d?: number;
   exp?: string;
+  x?: string;
+  tr?: string | boolean;
   trampa?: string;
   f?: string;
   b?: string;
@@ -31,6 +31,8 @@ export type ContenidoMaterial = {
 };
 export interface ItemMaterialDoc {
   id?: string;
+  origen?: 'r12' | 'documental';
+  pendiente?: boolean;
   claveEvaluacion?: string;
   tipo: TipoMaterialDoc;
   contenido: ContenidoMaterial;
@@ -39,7 +41,9 @@ export interface ItemMaterialDoc {
 export interface MarcaMaterialDoc {
   id?: string;
   tipo: TipoMarca;
-  ancla: AnclaMaterial;
+  ancla?: AnclaMaterial;
+  origen?: 'r12' | 'documental';
+  pendiente?: boolean;
   color?: string;
   d?: number;
 }
@@ -48,62 +52,96 @@ export interface MaterialDoc {
   marcas: MarcaMaterialDoc[];
 }
 export interface EditorialDoc {
+  documentoId: number;
+  titulo: string;
+  formato: 'pdf' | 'r12';
+  paginas: number;
   revision: string;
   revisionContenido: string;
   material: MaterialDoc;
   publicado: boolean;
 }
+export interface OperacionEditorial {
+  op: 'crear' | 'editar' | 'eliminar';
+  tipo: TipoMaterialDoc | 'marca';
+  id?: string;
+  contenido?: ContenidoMaterial;
+  anclas?: AnclaMaterial[];
+  tipoMarca?: TipoMarca;
+  color?: string;
+  d?: number;
+}
+export interface TextoEditorial {
+  documentoId: number;
+  formato: 'pdf' | 'r12';
+  revisionContenido: string;
+  pagina: number;
+  paginas: number;
+  segmentos: {
+    id: string;
+    texto: string;
+    rectangulo?: RectanguloPdf;
+    bloque?: number;
+  }[];
+  total: number;
+  sinTexto: boolean;
+}
+export interface AprobacionEditorial {
+  documentoId: number;
+  titulo: string;
+  revision: string;
+  resumen: {
+    items: {
+      id: string;
+      antes: ItemMaterialDoc | null;
+      despues: ItemMaterialDoc | null;
+    }[];
+    marcas: {
+      id: string;
+      antes: MarcaMaterialDoc | null;
+      despues: MarcaMaterialDoc | null;
+    }[];
+  };
+  expiresAt: string;
+  estado: string;
+}
 @Injectable({ providedIn: 'root' })
 export class LibrilloMaterialEditorService {
   private readonly http = inject(HttpClient);
   private url(id: number) {
-    return environment.apiUrl + '/documentos/' + id + '/librillo/estudio';
+    return environment.apiUrl + '/documentos/' + id + '/librillo/gestion';
   }
-  metadata(id: number) {
-    return this.http.get<{
-      versionMotor: number;
-      revisionPdf: string;
-      revisionContenido: string;
-      titulo: string;
-      paginas: number;
-    }>(this.url(id), { params: { formato: 'pdf', vista: 'borrador' } });
+  editor(id: number) {
+    return this.http.get<EditorialDoc>(this.url(id));
   }
-  editor(id: number, revisionPdf: string) {
-    return this.http.get<EditorialDoc>(this.url(id) + '/editor', {
-      params: { formato: 'pdf', revision: revisionPdf },
+  guardar(id: number, revision: string, operaciones: OperacionEditorial[]) {
+    return this.http.put<EditorialDoc>(this.url(id) + '/borrador', {
+      revision,
+      operaciones,
     });
   }
-  guardar(
-    id: number,
-    revisionPdf: string,
-    revision: string,
-    accion: 'borrador' | 'publicar',
-    material: MaterialDoc,
-  ) {
-    return this.http.put<EditorialDoc>(
-      this.url(id) + '/editor',
-      { revision, accion, material },
-      { params: { formato: 'pdf', revision: revisionPdf } },
+  publicar(id: number, revision: string) {
+    return this.http.post<EditorialDoc>(this.url(id) + '/publicar', {
+      revision,
+    });
+  }
+  texto(id: number, pagina: number, desde = 0, limite = 100) {
+    return this.http.get<TextoEditorial>(this.url(id) + '/texto', {
+      params: { pagina, desde, limite },
+    });
+  }
+  aprobacion(id: number, aprobacionId: string) {
+    return this.http.get<AprobacionEditorial>(
+      this.url(id) + '/aprobaciones/' + encodeURIComponent(aprobacionId),
+    );
+  }
+  aprobar(id: number, aprobacionId: string, revision: string) {
+    return this.http.post<AprobacionEditorial>(
+      this.url(id) +
+        '/aprobaciones/' +
+        encodeURIComponent(aprobacionId) +
+        '/aprobar',
+      { revision },
     );
   }
 }
-
-/** Una API anterior conserva su editor de referencias. Con V2 el mismo
- * enlace de Documentación abre el editor gráfico completo. */
-export const elegirEditorLibrillo: CanActivateFn = (route) => {
-  if (route.queryParamMap.get('legacy') === '1') return true;
-  const router = inject(Router);
-  const api = inject(LibrilloMaterialEditorService);
-  const id = Number(route.paramMap.get('documentoId'));
-  if (!Number.isSafeInteger(id) || id <= 0) return true;
-  const destino = () =>
-    router.createUrlTree(['/app/documentacion/librillo/editor-comun', id], {
-      queryParams: route.queryParams,
-    });
-  return api.metadata(id).pipe(
-    map((d) => (d?.versionMotor === 2 ? destino() : true)),
-    catchError((e: unknown) =>
-      of(e instanceof HttpErrorResponse && e.status === 404 ? true : destino()),
-    ),
-  );
-};

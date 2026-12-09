@@ -27,6 +27,7 @@ import {
   CampoDictadoMaterial,
   DictadoMaterialComponent,
 } from '../shared/formularios-material/dictado-material.component';
+import { LibrilloEditorComponent } from './librillo-editor.component';
 import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
   AnclaMaterial,
@@ -37,6 +38,9 @@ import {
   MaterialDoc,
   TipoMaterialDoc,
   TipoMarca,
+  EditorialDoc,
+  OperacionEditorial,
+  TextoEditorial,
 } from './librillo-material-editor.service';
 
 type Tipo = TipoMaterialDoc | 'marca';
@@ -51,6 +55,7 @@ type Borrador = {
   tipo: Tipo;
   id?: string;
   claveEvaluacion?: string;
+  pendiente?: boolean;
   contenido: ContenidoMaterial;
   anclas: AnclaMaterial[];
   q: FormControl<string | null>;
@@ -76,6 +81,7 @@ type Borrador = {
     InputTextModule,
     InputTextareaModule,
     EstudioWorkspaceComponent,
+    LibrilloEditorComponent,
     FormularioPreguntaComponent,
     FormularioFlashcardComponent,
     DictadoMaterialComponent,
@@ -100,10 +106,22 @@ export class LibrilloEditorComunComponent {
   readonly parametrosLista = parametrosListaDocumentacion(
     this.route.snapshot.queryParamMap,
   );
-  readonly parametrosLegacy = { ...this.parametrosLista, legacy: 1 };
   readonly etiquetas = etiquetas;
-  readonly titulo = computed(
-    () => this.workspace()?.titulo() || 'Documento ' + this.id,
+  readonly titulo = signal('Documento ' + this.id);
+  readonly formato = signal<'pdf' | 'r12' | null>(null);
+  readonly paginas = signal(0);
+  readonly pagina = signal(1);
+  readonly texto = signal<TextoEditorial | null>(null);
+  readonly auxiliarTexto = signal(false);
+  readonly cargandoTexto = signal(false);
+  readonly desde = signal(0);
+  readonly vinculos = signal(false);
+  readonly panelVinculos = viewChild(LibrilloEditorComponent);
+  readonly pendientes = computed(
+    () =>
+      [...this.material().items, ...this.material().marcas].filter(
+        (x) => x.pendiente,
+      ).length,
   );
   readonly revisionPdf = signal('');
   readonly revision = signal('');
@@ -138,6 +156,7 @@ export class LibrilloEditorComunComponent {
           );
         }
       });
+    void this.cargarEditorial();
   }
   private vigente() {
     return !this.destruido && this.auth.isSessionCurrent(this.sesion);
@@ -147,42 +166,191 @@ export class LibrilloEditorComunComponent {
       o.pipe(timeout(20000), takeUntilDestroyed(this.destroy)),
     );
   }
-  async edicionCargada(e: { doc: number; revision: string }) {
-    if (
-      e.doc !== this.id ||
-      !this.vigente() ||
-      (e.revision === this.revisionPdf() && this.revision())
-    )
+  edicionCargada(e: { doc: number; revision: string }) {
+    if (e.doc !== this.id || this.formato() !== 'pdf' || !this.vigente())
       return;
-    if (this.revisionPdf() && this.revisionPdf() !== e.revision) {
+    if (this.revisionPdf() !== e.revision) {
       this.conflicto.set(true);
       this.error.set(
-        'El archivo PDF ha cambiado. Recarga el editor antes de modificar referencias.',
+        'El archivo ha cambiado. Recarga el editor antes de modificar referencias.',
       );
-      return;
     }
-    this.revisionPdf.set(e.revision);
-    await this.cargarEditorial();
+  }
+  private aplicar(datos: EditorialDoc) {
+    this.material.set(datos.material);
+    this.revision.set(datos.revision);
+    this.revisionPdf.set(datos.revisionContenido);
+    this.titulo.set(datos.titulo);
+    this.formato.set(datos.formato);
+    this.paginas.set(datos.paginas);
+    this.publicado.set(datos.publicado);
   }
   async cargarEditorial() {
-    const sha = this.revisionPdf();
-    if (!sha || !this.vigente()) return;
+    if (!this.vigente()) return;
     const carga = ++this.carga;
     this.ocupado.set(true);
     this.error.set('');
     try {
-      const datos = await this.pedir(this.api.editor(this.id, sha));
+      const datos = await this.pedir(this.api.editor(this.id));
       if (carga !== this.carga || !this.vigente()) return;
-      this.material.set(datos.material);
-      this.revision.set(datos.revision);
-      this.publicado.set(datos.publicado);
+      this.aplicar(datos);
       this.conflicto.set(false);
+      if (datos.formato === 'r12' && this.auxiliarTexto())
+        void this.cargarTexto(this.pagina());
     } catch (e) {
       if (carga === this.carga && this.vigente())
         this.error.set(this.mensaje(e));
     } finally {
       if (carga === this.carga && this.vigente()) this.ocupado.set(false);
     }
+  }
+  async cargarTexto(pagina: number, desde = 0) {
+    if (this.cargandoTexto() || pagina < 1 || pagina > this.paginas()) return;
+    this.cargandoTexto.set(true);
+    this.seleccion.set(null);
+    try {
+      const d = await this.pedir(this.api.texto(this.id, pagina, desde));
+      if (!this.vigente()) return;
+      if (d.revisionContenido !== this.revisionPdf()) {
+        this.conflicto.set(true);
+        this.error.set(
+          'El contenido de la hoja ha cambiado. Recarga el editor.',
+        );
+        return;
+      }
+      this.texto.set(d);
+      this.pagina.set(pagina);
+      this.desde.set(desde);
+    } catch (e) {
+      this.error.set(this.mensaje(e));
+    } finally {
+      this.cargandoTexto.set(false);
+    }
+  }
+  seleccionarTexto(
+    segmento: { texto: string; bloque?: number },
+    elemento: HTMLElement,
+  ) {
+    const s = window.getSelection();
+    const fragmento =
+      s &&
+      s.rangeCount &&
+      elemento.contains(s.anchorNode) &&
+      elemento.contains(s.focusNode)
+        ? s.toString()
+        : '';
+    const texto = fragmento || segmento.texto;
+    // Sin posición inequívoca no se inventa una referencia.
+    if (
+      segmento.bloque === undefined ||
+      !texto.trim() ||
+      segmento.texto.indexOf(texto) !== segmento.texto.lastIndexOf(texto)
+    ) {
+      this.aviso.set(
+        'Selecciona un literal más amplio y único dentro del bloque.',
+      );
+      return;
+    }
+    this.aplicarSeleccion({
+      formato: 'r12',
+      hoja: this.pagina(),
+      ev: [[texto, segmento.bloque, false]],
+    });
+    s?.removeAllRanges();
+  }
+  async recibirSeleccionTextual(s: {
+    hoja: number;
+    bloque: number;
+    inicio: number;
+    fin: number;
+  }) {
+    if (
+      this.formato() !== 'r12' ||
+      this.modo() !== 'borrador' ||
+      this.ocupado() ||
+      this.cargandoTexto() ||
+      this.conflicto() ||
+      !this.vigente()
+    )
+      return;
+    this.cargandoTexto.set(true);
+    const revision = this.revisionPdf();
+    try {
+      let desde = 0;
+      do {
+        const hoja = await this.pedir(
+          this.api.texto(this.id, s.hoja + 1, desde, 250),
+        );
+        if (!this.vigente() || revision !== this.revisionPdf()) return;
+        if (hoja.revisionContenido !== revision) {
+          this.conflicto.set(true);
+          this.error.set('El contenido de la hoja ha cambiado.');
+          return;
+        }
+        const bloque = hoja.segmentos.find((x) => x.bloque === s.bloque);
+        if (bloque) {
+          const texto = bloque.texto.slice(s.inicio, s.fin);
+          if (s.fin <= bloque.texto.length && texto.trim()) {
+            const primero = bloque.texto.indexOf(texto),
+              ultimo = bloque.texto.lastIndexOf(texto);
+            if (primero === s.inicio || ultimo === s.inicio) {
+              this.pagina.set(s.hoja + 1);
+              this.aplicarSeleccion({
+                formato: 'r12',
+                hoja: s.hoja + 1,
+                ev: [[texto, s.bloque, primero !== s.inicio]],
+              });
+              return;
+            }
+          }
+          break;
+        }
+        desde += hoja.segmentos.length;
+        if (!hoja.segmentos.length || desde >= hoja.total) break;
+      } while (desde < 20000);
+      this.aviso.set(
+        'Selecciona un literal más amplio e inequívoco de un único bloque.',
+      );
+    } catch (e) {
+      this.error.set(this.mensaje(e));
+    } finally {
+      this.cargandoTexto.set(false);
+    }
+  }
+  async mostrarAuxiliarTexto() {
+    this.auxiliarTexto.set(!this.auxiliarTexto());
+    if (this.auxiliarTexto()) await this.cargarTexto(this.pagina());
+  }
+  private aplicarSeleccion(ancla: AnclaMaterial) {
+    if (this.modo() !== 'borrador' || this.conflicto() || !this.vigente())
+      return;
+    this.seleccion.set(ancla);
+    const f = this.formulario();
+    if (f && this.eligiendoReferencia()) {
+      const anteriores = f.pendiente
+        ? []
+        : f.anclas.filter((a) => this.anclaVigente(a));
+      f.anclas = f.tipo === 'marca' ? [ancla] : [...anteriores, ancla];
+      f.pendiente = false;
+      this.formulario.set({ ...f });
+      this.eligiendoReferencia.set(false);
+      this.auxiliarTexto.set(false);
+      this.dialogo.set(true);
+    } else this.aviso.set('Referencia seleccionada.');
+  }
+  anclaVigente(a: AnclaMaterial) {
+    return (
+      a.formato === this.formato() &&
+      (a.formato !== 'pdf' || a.revision === this.revisionPdf())
+    );
+  }
+  async abrirVinculos() {
+    if (this.formulario() || this.ocupado() || this.conflicto()) return;
+    if (this.vinculos()) {
+      if (!(await this.panelVinculos()?.confirmarSalida())) return;
+      this.vinculos.set(false);
+      await this.cargarEditorial();
+    } else this.vinculos.set(true);
   }
   recibirSeleccion(s: {
     pagina: number;
@@ -203,23 +371,19 @@ export class LibrilloEditorComunComponent {
       rectangulos: s.rectangulos,
       ...(s.fragmento ? { texto: s.fragmento } : {}),
     };
-    this.seleccion.set(ancla);
-    const f = this.formulario();
-    if (f && this.eligiendoReferencia()) {
-      f.anclas = f.tipo === 'marca' ? [ancla] : [...f.anclas, ancla];
-      this.formulario.set({ ...f });
-      this.eligiendoReferencia.set(false);
-      this.dialogo.set(true);
-    } else
-      this.aviso.set('Referencia seleccionada en página ' + s.pagina + '.');
+    this.aplicarSeleccion(ancla);
   }
   agregar() {
-    if (this.ocupado() || this.conflicto() || !this.revision()) return;
+    if (
+      this.ocupado() ||
+      this.conflicto() ||
+      !this.revision() ||
+      this.formulario()
+    )
+      return;
     const ancla = this.seleccion();
     if (this.tipo() === 'marca' && !ancla) {
-      this.aviso.set(
-        'Selecciona primero una zona del PDF y pulsa Usar selección.',
-      );
+      this.aviso.set('Selecciona primero una zona o fragmento del documento.');
       return;
     }
     this.abrir({ tipo: this.tipo(), anclas: ancla ? [ancla] : [] });
@@ -234,10 +398,11 @@ export class LibrilloEditorComunComponent {
         this.abrir({
           tipo: 'marca',
           id: m.id,
-          anclas: [m.ancla],
+          anclas: m.ancla ? [m.ancla] : [],
           marca: m.tipo,
           color: m.color,
           dificultad: m.d,
+          pendiente: m.pendiente,
         });
       else
         this.aviso.set(
@@ -258,6 +423,7 @@ export class LibrilloEditorComunComponent {
     tipo: Tipo;
     id?: string;
     claveEvaluacion?: string;
+    pendiente?: boolean;
     contenido?: ContenidoMaterial;
     anclas: AnclaMaterial[];
     marca?: TipoMarca;
@@ -270,10 +436,16 @@ export class LibrilloEditorComunComponent {
       tipo: x.tipo,
       id: x.id,
       claveEvaluacion: x.claveEvaluacion,
-      contenido: { ...c },
+      pendiente: x.pendiente,
+      contenido: {
+        ...c,
+        ...(typeof c.tr === 'string' && c.trampa === undefined
+          ? { trampa: c.tr }
+          : {}),
+      },
       anclas: structuredClone(x.anclas),
       q: control(c.q),
-      exp: control(c.exp),
+      exp: control(c.exp ?? c.x),
       opciones: new FormArray((c.o ?? ['', '', '', '']).map(control)),
       ok: new FormControl<number | null>(c.ok ?? null),
       f: control(c.f),
@@ -315,17 +487,20 @@ export class LibrilloEditorComunComponent {
   }
   textoAncla(a: AnclaMaterial) {
     return a.formato === 'pdf'
-      ? 'PDF · Página ' +
+      ? 'Página ' +
           a.pagina +
           (a.texto ? ' · ' + a.texto : ' · Zona seleccionada')
-      : 'R12 · Hoja ' + a.hoja;
+      : 'Hoja ' +
+          a.hoja +
+          ' · ' +
+          a.ev.map((x) => (Array.isArray(x) ? x[0] : x)).join(' · ');
   }
   tituloItem(i: ItemMaterialDoc) {
     return i.contenido.q || i.contenido.f || etiquetas[i.tipo];
   }
   private convertir(f: Borrador): ItemMaterialDoc | MarcaMaterialDoc | null {
     if (f.tipo === 'marca') {
-      if (f.anclas.length !== 1) {
+      if (f.anclas.length > 1 || (!f.id && f.anclas.length !== 1)) {
         this.errorFormulario.set(
           'Una marca requiere exactamente una referencia.',
         );
@@ -367,6 +542,10 @@ export class LibrilloEditorComunComponent {
         ok,
         d: f.dificultad,
         exp: texto(f.exp.value),
+        ...(f.contenido.x !== undefined ? { x: texto(f.exp.value) } : {}),
+        ...(typeof f.contenido.tr === 'string'
+          ? { tr: f.contenido.trampa ?? '' }
+          : {}),
       };
     } else if (f.tipo === 'cards') {
       const a = texto(f.f.value),
@@ -407,29 +586,37 @@ export class LibrilloEditorComunComponent {
     if (!f || this.ocupado() || this.conflicto()) return;
     const dato = this.convertir(f);
     if (!dato) return;
-    const next = structuredClone(this.material());
-    if ('ancla' in dato)
-      next.marcas = [
-        ...next.marcas.filter((m) => m.id !== f.id || !f.id),
-        dato,
-      ];
-    else
-      next.items = [...next.items.filter((i) => i.id !== f.id || !f.id), dato];
-    if (await this.guardar('borrador', next)) {
+    const op: OperacionEditorial = {
+      op: f.id ? 'editar' : 'crear',
+      tipo: f.tipo,
+      id: f.id,
+      anclas: f.anclas,
+      ...(f.tipo === 'marca'
+        ? { tipoMarca: f.marca, color: f.color, d: f.dificultad }
+        : { contenido: (dato as ItemMaterialDoc).contenido }),
+    };
+    if (await this.guardar('borrador', [op])) {
       this.cerrarFormulario();
       this.seleccion.set(null);
+      return true;
     }
+    return false;
   }
   async retirar() {
     const f = this.formulario();
-    if (!f?.id) return;
-    const next = structuredClone(this.material());
-    if (f.tipo === 'marca')
-      next.marcas = next.marcas.filter((m) => m.id !== f.id);
-    else next.items = next.items.filter((i) => i.id !== f.id);
-    if (await this.guardar('borrador', next)) this.cerrarFormulario();
+    if (!f?.id || !window.confirm('¿Retirar este elemento del borrador?'))
+      return;
+    if (
+      await this.guardar('borrador', [
+        { op: 'eliminar', tipo: f.tipo, id: f.id },
+      ])
+    )
+      this.cerrarFormulario();
   }
-  async guardar(accion: 'borrador' | 'publicar', material = this.material()) {
+  async guardar(
+    accion: 'borrador' | 'publicar',
+    operaciones: OperacionEditorial[] = [],
+  ) {
     if (
       this.ocupado() ||
       this.conflicto() ||
@@ -444,12 +631,12 @@ export class LibrilloEditorComunComponent {
     this.errorFormulario.set('');
     try {
       const d = await this.pedir(
-        this.api.guardar(this.id, sha, revision, accion, material),
+        accion === 'publicar'
+          ? this.api.publicar(this.id, revision)
+          : this.api.guardar(this.id, revision, operaciones),
       );
       if (!this.vigente() || sha !== this.revisionPdf()) return false;
-      this.material.set(d.material);
-      this.revision.set(d.revision);
-      this.publicado.set(d.publicado);
+      this.aplicar(d);
       this.aviso.set(
         accion === 'publicar' ? 'Publicado.' : 'Borrador guardado.',
       );
@@ -469,32 +656,30 @@ export class LibrilloEditorComunComponent {
   private mensaje(e: unknown) {
     if (e instanceof HttpErrorResponse && e.status === 409) {
       this.conflicto.set(true);
+      if (
+        typeof e.error?.message === 'string' &&
+        e.error.message.includes('borrador R12')
+      )
+        return 'Hay un borrador anterior de la fuente que necesita recuperación administrativa. Tus cambios no se han sobrescrito.';
       return 'Otra sesión o una revisión nueva ha modificado el documento. Tus cambios siguen en el formulario; no se han sobrescrito.';
     }
     return 'No se pudo completar la operación editorial.';
   }
   verificar() {
-    const anclas = [
-      ...this.material().items.flatMap((i) => i.anclas),
-      ...this.material().marcas.map((m) => m.ancla),
-    ];
-    const anteriores = anclas.filter(
-      (a) => a.formato === 'pdf' && a.revision !== this.revisionPdf(),
-    ).length;
+    const anteriores = this.pendientes();
     this.aviso.set(
       anteriores
         ? anteriores +
-            ' referencia(s) pertenecen a otra revisión del PDF. Compruébalas antes de publicar.'
+            ' elemento(s) tienen referencias pendientes. Compruébalas antes de publicar.'
         : 'Las referencias pertenecen a las revisiones conocidas del documento.',
     );
   }
   recargar() {
     if (this.formulario()) return;
-    this.revisionPdf.set('');
     this.revision.set('');
     this.seleccion.set(null);
     this.conflicto.set(false);
-    void this.workspace()?.cargar();
+    void this.cargarEditorial().then(() => this.workspace()?.cargar());
   }
   cambioDialogo(visible: boolean) {
     if (!visible && !this.eligiendoReferencia() && !this.ocupado())
@@ -529,11 +714,13 @@ export class LibrilloEditorComunComponent {
   }
   cerrarFormulario() {
     this.dialogo.set(false);
+    this.auxiliarTexto.set(false);
     this.formulario.set(null);
     this.eligiendoReferencia.set(false);
     this.errorFormulario.set('');
   }
   cancelarReferencia() {
+    this.auxiliarTexto.set(false);
     this.eligiendoReferencia.set(false);
     if (this.formulario()) this.dialogo.set(true);
   }
@@ -543,15 +730,18 @@ export class LibrilloEditorComunComponent {
     this.seleccion.set(null);
   }
   volver() {
-    if (this.confirmarSalida())
-      void this.router.navigate(['/app/documentacion'], {
-        queryParams: this.parametrosLista,
-      });
+    void this.router.navigate(['/app/documentacion'], {
+      queryParams: this.parametrosLista,
+    });
   }
-  confirmarSalida() {
-    return (
-      !this.formulario() ||
-      window.confirm('Hay un formulario sin guardar. ¿Salir del editor?')
+  async confirmarSalida() {
+    if (this.ocupado()) return false;
+    if (this.vinculos() && !(await this.panelVinculos()?.confirmarSalida()))
+      return false;
+    if (!this.formulario()) return true;
+    if (!this.conflicto() && (await this.guardarFormulario())) return true;
+    return window.confirm(
+      'No se pudieron guardar los cambios. ¿Salir sin guardarlos?',
     );
   }
   @HostListener('window:beforeunload', ['$event'])

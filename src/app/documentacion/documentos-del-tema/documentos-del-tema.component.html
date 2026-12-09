@@ -138,22 +138,6 @@
         !modoTemario() || puedeLeer || edicionDisponible || !doc.isDownloadable
       ) {
         <div class="doc-acciones">
-          @if (
-            modoTemario() &&
-            edicionDisponible &&
-            puedeLeer &&
-            doc.librillo?.edicion === "R12"
-          ) {
-            <button
-              type="button"
-              pButton
-              class="p-button-sm p-button-outlined"
-              (click)="abrir(doc)"
-              [attr.aria-label]="'Abrir PDF de ' + titulo"
-            >
-              Abrir PDF
-            </button>
-          }
           @if (!modoTemario() && edicionDisponible) {
             <a
               [id]="'librillo-doc-' + doc.id"
@@ -161,7 +145,7 @@
               [routerLink]="enlaceEdicion(doc)"
             >
               <i class="pi pi-book" aria-hidden="true"></i>
-              <span>Abrir edición interactiva</span>
+              <span>Abrir Librillo</span>
             </a>
           }
           @if (modoTemario() && (doc.isDownloadable || !edicionDisponible)) {

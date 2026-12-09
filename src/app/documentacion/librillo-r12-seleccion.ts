@@ -176,6 +176,8 @@ export function adaptarSeleccionEditorial(
     revision: string;
     origin: string;
     editar: boolean;
+    soloMaterial?: boolean;
+    versionMotor?: number;
     posicion: PosicionEditorial;
   },
 ): string {
@@ -187,7 +189,7 @@ export function adaptarSeleccionEditorial(
     ancla,
     () => `vozInit();
 (function editorR12(cfg) {
-  const enviar = (accion, datos = {}) => parent.postMessage({instance:cfg.instance, revision:cfg.revision, type:'r12-editor', accion, ...datos}, cfg.origin);
+  const enviar = (accion, datos = {}) => parent.postMessage({instance:cfg.instance, revision:cfg.revision, versionMotor:cfg.versionMotor, type:'r12-editor', accion, ...datos}, cfg.origin);
   const sc = $('#pText');
   const posicion = () => ({hoja:S.hoja, desplazamiento:sc.scrollTop - SH[S.hoja].sec.offsetTop});
   let timer;
@@ -212,7 +214,7 @@ export function adaptarSeleccionEditorial(
   let bloque = 0, hojaBloque = S.hoja, sel = null;
   function boton(label, fn) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'editorial-btn'; b.textContent = label; b.setAttribute('aria-label', label.replace(/^✎ /, ''));
-    b.addEventListener('pointerdown', e => { if (sel) e.preventDefault(); });
+    b.addEventListener('pointerdown', e => { capturarSeleccion(); if (sel) e.preventDefault(); });
     b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b;
   }
   function abrir(tipo, hoja, indice) {
@@ -221,7 +223,10 @@ export function adaptarSeleccionEditorial(
   function editarObjeto(el, objeto, tipo, etiqueta) {
     if (!el || !objeto || !Number.isInteger(objeto.i) || !Number.isInteger(objeto.h)) return;
     if (el.querySelector('.editorial-btn')) return;
-    el.append(boton(etiqueta, () => abrir(tipo, objeto.h, objeto.i)));
+    if (cfg.soloMaterial) {
+      const id = objeto.tfId || objeto.id;
+      if (typeof id === 'string') el.append(boton(etiqueta, () => enviar('editar-item', {tipo,id})));
+    } else el.append(boton(etiqueta, () => abrir(tipo, objeto.h, objeto.i)));
   }
   function montar() {
     if (hojaBloque !== S.hoja) { bloque = 0; hojaBloque=S.hoja; sel=null; }
@@ -232,7 +237,8 @@ export function adaptarSeleccionEditorial(
     const herramientas = $('#tools');
     if (!herramientas || herramientas.querySelector('.editorial-tools')) return;
     const grupo = document.createElement('div'); grupo.className = 'editorial-tools'; grupo.setAttribute('aria-label','Herramientas editoriales');
-    grupo.append(boton('✎ Editar texto', () => abrir('bloques', hojaBloque, bloque)),
+    if (cfg.soloMaterial) grupo.append(boton('Usar selección', () => { if (sel) enviar('seleccion', {seleccion:sel, posicion:posicion()}); else enviar('sin-seleccion'); }));
+    else grupo.append(boton('✎ Editar texto', () => abrir('bloques', hojaBloque, bloque)),
       boton('Subrayados', () => enviar('subrayados', {hoja:S.hoja, posicion:posicion()})),
       boton('Usar selección', () => { if (sel) enviar('seleccion', {seleccion:sel, posicion:posicion()}); else enviar('sin-seleccion'); }),
       boton('+ Subrayar', () => { if(sel) enviar('subrayar', {seleccion:sel, posicion:posicion()}); else enviar('sin-seleccion'); }));
@@ -253,7 +259,7 @@ export function adaptarSeleccionEditorial(
     const el = e.target.closest('.blk'); if (!el) return;
     seleccionar(el); e.stopPropagation();
   }, true);
-  document.addEventListener('selectionchange', () => {
+  function capturarSeleccion() {
     const s = getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return;
     const r = s.getRangeAt(0), start = r.startContainer, el = (start.nodeType === 1 ? start : start.parentElement)?.closest('.blk');
     if (!el || !el.contains(r.endContainer)) { sel=null; return; }
@@ -270,7 +276,8 @@ export function adaptarSeleccionEditorial(
     };
     const a = offset(r.startContainer,r.startOffset), b = offset(r.endContainer,r.endOffset);
     sel = a >= 0 && b > a ? {hoja:hojaBloque,bloque,inicio:a,fin:b} : null;
-  });
+  }
+  document.addEventListener('selectionchange', capturarSeleccion);
   for (const id of ['#ab-t','#ab-c','#ab-d','#tools']) observar.observe($(id), {childList:true});
   montar(); restaurar();
 })(${datos});
