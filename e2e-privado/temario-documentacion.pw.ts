@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { documentoPdf } from './documento-pdf.fixture';
 import { servidorEstudio } from './estudio.fixture';
+import { capacidades, html } from './librillo-comun.fixture';
 
 const rutaAdmin = '/app/documentacion';
 const rutaTemario = '/app/librillos';
@@ -95,6 +96,47 @@ async function prepararAdmin(
           pagination: { count: datos.length, take, skip, searchTerm },
         },
       });
+    },
+  );
+  await page.route('**/documentos/' + idDoc + '/librillo/gestion', (route) =>
+    route.fulfill({
+      json: {
+        documentoId: idDoc,
+        titulo: tituloPdf(10),
+        formato: 'pdf',
+        paginas: 2,
+        revision: 'gestion-qa',
+        revisionContenido: revision,
+        material: { items: [], marcas: [] },
+        publicado: true,
+      },
+    }),
+  );
+  await page.route(
+    '**/documentos/' + idDoc + '/librillo/estudio**',
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/app'))
+        return route.fulfill({
+          contentType: 'text/html',
+          body: html('pdf', true),
+        });
+      if (path.endsWith('/estudio'))
+        return route.fulfill({
+          json: {
+            versionMotor: 2,
+            formato: 'pdf',
+            revisionPdf: revision,
+            revisionContenido: revision,
+            titulo: tituloPdf(10),
+            paginas: 2,
+            material: { items: [], marcas: [] },
+            referencias: [],
+            capacidades,
+          },
+        });
+      acciones.personales++;
+      return route.fulfill({ status: 403, json: {} });
     },
   );
   await page.route('**/documentos/download/*', (route) => {
@@ -205,6 +247,21 @@ async function prepararAdmin(
   };
 }
 
+async function abrirVinculos(page: Page) {
+  await expect(
+    page
+      .frameLocator('[data-testid="estudio-iframe"]')
+      .locator('.pdf-raster')
+      .first(),
+  ).toHaveAttribute('src', /^blob:/);
+  await page
+    .getByRole('button', { name: 'Vínculos existentes', exact: true })
+    .click();
+  await expect(
+    page.getByRole('region', { name: 'Vínculos existentes' }),
+  ).toBeVisible();
+}
+
 async function marcarFragmento(page: Page) {
   const fragmento = page
     .locator('.texto-pdf')
@@ -288,6 +345,7 @@ test.describe('Documentación y Temario integrados', () => {
       new RegExp(rutaAdmin + '/librillo/editor/' + idDoc),
     );
     expect(acciones.descargasDeFila).toBe(0);
+    await abrirVinculos(page);
     await expect(page.getByTestId('pagina-librillo')).toHaveText(
       'Página 1 de 2',
     );
@@ -334,15 +392,15 @@ test.describe('Documentación y Temario integrados', () => {
     ).toBeVisible();
     expect(guardados).toEqual(['borrador', 'publicada']);
     expect(acciones).toEqual({
-      pdf: 1,
+      pdf: 2,
       descargasDeFila: 0,
       vistasPrevias: 2,
       personales: 0,
     });
 
     await page
-      .getByRole('link', { name: /Documentación/ })
-      .last()
+      .getByRole('banner', { name: 'Edición del Librillo' })
+      .getByRole('button', { name: 'Volver al campus' })
       .click();
     await expect(librillo).toBeVisible();
     await expect(page.getByPlaceholder('Buscar documentos')).toHaveValue(
@@ -364,6 +422,7 @@ test.describe('Documentación y Temario integrados', () => {
       name: new RegExp(tituloPdf(10)),
     });
     await librillo.click();
+    await abrirVinculos(page);
     await page.getByRole('button', { name: 'Página siguiente' }).click();
     await expect(page.getByTestId('pagina-librillo')).toHaveText(
       'Página 2 de 2',
@@ -379,14 +438,16 @@ test.describe('Documentación y Temario integrados', () => {
     await expect(texto).toHaveValue('Un borrador que aún no se ha guardado');
     await expect(texto).toBeFocused();
 
-    await page.locator('.p-menuitem-link[href="/app/documentacion"]').click();
+    await page
+      .getByRole('button', { name: 'Volver al material', exact: true })
+      .click();
     await expect(cambios).toBeVisible();
     await cambios.getByRole('button', { name: 'Seguir editando' }).click();
     await expect(texto).toBeFocused();
 
     const salir = page
-      .locator('app-librillo-editor')
-      .getByRole('link', { name: 'Documentación' });
+      .getByRole('banner', { name: 'Edición del Librillo' })
+      .getByRole('button', { name: 'Volver al campus' });
     await salir.click();
     await expect(cambios).toBeVisible();
     fallos.guardar = true;
