@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -568,11 +569,9 @@ test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamie
   try {
     const page = await backend.preparar(a);
     const f = await abrirLibrillo(page, backend);
-    const volver = page.getByRole('button', {
-      name: 'Volver al campus',
-      exact: true,
-    });
+    const volver = salidaCampus(page);
     await expect(volver).toBeVisible();
+    await expect(volver.locator('img')).toBeVisible();
     await expect(f.locator('.bar .logo')).toBeHidden();
     await expect(f.locator('.bar #sync')).toBeHidden();
     await expect(
@@ -922,7 +921,7 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   ).toHaveCount(0);
   await edicion.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await salidaCampus(page).click();
   await expect.poll(() => parametros().get('tema')).toBeNull();
   await expect.poll(() => parametros().get('doc')).toBeNull();
   await expect.poll(() => parametros().get('vista')).toBe('documentos');
@@ -938,10 +937,8 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   await expect(
     page.getByRole('button', { name: 'Abrir PDF original' }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Volver al campus' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await expect(salidaCampus(page)).toBeVisible();
+  await salidaCampus(page).click();
   await expect(buscar).toHaveValue('estatutos de prueba');
   await expect(edicion).toBeFocused();
 
@@ -952,7 +949,7 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   ).toHaveCount(0);
   // El PDF conserva su propio retorno mientras el campus está oculto.
   await expect(page.locator('.lateral-bar')).toBeHidden();
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await salidaCampus(page).click();
   await page.locator('.lateral-bar').hover();
   await expect(link).toBeVisible();
 

@@ -10,6 +10,37 @@
 @import "./app/cursos/ui/prose";
 @import "./app/planificacion/planificacion-admin/planificacion-import.global";
 
+// Logo de retorno en los estados sin motor interactivo del Librillo.
+.campus-logo-salida {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: #151515;
+  cursor: pointer;
+
+  img {
+    width: 100px;
+    height: 36px;
+    object-fit: contain;
+    content: var(--campus-navigation-logo, url("/white_logo.png"));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
 // Aula APLICACION inmersiva (temporal): el padre no scrollea; el único scroll
 // vertical vive dentro del iframe de la aplicación.
 body.aula-inmersiva-activa {

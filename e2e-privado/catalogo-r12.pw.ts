@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test } from '@playwright/test';
 import alumnoFixture from '../e2e/fixtures/user-alumno.json';
 import { mkdirSync } from 'node:fs';
@@ -112,7 +113,7 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
   await visor(page).locator('#hojaSel').selectOption('1');
   await expect(page.locator('.lateral-bar')).toBeHidden();
-  await visor(page).locator('#homeBtn').click();
+  await salidaCampus(visor(page)).click();
   await expect(page.locator('.lateral-bar')).toBeVisible();
   await expect(
     page.getByText(/Hoja 2 de 19 · \d+ de \d+ preguntas contestadas/),
@@ -133,7 +134,7 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await page.getByRole('link', { name: 'Documento común' }).click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
   await expect(page.locator('.lateral-bar')).toBeHidden();
-  await visor(page).locator('#homeBtn').click();
+  await salidaCampus(visor(page)).click();
   await expect(page.locator('.lateral-bar')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Ayuntamiento de Valencia' }),
@@ -254,7 +255,7 @@ for (const width of [390, 1180]) {
       await expect(
         page.locator('app-layout > .grid > .lateral-bar'),
       ).toBeHidden();
-      await visor(page).locator('#homeBtn').click();
+      await salidaCampus(visor(page)).click();
     };
     await page.goto('/app/librillos?vista=documentos');
     const buscar = page.getByRole('searchbox', { name: 'Buscar documentos' });

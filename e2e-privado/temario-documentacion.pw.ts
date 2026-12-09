@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { documentoPdf } from './documento-pdf.fixture';
 import { servidorEstudio } from './estudio.fixture';
@@ -398,10 +399,7 @@ test.describe('Documentación y Temario integrados', () => {
       personales: 0,
     });
 
-    await page
-      .getByRole('banner', { name: 'Edición del Librillo' })
-      .getByRole('button', { name: 'Volver al campus' })
-      .click();
+    await salidaCampus(page).click();
     await expect(librillo).toBeVisible();
     await expect(page.getByPlaceholder('Buscar documentos')).toHaveValue(
       'PDF de QA',
@@ -445,9 +443,7 @@ test.describe('Documentación y Temario integrados', () => {
     await cambios.getByRole('button', { name: 'Seguir editando' }).click();
     await expect(texto).toBeFocused();
 
-    const salir = page
-      .getByRole('banner', { name: 'Edición del Librillo' })
-      .getByRole('button', { name: 'Volver al campus' });
+    const salir = salidaCampus(page);
     await salir.click();
     await expect(cambios).toBeVisible();
     fallos.guardar = true;

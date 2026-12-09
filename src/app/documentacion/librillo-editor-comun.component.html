@@ -1,13 +1,15 @@
 <header class="editor-bar" aria-label="Edición del Librillo">
-  <button
-    pButton
-    type="button"
-    icon="pi pi-arrow-left"
-    label="Volver al campus"
-    aria-label="Volver al campus"
-    class="p-button-sm p-button-text"
-    (click)="volver()"
-  ></button>
+  @if (!logoMotorDisponible()) {
+    <button
+      type="button"
+      class="campus-logo-salida"
+      aria-label="Técnika Fire — Volver al campus"
+      title="Volver al campus"
+      (click)="volver()"
+    >
+      <img src="/white_logo.png" alt="" />
+    </button>
+  }
   <strong class="editor-titulo">{{ titulo() }}</strong>
   <div class="modo" role="group" aria-label="Modo editorial">
     <button

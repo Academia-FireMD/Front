@@ -131,6 +131,11 @@ export class PreviaLibrillosComponent {
   private opcionesSalidaPendiente?: NavigationBehaviorOptions;
   private readonly visorPdf = viewChild(PreviaLibrillosPdfComponent);
   protected readonly visorR12 = viewChild(EstudioWorkspaceComponent);
+  protected logoMotorDisponible() {
+    return (
+      this.lectorMotorActivo() && !!this.visorR12()?.logoInternoDisponible()
+    );
+  }
   readonly panelPractica = viewChild(LibrilloPracticaComponent);
   private readonly botonRegreso =
     viewChild<ElementRef<HTMLButtonElement>>('botonRegreso');

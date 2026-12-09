@@ -103,6 +103,9 @@ export class LibrilloEditorComunComponent {
   private readonly auth = inject(AuthService);
   private readonly sesion = this.auth.sessionSnapshot();
   private readonly workspace = viewChild(EstudioWorkspaceComponent);
+  protected logoMotorDisponible() {
+    return !!this.workspace()?.logoInternoDisponible();
+  }
   readonly id = Number(this.route.snapshot.paramMap.get('documentoId'));
   readonly parametrosLista = parametrosListaDocumentacion(
     this.route.snapshot.queryParamMap,

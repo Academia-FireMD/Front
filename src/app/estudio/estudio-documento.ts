@@ -234,6 +234,18 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
       "const hb = $('#homeBtn'), lg = $('.bar .logo');",
       "const hb = $('#homeBtn'), lg = $('.bar .logo'); const pdf = $('#pdfOriginalBtn'); if (pdf) pdf.addEventListener('click', () => window.TF_ESTUDIO.navegacionR12('pdf')); const extra = $('#campusExtra'); if (extra) { extra.addEventListener('click', e => { const b = e.target.closest('[data-accion]'); if (b) { extra.open=false; window.TF_ESTUDIO.navegacionExtraR12(b.dataset.accion); } }); extra.addEventListener('keydown', e => { if(e.key==='Escape' && extra.open){ e.stopPropagation(); extra.open=false; extra.querySelector('summary').focus(); } }); document.addEventListener('pointerdown', e => { if(extra.open && !extra.contains(e.target)) extra.open=false; }); }",
     );
+    // El motor ya guarda y sincroniza en goHome: se conserva esa salida,
+    // pero el logo es ahora el único control visible de retorno.
+    documento = sustituir(
+      documento,
+      "if (hb) { hb.hidden = false; hb.addEventListener('click', goHome); }",
+      'if (hb) hb.remove();',
+    );
+    documento = sustituir(
+      documento,
+      "if (lg) { lg.style.cursor = 'pointer'; lg.title = 'Volver al temario'; lg.addEventListener('click', goHome); }",
+      "if (lg) { const boton = document.createElement('button'); boton.type = 'button'; boton.className = 'r12-logo-salida'; boton.setAttribute('aria-label', 'Técnika Fire — Volver al campus'); boton.title = 'Volver al campus'; lg.before(boton); boton.append(lg); boton.addEventListener('click', goHome); }",
+    );
     const arranque = 'syncStart();';
     if (!documento.includes(arranque))
       throw new Error('Falta el arranque de sincronización R12');
@@ -287,6 +299,8 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
           .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
           .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
         }
+        .bar .r12-logo-salida { display:flex; align-items:center; flex:none; min-height:44px; border:0; padding:0; background:transparent; cursor:pointer; }
+        .bar .r12-logo-salida:focus-visible { outline:2px solid var(--bar-ink); outline-offset:2px; border-radius:4px; }
         .bar .logo[data-campus-marca] { max-width:110px; object-fit:contain; }
         :root[data-campus-r12-marca="personalizada"] {
           --brand:var(--primary-color); --brand-ink:var(--primary-color-text);

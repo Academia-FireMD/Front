@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test } from '@playwright/test';
 import {
   html,
@@ -418,7 +419,7 @@ test('el editor textual único guarda y publica material sin exponer el borrador
       /Trabajo sin sobrescribir/,
     );
     await formulario.getByRole('button', { name: 'Cancelar' }).click();
-    await admin.getByRole('button', { name: 'Volver al campus' }).click();
+    await salidaCampus(visor(admin)).click();
     await expect(admin).toHaveURL(/\/app\/documentacion(?:\?|$)/);
     expect(mutaciones).toEqual([]);
   } finally {

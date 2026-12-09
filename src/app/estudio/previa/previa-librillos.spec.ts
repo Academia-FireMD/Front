@@ -162,6 +162,7 @@ jest.mock('../estudio-workspace.component', () => {
     @Output() pdfClasico = new EventEmitter();
     @Output() navegacionR12 = new EventEmitter();
     readonly url = () => null;
+    readonly logoInternoDisponible = jest.fn(() => false);
     readonly guardarAntesDeSalir = jest.fn(async () => undefined);
   }
   return { EstudioWorkspaceComponent: WorkspacePrueba };
@@ -428,7 +429,7 @@ describe('Navegación del Temario', () => {
     expect(harness.routeNativeElement?.querySelector('.salida-r12')).toBeNull();
     expect(
       harness.routeNativeElement?.querySelector(
-        'button[aria-label="Volver al campus"]',
+        'button[aria-label="Técnika Fire — Volver al campus"]',
       ),
     ).not.toBeNull();
     expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
@@ -456,7 +457,9 @@ describe('Navegación del Temario', () => {
       doc.identificador,
     );
     expect(
-      root.querySelector('[aria-label="Volver al campus"]'),
+      root.querySelector(
+        'button[aria-label="Técnika Fire — Volver al campus"] img',
+      ),
     ).not.toBeNull();
     expect(root.querySelector('p-dropdown, [role="tablist"]')).toBeNull();
     expect(visor(harness).documento).toBe(doc);

@@ -1,24 +1,23 @@
-@if (tipo === "librillo" && !enPrevia && !integrado) {
-  <div class="visor-header">
-    <button
-      #volverButton
-      pButton
-      type="button"
-      class="p-button-text visor-volver"
-      aria-label="Volver al campus"
-      (click)="volver()"
-      [disabled]="saliendo()"
-      data-testid="estudio-volver"
-    >
-      <i class="pi pi-arrow-left" aria-hidden="true"></i> Volver al campus
-    </button>
-  </div>
-}
 @if (
-  !activeR12() && (tipo === "librillo" || desdeGestion() || mostrarEstado())
+  (!activeR12() &&
+    (tipo === "librillo" || desdeGestion() || mostrarEstado())) ||
+  (tipo === "librillo" && !enPrevia && !integrado && !logoInternoDisponible())
 ) {
   <header class="visor-header">
-    @if (desdeGestion()) {
+    @if (tipo === "librillo" && !enPrevia && !integrado) {
+      <button
+        #volverButton
+        type="button"
+        class="campus-logo-salida"
+        aria-label="Técnika Fire — Volver al campus"
+        title="Volver al campus"
+        (click)="volver()"
+        [disabled]="saliendo()"
+        data-testid="estudio-volver"
+      >
+        <img src="/white_logo.png" alt="" />
+      </button>
+    } @else if (desdeGestion() && tipo !== "librillo") {
       <button
         #volverButton
         type="button"

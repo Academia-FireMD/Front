@@ -197,6 +197,10 @@ export class EstudioWorkspaceComponent {
     return this.active?.edition === 'R12';
   }
 
+  logoInternoDisponible() {
+    return !!this.url() && this.activeR12();
+  }
+
   readonly documentoPrevia = input<number>();
   readonly accionesExtra = input<readonly AccionDocumentoR12[]>([]);
   readonly accionDocumentoR12 = output<AccionDocumentoR12>();

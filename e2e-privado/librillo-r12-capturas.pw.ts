@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -38,6 +39,22 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
           `<head><style>${fuente}</style><script>window.TF_HOME=()=>{};</script>`,
       ),
   );
+  // Igualamos sólo el cambio de navegación solicitado: retirar el botón
+  // paralelo y conservar el logo como control nativo táctil (44 px). Esto
+  // permite comparar exactamente la geometría restante, sin tolerancias.
+  await original.locator('#homeBtn').evaluate((boton) => boton.remove());
+  await original.locator('.bar .logo').evaluate((logo) => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'r12-logo-salida';
+    boton.setAttribute('aria-label', 'Técnika Fire — Volver al campus');
+    logo.before(boton);
+    boton.append(logo);
+  });
+  await original.addStyleTag({
+    content:
+      '.bar .r12-logo-salida { display:flex; align-items:center; flex:none; min-height:44px; border:0; padding:0; background:transparent; cursor:pointer; }',
+  });
   const medidas: Record<string, unknown> = {};
   for (const [width, height] of [
     [820, 1180],
@@ -48,26 +65,26 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
     await page.setViewportSize({ width, height });
 
     const lector = page.getByTestId('estudio-iframe');
-    await expect(
-      page.getByRole('button', { name: 'Volver al campus' }),
-    ).toBeVisible();
+    await expect(salidaCampus(page)).toHaveCount(0);
+    await expect(salidaCampus(frame)).toBeVisible();
     await expect
       .poll(async () => {
         const r = await lector.boundingBox();
         return (
           !!r &&
           Math.round(r.width) === width &&
-          r.y > 0 &&
+          r.y === 0 &&
           Math.round(r.y + r.height) === height
         );
       })
       .toBe(true);
     const area = (await lector.boundingBox())!;
     await original.setViewportSize({ width, height: Math.round(area.height) });
-    await expect(frame.locator('#homeBtn, #thmBtn, .bar .logo')).toHaveCount(3);
-    for (const selector of ['#homeBtn', '#thmBtn', '.bar .logo'])
+    await expect(frame.locator('#homeBtn')).toHaveCount(0);
+    await expect(frame.locator('button.r12-logo-salida')).toHaveCount(1);
+    for (const selector of ['#thmBtn', 'button.r12-logo-salida .logo'])
       await expect(frame.locator(selector)).toBeVisible();
-    await expect(page.getByTestId('estudio-volver')).toBeVisible();
+    await expect(page.getByTestId('estudio-volver')).toHaveCount(0);
     await expect(page.locator('app-appearance-toggle')).toHaveCount(0);
     await expect(page.locator('.lateral-bar')).toBeHidden();
     await expect(frame.locator('#hojaSel')).toHaveValue('0');
@@ -252,7 +269,7 @@ test('la cabecera R12 conserva el tema, PDF disponible y vuelta al campus', asyn
   await expect.poll(() => preferidas).toEqual(['dark', 'system']);
   await frame.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(frame.locator('#hojaSel')).toHaveValue('1');
-  await frame.locator('#homeBtn').click();
+  await salidaCampus(frame).click();
   await expect(page).toHaveURL(/\/app\/librillos\?/);
   await expect(page.locator('.lateral-bar')).toBeVisible();
   await page.goto(base + '&original=pdf');
@@ -277,7 +294,7 @@ test('la cabecera R12 conserva el tema, PDF disponible y vuelta al campus', asyn
     await page.screenshot({
       path: join(capturas, 'estatutos-canonico-textual-1180x820.png'),
     });
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await salidaCampus(frame).press('Enter');
   await expect(page).toHaveURL(/\/app\/librillos\?/);
 });
 

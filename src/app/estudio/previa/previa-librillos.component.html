@@ -7,21 +7,20 @@
   class="cabecera"
   [class.cabecera-estudio]="!esBiblioteca() && lectorPdfActivo()"
   [class.cabecera-r12]="!esBiblioteca() && lectorMotorActivo()"
+  [class.cabecera-motor-sin-controles]="
+    !esBiblioteca() && logoMotorDisponible() && !previaAdmin()
+  "
   aria-labelledby="titulo-temario"
 >
-  @if (!esBiblioteca() && lectorPdfActivo()) {
-    <img class="marca-estudio" src="/white_logo.png" alt="Técnika Fire" />
-  }
-  @if (!esBiblioteca()) {
+  @if (!esBiblioteca() && !logoMotorDisponible()) {
     <button
-      pButton
       type="button"
-      class="p-button-text volver-biblioteca"
-      aria-label="Volver al campus"
+      class="campus-logo-salida"
+      aria-label="Técnika Fire — Volver al campus"
+      title="Volver al campus"
       (click)="salirAlCampus()"
     >
-      <i class="pi pi-arrow-left" aria-hidden="true"></i
-      ><span>Volver al campus</span>
+      <img src="/white_logo.png" alt="" />
     </button>
   }
   <h1

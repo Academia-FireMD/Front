@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -109,9 +110,9 @@ test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al 
   await expect(
     frame.getByRole('button', { name: 'Edición interactiva' }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Volver al campus' }),
-  ).toBeVisible();
+  await expect(salidaCampus(frame)).toBeVisible();
+  await expect(salidaCampus(page)).toHaveCount(0);
+  await expect(frame.locator('#homeBtn')).toHaveCount(0);
   await page.goto(
     '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=librillo',
   );
@@ -119,7 +120,7 @@ test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al 
     'src',
     /^blob:/,
   );
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await salidaCampus(frame).click();
   await expect(
     page.getByRole('heading', { name: 'Mis documentos' }),
   ).toBeVisible();
@@ -168,6 +169,12 @@ test('fallo de acceso V2 no ofrece visor clásico', async ({ context }) => {
   await expect(
     page.getByRole('button', { name: 'Abrir visor PDF clásico' }),
   ).toHaveCount(0);
+  await expect(salidaCampus(page)).toBeVisible();
+  await expect(salidaCampus(page).locator('img')).toBeVisible();
+  await salidaCampus(page).click();
+  await expect(
+    page.getByRole('heading', { name: 'Mis documentos' }),
+  ).toBeVisible();
 });
 
 test('la ruta de estudio individual abre PDF autorizado sin edición catalogada', async ({
@@ -186,6 +193,13 @@ test('la ruta de estudio individual abre PDF autorizado sin edición catalogada'
     'data-estado',
     'saved',
   );
+  await expect(salidaCampus(frame)).toBeVisible();
+  await expect(salidaCampus(page)).toHaveCount(0);
+  await expect
+    .poll(
+      async () => (await page.getByTestId('estudio-iframe').boundingBox())?.y,
+    )
+    .toBe(0);
   await expect(
     page.getByRole('button', {
       name: 'Consultar trabajo anterior en el servidor',
@@ -217,9 +231,15 @@ test('motor V2 ausente ofrece fallback explícito, sin confundir acceso', async 
   await page.getByRole('button', { name: 'Abrir visor PDF clásico' }).click();
   await expect(page).toHaveURL(/vista=pdf-clasico/);
   await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+  await expect(salidaCampus(page)).toBeVisible();
+  await expect(salidaCampus(page).locator('img')).toBeVisible();
+  await salidaCampus(page).click();
+  await expect(
+    page.getByRole('heading', { name: 'Mis documentos' }),
+  ).toBeVisible();
 });
 
-test('el alumno abre un documento textual sin PDF, sin selector y con salida Angular visible', async ({
+test('el alumno abre un documento textual sin PDF, sin selector y con salida exclusiva por logo', async ({
   context,
 }) => {
   const { page, id, tema } = await preparar(context, {
@@ -231,9 +251,9 @@ test('el alumno abre un documento textual sin PDF, sin selector y con salida Ang
   );
   const frame = visor(page);
   await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Volver al campus' }),
-  ).toBeVisible();
+  await expect(salidaCampus(frame)).toBeVisible();
+  await expect(salidaCampus(page)).toHaveCount(0);
+  await expect(frame.locator('#homeBtn')).toHaveCount(0);
   const carpeta =
     process.env['ESTUDIO_QA_CAPTURAS'] ?? test.info().outputPath('capturas');
   mkdirSync(carpeta, { recursive: true });
@@ -244,9 +264,7 @@ test('el alumno abre un documento textual sin PDF, sin selector y con salida Ang
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
-    await expect(
-      page.getByRole('button', { name: 'Volver al campus' }),
-    ).toBeVisible();
+    await expect(salidaCampus(frame)).toBeVisible();
     await page.screenshot({
       path: join(carpeta, 'comun-texto-claro-' + width + '.png'),
     });
@@ -255,7 +273,7 @@ test('el alumno abre un documento textual sin PDF, sin selector y con salida Ang
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.screenshot({ path: join(carpeta, 'comun-texto-oscuro-820.png') });
-  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await salidaCampus(frame).press('Space');
   await expect(
     page.getByRole('heading', { name: 'Mis documentos' }),
   ).toBeVisible();

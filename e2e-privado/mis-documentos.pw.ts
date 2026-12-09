@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { documentoPdf } from './documento-pdf.fixture';
 import { servidorEstudio } from './estudio.fixture';
@@ -205,7 +206,7 @@ for (const width of [390, 1440]) {
       .poll(() => new URL(page.url()).searchParams.get('doc'))
       .toBe(String(ultimoDocumento));
     expect(descargas).toContain(ultimoDocumento);
-    await page.getByRole('button', { name: 'Volver al campus' }).click();
+    await salidaCampus(page).click();
     await expect(
       page.getByRole('heading', { name: 'Mis documentos' }),
     ).toBeVisible();
@@ -258,10 +259,8 @@ for (const width of [390, 1440]) {
       page.getByRole('region', { name: 'PDF de Técnica de rescate' }),
     ).toBeVisible();
     expect(descargas).toContain(documentoRescate);
-    await expect(
-      page.getByRole('button', { name: 'Volver al campus' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Volver al campus' }).click();
+    await expect(salidaCampus(page)).toBeVisible();
+    await salidaCampus(page).click();
     await expect(
       page.getByRole('button', { name: 'Intervención', exact: true }),
     ).toHaveAttribute('aria-expanded', 'true');

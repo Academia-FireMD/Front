@@ -1,3 +1,4 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -404,9 +405,9 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/documentacion/librillo/editor-r12/' + id + '?temaId=4');
   await expect(page).toHaveURL(/librillo\/editor\/.*temaId=4/);
-  await expect(
-    page.getByRole('button', { name: 'Volver al campus' }),
-  ).toBeVisible();
+  const frame = visor(page);
+  await expect(salidaCampus(frame)).toBeVisible();
+  await expect(salidaCampus(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Material · 1 pendientes' }).click();
   await expect(page.getByText(/Pendiente de anclar/)).toBeVisible();
   await page
@@ -415,7 +416,6 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
     .click();
   await expect(page.getByLabel('Anverso')).toHaveValue('Anverso importado');
   await page.getByRole('button', { name: 'Seleccionar referencia' }).click();
-  const frame = visor(page);
   await expect(frame.getByText('Texto R12 sintético 1')).toBeVisible();
   await frame.locator('.blk').first().selectText();
   await frame.getByRole('button', { name: 'Usar selección' }).click();
