@@ -160,22 +160,22 @@
     sincronizar.
   </p>
 }
-@if (
-  historialTextual() ||
-  recuperaciones().length ||
-  borradoresPdfClasicos().length ||
-  cuadernosPdfAnteriores().length
-) {
+@if (historialTextual() || hayCopiasAnteriores()) {
   <aside
     class="visor-aviso visor-recuperacion"
+    [class.visor-recuperacion-consulta]="!hayCopiasAnteriores()"
     aria-label="Trabajo personal anterior"
   >
-    <p>
-      Hay trabajo personal de una versión o visor anterior. Puedes consultar su
-      texto y copiar lo que siga siendo aplicable.
-    </p>
+    @if (hayCopiasAnteriores()) {
+      <p>
+        Hay trabajo personal de una versión o visor anterior. Puedes consultar
+        su texto y copiar lo que siga siendo aplicable.
+      </p>
+    }
     @if (historialTextual()) {
       <button
+        pButton
+        class="p-button-sm p-button-text"
         type="button"
         [disabled]="cargandoHistorialTextual()"
         (click)="consultarHistorialTextual()"
@@ -186,17 +186,19 @@
         <p role="status">{{ estadoHistorialTextual() }}</p>
       }
     }
-    <button
-      type="button"
-      (click)="mostrarRecuperacion.set(!mostrarRecuperacion())"
-    >
-      {{
-        mostrarRecuperacion()
-          ? "Ocultar trabajo anterior"
-          : "Recuperar trabajo anterior"
-      }}
-    </button>
-    @if (mostrarRecuperacion()) {
+    @if (hayCopiasAnteriores()) {
+      <button
+        type="button"
+        (click)="mostrarRecuperacion.set(!mostrarRecuperacion())"
+      >
+        {{
+          mostrarRecuperacion()
+            ? "Ocultar trabajo anterior"
+            : "Recuperar trabajo anterior"
+        }}
+      </button>
+    }
+    @if (hayCopiasAnteriores() && mostrarRecuperacion()) {
       <p>
         La tinta, las imágenes y las respuestas anteriores se conservan en la
         copia descargable. No se asignan automáticamente al texto nuevo.

@@ -111,6 +111,23 @@ iframe {
   flex: 0 1 auto;
 }
 
+.visor-recuperacion-consulta {
+  background: var(--visor-superficie);
+  border-top: 1px solid var(--visor-borde);
+  padding: 0 0.5rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+
+  p {
+    margin: 0;
+  }
+  button {
+    min-height: 44px;
+  }
+}
+
 @media screen {
   :host-context([data-campus-theme="dark"]) {
     --visor-acento: var(

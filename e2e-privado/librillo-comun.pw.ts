@@ -186,6 +186,22 @@ test('la ruta de estudio individual abre PDF autorizado sin edición catalogada'
     'data-estado',
     'saved',
   );
+  await expect(
+    page.getByRole('button', {
+      name: 'Consultar trabajo anterior en el servidor',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Hay trabajo personal de una versión o visor anterior.', {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', {
+      name: 'Recuperar trabajo anterior',
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 test('motor V2 ausente ofrece fallback explícito, sin confundir acceso', async ({

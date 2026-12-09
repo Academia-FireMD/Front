@@ -256,6 +256,14 @@ export class EstudioWorkspaceComponent {
   readonly mostrarRecuperacion = signal(false);
   readonly borradoresPdfClasicos = signal<BorradorPdfLocal[]>([]);
   readonly cuadernosPdfAnteriores = signal<CuadernoPdfAnterior[]>([]);
+  readonly hayCopiasAnteriores = computed(
+    () =>
+      !!(
+        this.recuperaciones().length ||
+        this.borradoresPdfClasicos().length ||
+        this.cuadernosPdfAnteriores().length
+      ),
+  );
   readonly cuadernoPdfAnterior = signal<CuadernoPdfAnteriorDetalle | null>(
     null,
   );
