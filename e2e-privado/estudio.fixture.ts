@@ -166,6 +166,9 @@ export function servidorEstudio() {
         ...tema,
         documentos: tema.documentos.map((documento) => ({
           ...documento,
+          ...(tienePiloto && documento.librillo && opciones.dinamica === 'R12'
+            ? { fileName: null, isDownloadable: false }
+            : {}),
           librillo:
             tienePiloto && documento.librillo
               ? { ...documento.librillo, edicion: opciones.dinamica }

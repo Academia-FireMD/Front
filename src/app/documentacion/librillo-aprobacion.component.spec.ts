@@ -84,4 +84,34 @@ describe('Resumen de aprobación editorial', () => {
     ])
       expect(resumenValido(entrada)).toBe(false);
   });
+  it('permite exclusivamente metadatos importados históricos idénticos y profundos', () => {
+    const anterior = {
+      ...item,
+      contenido: { ...item.contenido, metadataQA: { a: [1, 2], b: true } },
+    };
+    const igual = {
+      ...anterior,
+      contenido: {
+        ...anterior.contenido,
+        q: 'Pregunta modificada',
+        metadataQA: { b: true, a: [1, 2] },
+      },
+    };
+    const validar = (antes: unknown, despues: unknown) =>
+      resumenValido({ items: [cambio(antes, despues)], marcas: [] });
+    expect(validar(anterior, igual)).toBe(true);
+    expect(
+      validar(anterior, {
+        ...igual,
+        contenido: { ...igual.contenido, metadataQA: { b: false, a: [1, 2] } },
+      }),
+    ).toBe(false);
+    expect(
+      validar(anterior, {
+        ...item,
+        contenido: { ...item.contenido, q: 'Otra' },
+      }),
+    ).toBe(false);
+    expect(validar(null, { ...igual, origen: 'documental' })).toBe(false);
+  });
 });

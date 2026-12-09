@@ -520,7 +520,7 @@ test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   await expect(lector).toBeVisible();
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
   await expect(
-    page.getByRole('button', { name: 'Volver a Mis documentos' }),
+    page.getByRole('button', { name: 'Volver al campus' }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Original · Estatutos' }),
@@ -587,6 +587,9 @@ test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   expect(rectHoja.x + rectHoja.width).toBeLessThanOrEqual(rectTarjetas.x + 1);
   await expect(
     page.getByRole('link', { name: 'Abrir edición interactiva' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Volver al campus' }),
   ).toBeVisible();
   await page.goto(
     '/app/librillos?tema=' + tema.id + '&doc=' + documentoBloqueado,
@@ -771,7 +774,7 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
   await expect(volver).toHaveCount(0);
   expect(sesiones.descargasPdf).toBe(1);
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
   await expect(page).toHaveURL(/vista=documentos/);
   await expect(ayuda).toBeVisible();
   await expect(page.locator('app-layout .bar')).toBeVisible();
@@ -852,7 +855,7 @@ test('mantiene el lector abierto si fallan el guardado remoto y la copia local',
   const nota = page.getByRole('textbox', { name: 'Tu nota para esta página' });
   await expect(nota).toHaveValue('Nota de la primera hoja');
   await nota.fill('Cambios que deben seguir visibles');
-  const volver = page.getByRole('button', { name: 'Volver a Mis documentos' });
+  const volver = page.getByRole('button', { name: 'Volver al campus' });
   await volver.click();
   await expect.poll(() => intentos).toBeGreaterThan(0);
   await expect(
@@ -860,7 +863,7 @@ test('mantiene el lector abierto si fallan el guardado remoto y la copia local',
   ).toBeVisible();
   await expect(page).toHaveURL(/\/app\/librillos/);
   await expect(nota).toHaveValue('Cambios que deben seguir visibles');
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
   await expect(
     page.getByText(/No se pudieron guardar los cambios/),
   ).toBeVisible();
@@ -1204,7 +1207,7 @@ for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
         }
       }
       const editar = page.getByRole('link', {
-        name: 'Editar referencias del PDF',
+        name: 'Editar Librillo',
       });
       await expect(editar).toBeVisible();
       const destino = new URL((await editar.getAttribute('href'))!, page.url());
@@ -1217,25 +1220,45 @@ for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {
       expect(destino.searchParams.has('referencia')).toBe(false);
       // La vista administrativa y su editor comparten la misma descarga sin progreso.
       expect(pedidos.filter((p) => /\/download$/.test(p.path))).toEqual([]);
+      await page.route('**/documentos/' + doc + '/librillo/gestion', (route) =>
+        route.fulfill({
+          json: {
+            documentoId: doc,
+            titulo: 'Mapa académico',
+            formato: 'pdf',
+            revisionContenido: revision,
+            revision: 'editorial-fixture',
+            paginas: 2,
+            publicado: true,
+            material: { items: [], marcas: [] },
+          },
+        }),
+      );
       await editar.click();
       await expect(
-        page.getByRole('heading', { name: 'Editar referencias del Librillo' }),
+        page.getByRole('banner', { name: 'Edición del Librillo' }),
       ).toBeVisible();
+      await page.getByRole('button', { name: 'Vínculos existentes' }).click();
       await expect(
         page.locator('app-librillo-editor .hoja-pdf canvas'),
       ).toBeVisible();
       expect(pedidos.filter((p) => /\/download$/.test(p.path))).toEqual([]);
-      const volver = page.getByRole('link', {
-        name: 'Documentación',
-        exact: true,
-      });
-      const lista = new URL((await volver.getAttribute('href'))!, page.url());
-      expect(lista.searchParams.get('searchTerm')).toBe('mapa');
-      expect(lista.searchParams.get('skip')).toBe('10');
+      await expect(
+        page.getByRole('button', { name: 'Volver al campus' }),
+      ).toBeVisible();
       await page.goBack();
       await expect(page.getByTestId('pagina-librillo')).toHaveText(
         'Página 2 de 2',
       );
+      await page.getByRole('link', { name: 'Editar Librillo' }).click();
+      await page
+        .getByRole('banner', { name: 'Edición del Librillo' })
+        .getByRole('button', { name: 'Volver al campus' })
+        .click();
+      await expect(page).toHaveURL(/\/app\/documentacion\?/);
+      const lista = new URL(page.url());
+      expect(lista.searchParams.get('searchTerm')).toBe('mapa');
+      expect(lista.searchParams.get('skip')).toBe('10');
       const personal = pedidos.filter((p) =>
         /\/practica|\/librillo\/pdf\/(anotaciones|importar|reiniciar)/.test(
           p.path,

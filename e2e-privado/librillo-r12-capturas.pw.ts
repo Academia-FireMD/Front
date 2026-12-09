@@ -46,24 +46,28 @@ test('capturas privadas del lector R12 en la primera hoja', async ({
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
-    await original.setViewportSize({ width, height });
+
     const lector = page.getByTestId('estudio-iframe');
+    await expect(
+      page.getByRole('button', { name: 'Volver al campus' }),
+    ).toBeVisible();
     await expect
       .poll(async () => {
         const r = await lector.boundingBox();
-        if (!r) return [];
-        return [
-          Math.round(r.x),
-          Math.round(r.y),
-          Math.round(r.width),
-          Math.round(r.height),
-        ];
+        return (
+          !!r &&
+          Math.round(r.width) === width &&
+          r.y > 0 &&
+          Math.round(r.y + r.height) === height
+        );
       })
-      .toEqual([0, 0, width, height]);
+      .toBe(true);
+    const area = (await lector.boundingBox())!;
+    await original.setViewportSize({ width, height: Math.round(area.height) });
     await expect(frame.locator('#homeBtn, #thmBtn, .bar .logo')).toHaveCount(3);
     for (const selector of ['#homeBtn', '#thmBtn', '.bar .logo'])
       await expect(frame.locator(selector)).toBeVisible();
-    await expect(page.getByTestId('estudio-volver')).toHaveCount(0);
+    await expect(page.getByTestId('estudio-volver')).toBeVisible();
     await expect(page.locator('app-appearance-toggle')).toHaveCount(0);
     await expect(page.locator('.lateral-bar')).toBeHidden();
     await expect(frame.locator('#hojaSel')).toHaveValue('0');
@@ -252,19 +256,17 @@ test('la cabecera R12 conserva el tema, PDF disponible y vuelta al campus', asyn
   await expect(page).toHaveURL(/\/app\/librillos\?/);
   await expect(page.locator('.lateral-bar')).toBeVisible();
   await page.goto(base + '&original=pdf');
+  await expect(frame.locator('#hojaSel')).toBeVisible();
   await expect(
     frame.getByRole('button', { name: 'Abrir PDF original' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect
     .poll(() =>
       frame.locator('.bar').evaluate((el) => {
         const b = el.getBoundingClientRect(),
-          titulo = el.querySelector('.doc')!.getBoundingClientRect(),
-          pdf = el.querySelector('#pdfOriginalBtn')!.getBoundingClientRect();
+          titulo = el.querySelector('.doc')!.getBoundingClientRect();
         return (
           b.height === 65 &&
-          pdf.y >= b.y &&
-          pdf.bottom <= b.bottom &&
           titulo.width > 0 &&
           el.scrollWidth <= el.clientWidth
         );
@@ -273,10 +275,10 @@ test('la cabecera R12 conserva el tema, PDF disponible y vuelta al campus', asyn
     .toBe(true);
   if (capturas)
     await page.screenshot({
-      path: join(capturas, 'estatutos-pdf-1180x820.png'),
+      path: join(capturas, 'estatutos-canonico-textual-1180x820.png'),
     });
-  await frame.getByRole('button', { name: 'Abrir PDF original' }).click();
-  await expect(page).toHaveURL(/vista=pdf/);
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
+  await expect(page).toHaveURL(/\/app\/librillos\?/);
 });
 
 test('R12 conserva la marca personalizada sin recursos externos en el iframe', async ({

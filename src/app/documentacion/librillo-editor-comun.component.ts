@@ -32,6 +32,7 @@ import { parametrosListaDocumentacion } from './documentation-list-state';
 import {
   AnclaMaterial,
   ContenidoMaterial,
+  contenidoEditable,
   ItemMaterialDoc,
   LibrilloMaterialEditorService,
   MarcaMaterialDoc,
@@ -140,6 +141,7 @@ export class LibrilloEditorComunComponent {
   readonly aviso = signal('');
   readonly eligiendoReferencia = signal(false);
   private destruido = false;
+  private mutando = false;
   private carga = 0;
   constructor() {
     this.destroy.onDestroy(() => {
@@ -577,7 +579,7 @@ export class LibrilloEditorComunComponent {
       ...(f.id ? { id: f.id } : {}),
       ...(f.claveEvaluacion ? { claveEvaluacion: f.claveEvaluacion } : {}),
       tipo: f.tipo,
-      contenido,
+      contenido: contenidoEditable(f.tipo, contenido),
       anclas: f.anclas,
     };
   }
@@ -627,6 +629,7 @@ export class LibrilloEditorComunComponent {
     const revision = this.revision(),
       sha = this.revisionPdf();
     this.ocupado.set(true);
+    this.mutando = true;
     this.error.set('');
     this.errorFormulario.set('');
     try {
@@ -650,6 +653,7 @@ export class LibrilloEditorComunComponent {
       }
       return false;
     } finally {
+      this.mutando = false;
       if (this.vigente()) this.ocupado.set(false);
     }
   }
@@ -735,11 +739,17 @@ export class LibrilloEditorComunComponent {
     });
   }
   async confirmarSalida() {
-    if (this.ocupado()) return false;
-    if (this.vinculos() && !(await this.panelVinculos()?.confirmarSalida()))
+    if (this.mutando) return false;
+    const panel = this.panelVinculos();
+    if (this.vinculos() && panel && !(await panel.confirmarSalida()))
       return false;
     if (!this.formulario()) return true;
-    if (!this.conflicto() && (await this.guardarFormulario())) return true;
+    if (
+      !this.ocupado() &&
+      !this.conflicto() &&
+      (await this.guardarFormulario())
+    )
+      return true;
     return window.confirm(
       'No se pudieron guardar los cambios. ¿Salir sin guardarlos?',
     );

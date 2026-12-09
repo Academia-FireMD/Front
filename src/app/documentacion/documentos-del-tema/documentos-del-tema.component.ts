@@ -42,6 +42,7 @@ export class DocumentosDelTemaComponent {
   readonly biblioteca = input<ReadonlyMap<number, DocumentoBiblioteca>>();
   readonly modoTemario = input(false);
   readonly librillosActivos = input(false);
+  readonly pdfInteractivo = input(false);
   readonly librilloTemarioActivo = input(false);
   readonly abrirPdf = output<number>();
   readonly abrirEdicion = output<{ id: number; url: UrlTree }>();
@@ -70,7 +71,8 @@ export class DocumentosDelTemaComponent {
     const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
     if (
       temario &&
-      (pdfDisponible(documento) || documento.librillo?.edicion === 'R12')
+      ((this.pdfInteractivo() && pdfDisponible(documento)) ||
+        documento.librillo?.edicion === 'R12')
     ) {
       return this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
         queryParams: { tema, doc: documento.id, vista: 'librillo' },

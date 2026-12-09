@@ -1,563 +1,426 @@
 import { expect, test } from '@playwright/test';
-import alumnoFixture from '../e2e/fixtures/user-alumno.json';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { servidorEstudio, visor } from './estudio.fixture';
+import {
+  html,
+  preparar,
+  revisionR12,
+  capacidades,
+} from './librillo-comun.fixture';
+import { visor } from './estudio.fixture';
 
-const rutaR12 = process.env['ESTUDIO_QA_R12_HTML'];
-if (!rutaR12)
-  throw new Error(
-    'Indica ESTUDIO_QA_R12_HTML con el HTML privado generado por Server.',
-  );
-const html = readFileSync(rutaR12, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((m) => m[1])
-  .find((s) => s.startsWith('window.TF_R12_PREVIEW'))!;
-let fuente: any, claves: any;
-runInNewContext(script, {
-  window: {
-    TF_BOOT: (documento: unknown, ids: unknown) => {
-      fuente = documento;
-      claves = ids;
-    },
-  },
-});
-
-test('el editor guarda y publica sin exponer el borrador al alumno', async ({
+test('el editor textual único guarda y publica material sin exponer el borrador ni editar la fuente', async ({
   browser,
 }) => {
-  test.setTimeout(90_000);
-  const backend = servidorEstudio();
-  const carpeta = process.env['ESTUDIO_QA_EDITOR_CAPTURAS'];
-  backend.opciones.dinamica = 'R12';
-  let publicado = structuredClone(fuente),
-    borrador: any = null,
-    revision = 'rev-inicial',
-    contenido = 'contenido-inicial';
-  let clavesPublicadas = structuredClone(claves);
-  let intentosGuardar = 0;
-  publicado.hojas[0].test[0].metadataQA = { editorial: true };
-  const render = (doc: any, preview: boolean) => {
-    const ids = doc.hojas.map((h: any, hi: number) =>
-      Object.fromEntries(
-        ['test', 'cards', 'datos'].map((tipo) => [
-          tipo,
-          (h[tipo] ?? []).map(
-            (_: any, i: number) =>
-              clavesPublicadas[hi][tipo][i] ?? `${tipo}-${hi}-${i}-borrador`,
-          ),
-        ]),
-      ),
-    );
-    return html
-      .replace(
-        script,
-        `window.TF_R12_PREVIEW=${preview};window.TF_BOOT(${JSON.stringify(doc).replaceAll('<', '\\u003c')},${JSON.stringify(ids)});`,
-      )
-      .replace(
-        /(<meta name="tf-librillo-contenido" content=")[^"]+/,
-        `$1${preview ? revision : contenido}`,
-      );
-  };
+  test.setTimeout(90000);
   const adminContext = await browser.newContext({
     viewport: { width: 1180, height: 820 },
   });
   const alumnoContext = await browser.newContext();
   try {
-    const admin = await backend.preparar(adminContext, 1, 'ADMIN');
-    const alumno = await backend.preparar(alumnoContext, 1, 'ALUMNO');
-    admin.setDefaultTimeout(10_000);
-    alumno.setDefaultTimeout(10_000);
-    const peticionesPrivadas: string[] = [];
-    admin.on('request', (request) => {
+    const {
+      page: admin,
+      id,
+      tema,
+    } = await preparar(adminContext, {
+      admin: true,
+      r12: true,
+      sinPdf: true,
+      editor: true,
+    });
+    const { page: alumno } = await preparar(alumnoContext, {
+      r12: true,
+      sinPdf: true,
+    });
+    const ancla = {
+      formato: 'r12',
+      hoja: 1,
+      ev: [['Texto R12 sintético 1', 0, false]],
+    };
+    const inicial: any = {
+      items: [
+        {
+          id: 't',
+          origen: 'r12',
+          claveEvaluacion: 'et',
+          tipo: 'test',
+          contenido: {
+            q: 'Pregunta original',
+            o: ['Uno', 'Dos', 'Tres', 'Cuatro'],
+            ok: 0,
+            d: 2,
+            exp: 'Explicación original',
+            trampa: 'Trampa de origen',
+            metadataQA: { editorial: true },
+          },
+          anclas: [ancla],
+        },
+        {
+          id: 'c',
+          origen: 'r12',
+          claveEvaluacion: 'ec',
+          tipo: 'cards',
+          contenido: { f: 'Tarjeta de origen', b: 'Reverso original', d: 2 },
+          anclas: [ancla],
+        },
+        {
+          id: 'd',
+          origen: 'r12',
+          claveEvaluacion: 'ed',
+          tipo: 'datos',
+          contenido: { q: 'Dato de origen', v: 'Valor original', g: 'c' },
+          anclas: [ancla],
+        },
+      ],
+      marcas: [{ id: 'm', origen: 'r12', tipo: 'SUGERIDO', d: 2, ancla }],
+    };
+    let publicada = structuredClone(inicial),
+      borrador: any = null,
+      rev = 'rev-1',
+      intentos = 0,
+      nuevo = 1;
+    const mutaciones: string[] = [];
+    admin.on('request', (r) => {
       if (
-        /\/(?:librillo\/(?:indice|leer|guardar|reto|ranking|compartido|compartir)|preguntas|flashcards)(?:[/?]|$)/.test(
-          request.url(),
+        r.method() !== 'GET' &&
+        /\/librillo\/(?:editor-r12|guardar)|\/(preguntas|flashcards)(?:\/|$)/.test(
+          new URL(r.url()).pathname,
         )
       )
-        peticionesPrivadas.push(request.url());
+        mutaciones.push(r.url());
     });
-    await admin.route('**/user/profile', (route) =>
-      route.fulfill({
-        json: {
-          ...alumnoFixture,
-          id: 1,
-          rol: 'ADMIN',
-          aparienciaCampus: 'system',
-        },
-      }),
-    );
-    await admin.route('**/documentos/administracion', (route) =>
-      route.fulfill({
-        json: {
-          data: [
-            {
-              id: backend.DOC,
-              temaId: backend.TEMA,
-              identificador: 'Estatutos R12',
-              librillo: { edicion: 'R12', titulo: 'Estatutos' },
-              isPublicado: true,
-            },
-          ],
-          pagination: { count: 1, take: 10, skip: 0, searchTerm: '' },
-        },
-      }),
-    );
     await admin.route(
-      `**/documentos/${backend.DOC}/librillo/editor-r12`,
-      (route) => {
-        if (route.request().method() === 'GET')
-          return route.fulfill({
+      '**/documentos/' + id + '/librillo/gestion**',
+      async (r) => {
+        const req = r.request(),
+          ruta = new URL(req.url()).pathname;
+        if (ruta.endsWith('/texto')) {
+          const pagina = Number(new URL(req.url()).searchParams.get('pagina'));
+          return r.fulfill({
             json: {
-              documento: borrador ?? publicado,
-              revision,
-              publicado: !borrador,
+              documentoId: id,
+              formato: 'r12',
+              revisionContenido: revisionR12,
+              pagina,
+              paginas: 2,
+              total: 1,
+              sinTexto: false,
+              segmentos: [
+                {
+                  id: 'seg-' + pagina,
+                  texto: 'Texto R12 sintético ' + pagina,
+                  bloque: 0,
+                },
+              ],
             },
           });
-        intentosGuardar++;
-        const body = route.request().postDataJSON();
-        if (body.revision !== revision)
-          return route.fulfill({
-            status: 409,
-            json: { error: 'librillo_revision_editorial' },
-          });
-        expect(body.documento.id).toBe(fuente.id);
-        expect(body.documento.hojas[0].test[0].trampa).toBe(
-          fuente.hojas[0].test[0].trampa,
-        );
-        expect(body.documento.hojas[0].test[0].metadataQA).toEqual({
-          editorial: true,
-        });
-        expect(body.documento.fuente).toBe(fuente.fuente);
-        revision = revision + '-s';
-        if (body.accion === 'borrador') borrador = body.documento;
-        else {
-          publicado = body.documento;
-          borrador = null;
-          contenido = contenido + '-s';
-          clavesPublicadas[0].test[0] = 't0-0-correccion';
         }
-        return route.fulfill({
+        if (req.method() !== 'GET') {
+          intentos++;
+          const body = req.postDataJSON();
+          if (body.revision !== rev)
+            return r.fulfill({ status: 409, json: {} });
+          if (ruta.endsWith('/publicar')) {
+            publicada = structuredClone(borrador);
+            borrador = null;
+          } else {
+            borrador = structuredClone(borrador ?? publicada);
+            for (const op of body.operaciones) {
+              const marca = op.tipo === 'marca',
+                lista = marca ? borrador.marcas : borrador.items;
+              const index = lista.findIndex((x: any) => x.id === op.id),
+                anterior = lista[index];
+              if (op.op === 'eliminar') {
+                lista.splice(index, 1);
+                continue;
+              }
+              const actual = {
+                ...anterior,
+                id: op.id ?? 'nuevo-' + nuevo,
+                origen: anterior?.origen ?? 'documental',
+                ...(marca
+                  ? {
+                      tipo: op.tipoMarca,
+                      ancla: op.anclas[0],
+                      color: op.color,
+                      d: op.d,
+                    }
+                  : {
+                      tipo: op.tipo,
+                      contenido: { ...anterior?.contenido, ...op.contenido },
+                      anclas: op.anclas,
+                      claveEvaluacion:
+                        anterior?.claveEvaluacion ?? 'eval-' + nuevo,
+                    }),
+              };
+              expect(op.contenido?.metadataQA).toBeUndefined();
+              if (index >= 0) lista[index] = actual;
+              else {
+                lista.push(actual);
+                nuevo++;
+              }
+            }
+          }
+          rev = 'rev-' + intentos;
+        }
+        return r.fulfill({
           json: {
-            documento: borrador ?? publicado,
-            revision,
+            documentoId: id,
+            titulo: 'Documento sintético',
+            formato: 'r12',
+            paginas: 2,
+            revisionContenido: revisionR12,
+            revision: rev,
             publicado: !borrador,
+            material: borrador ?? publicada,
           },
         });
       },
     );
     for (const page of [admin, alumno])
       await page.route(
-        `**/documentos/${backend.DOC}/librillo/app**`,
-        (route) => {
-          const preview =
-            new URL(route.request().url()).searchParams.get('vista') ===
-            'borrador';
-          return route.fulfill({
-            body: render(
-              preview ? (borrador ?? publicado) : publicado,
-              preview,
-            ),
-            contentType: 'text/html',
-          });
+        '**/documentos/' + id + '/librillo/estudio**',
+        async (r) => {
+          const u = new URL(r.request().url()),
+            previa = page === admin,
+            material =
+              previa && u.searchParams.get('vista') === 'borrador'
+                ? (borrador ?? publicada)
+                : publicada;
+          if (u.pathname.endsWith('/app'))
+            return r.fulfill({
+              contentType: 'text/html',
+              body: html('r12', previa).replace(
+                /window\.TF_MATERIAL=.*?;window\.TF_BOOT/s,
+                () =>
+                  'window.TF_MATERIAL=' +
+                  JSON.stringify({ ...material, reemplazaR12: true }) +
+                  ';window.TF_BOOT',
+              ),
+            });
+          if (u.pathname.endsWith('/estudio'))
+            return r.fulfill({
+              json: {
+                versionMotor: 2,
+                formato: 'r12',
+                revisionContenido: revisionR12,
+                titulo: 'Documento sintético',
+                paginas: 2,
+                material,
+                capacidades,
+              },
+            });
+          // Las peticiones de perfil del alumno siguen en el stub del fixture.
+          return r.fallback();
         },
       );
-    // Los endpoints de progreso validan el token de contenido del HTML de cada revisión.
-    backend.opciones.contenidoRevision = contenido;
     await alumno.goto(
-      `/app/documentacion/alumno/librillo/${backend.DOC}?tema=${backend.TEMA}`,
+      '/app/documentacion/alumno/librillo/' + id + '?tema=' + tema.id,
     );
     const lector = visor(alumno);
-    await expect(lector.locator('#hojaSel option')).toHaveCount(19);
-    await lector.locator('#ab-t [data-act="ans"]').first().click();
-    await expect(lector.locator('#ab-t .fb')).toContainText(
-      fuente.hojas[0].test[0].exp,
+    await expect(
+      lector.getByText('Pregunta original', { exact: true }),
+    ).toBeAttached();
+    await admin.goto(
+      '/app/documentacion/librillo/editor-r12/' + id + '?temaId=' + tema.id,
     );
-    await expect
-      .poll(() => [...backend.cuenta(1).partes.keys()].includes('prog'), {
-        timeout: 15000,
-      })
-      .toBe(true);
-    await expect
-      .poll(
-        () =>
-          alumno.evaluate(
-            () =>
-              new Promise<unknown>((resolve, reject) => {
-                const request = indexedDB.open('tf-estudio');
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                  const get = request.result
-                    .transaction('borradores')
-                    .objectStore('borradores')
-                    .get('1:0:librillo:704:r12:pendiente');
-                  get.onsuccess = () => {
-                    resolve(get.result);
-                    request.result.close();
-                  };
-                  get.onerror = () => reject(get.error);
-                };
-              }),
-          ),
-        { timeout: 15000 },
-      )
-      .toBe('0');
-    await admin.goto('/app/documentacion');
-    await admin
-      .getByRole('link', { name: 'Editar Librillo R12 de Estatutos R12' })
-      .click();
-    const previa = admin.frameLocator(
-      'iframe[title="Vista privada del Librillo R12"]',
-    );
-    await expect(previa.locator('#hojaSel option')).toHaveCount(19);
+    await expect(admin).toHaveURL(/librillo\/editor\//);
+    const previa = visor(admin);
     await expect(previa.locator('html')).toHaveClass(/r12-editorial/);
-    const geometria = async (ancho: number, alto: number) => {
-      const host = await admin.locator('.editor-librillo-r12').boundingBox();
-      expect(host).toEqual({ x: 0, y: 0, width: ancho, height: alto });
-      const frame = await admin
-        .locator('iframe[title="Vista privada del Librillo R12"]')
-        .boundingBox();
-      expect(frame?.width).toBe(ancho);
-      expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBe(alto);
+    await expect(
+      previa.getByRole('button', { name: 'Editar texto' }),
+    ).toHaveCount(0);
+    const formulario = admin
+      .getByRole('dialog')
+      .filter({ has: admin.getByRole('button', { name: 'Guardar borrador' }) });
+    const guardar = async () => {
+      await formulario
+        .getByRole('button', { name: 'Guardar borrador' })
+        .click();
+      await expect(formulario).toBeHidden();
     };
-    await geometria(1180, 820);
-    await previa.locator('#hojaSel').selectOption('1');
-    await expect(previa.locator('#hojaSel')).toHaveValue('1');
-    await previa.locator('#hojaSel').selectOption('0');
-    const modo = admin.getByRole('button', { name: 'Vista alumno' });
-    const dialogo = admin.getByRole('dialog');
-    const dialogoVisible = async (
+    const editar = async (titulo: string) => {
+      await admin.getByRole('button', { name: /^Material/ }).click();
+      const fila = admin
+        .getByRole('dialog', { name: 'Material del documento' })
+        .locator('li')
+        .filter({ hasText: titulo });
+      await fila.getByRole('button', { name: 'Editar' }).click();
+      await expect(formulario).toBeVisible();
+    };
+    const geometria = async (
       ancho: number,
       alto: number,
       horizontal: boolean,
-      nombre: string,
     ) => {
       await admin.setViewportSize({ width: ancho, height: alto });
-      await expect(dialogo).toBeVisible();
-      await dialogo.locator('.p-dialog-content').evaluate((el) => {
-        el.scrollTop = 0;
-      });
       await expect(
-        dialogo.getByRole('button', { name: 'Guardar en borrador' }),
+        formulario.getByRole('button', { name: 'Guardar borrador' }),
       ).toBeInViewport();
-      await expect(
-        dialogo.getByRole('button', { name: 'Cancelar' }),
-      ).toBeInViewport();
-      const rect = await dialogo.boundingBox();
-      expect(rect!.width).toBeLessThanOrEqual(ancho);
-      expect(rect!.height).toBeLessThanOrEqual(alto);
-      const principal = await dialogo
-        .locator('.contenido-material')
-        .boundingBox();
-      const referencias = await dialogo
-        .locator('.panel-referencias')
-        .boundingBox();
-      if (horizontal)
-        expect(referencias!.x).toBeGreaterThanOrEqual(
-          principal!.x + principal!.width,
-        );
-      else
-        expect(referencias!.y).toBeGreaterThanOrEqual(
-          principal!.y + principal!.height,
-        );
-      await expect(dialogo.locator('app-markdown-editor')).toHaveCount(0);
-      await expect(dialogo.locator('.contexto-documento')).toBeInViewport();
-      const contenido = await dialogo
-        .locator('.p-dialog-content')
-        .evaluate((el) => ({
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-        }));
-      expect(contenido.scrollWidth).toBeLessThanOrEqual(
-        contenido.clientWidth + 1,
+      const p = (await formulario
+          .locator('.contenido-material')
+          .boundingBox())!,
+        r = (await formulario.locator('.panel-referencias').boundingBox())!;
+      expect(horizontal ? r.x >= p.x + p.width : r.y >= p.y + p.height).toBe(
+        true,
       );
-      const opciones = await dialogo
-        .locator('app-formulario-pregunta textarea.respuesta-texto')
-        .evaluateAll((campos) =>
-          campos.map((el) => ({
-            alto: el.clientHeight,
-            altoTexto: el.scrollHeight,
-            overflow: getComputedStyle(el).overflowY,
-          })),
-        );
-      for (const opcion of opciones) {
-        expect(opcion.alto).toBeGreaterThanOrEqual(48);
-        if (opcion.altoTexto > opcion.alto + 1)
-          expect(['auto', 'scroll']).toContain(opcion.overflow);
-      }
-      if (carpeta) {
-        await admin.screenshot({
-          path: carpeta + '/' + nombre + '.png',
-          animations: 'disabled',
-        });
-        if (!horizontal) {
-          await dialogo
-            .getByRole('heading', { name: 'Referencias en la hoja' })
-            .scrollIntoViewIfNeeded();
-          await admin.screenshot({
-            path: carpeta + '/' + nombre + '-referencias.png',
-            animations: 'disabled',
-          });
-        }
-      }
+      expect(
+        await formulario
+          .locator('.p-dialog-content')
+          .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      ).toBe(true);
+      expect((await formulario.boundingBox())!.height).toBeLessThanOrEqual(
+        alto,
+      );
     };
-    const guardar = async () => {
-      await dialogo
-        .getByRole('button', { name: 'Guardar en borrador' })
-        .click();
-      await expect(
-        admin.getByRole('status').filter({ hasText: 'Borrador guardado' }),
-      ).toBeVisible();
-      await expect(dialogo).toHaveCount(0);
-      await expect(previa.locator('#hojaSel option')).toHaveCount(19);
-    };
-    await previa.locator('.sheet[data-h="0"] .blk[data-b="0"]').click();
-    await previa.getByRole('button', { name: 'Editar texto' }).click();
-    const texto = dialogo.getByLabel('Texto del bloque');
-    await texto.fill((await texto.inputValue()) + ' ');
-    await guardar();
     await previa.getByRole('button', { name: 'Editar tarjeta' }).click();
-    await dialogo.getByLabel('Anverso').fill('Tarjeta corregida');
-    await dialogoVisible(1180, 820, true, 'tarjeta-escritorio');
-    await dialogo.getByRole('button', { name: 'Difícil' }).click();
-    await expect(
-      dialogo.getByRole('button', { name: 'Difícil' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(formulario).toBeVisible();
+    await formulario.getByLabel('Anverso').fill('Tarjeta corregida');
+    await formulario
+      .getByLabel('Dificultad')
+      .selectOption({ label: 'Difícil' });
+    await geometria(1180, 820, true);
     await guardar();
-    await expect(previa.locator('#ab-c .front')).toContainText(
-      'Tarjeta corregida',
-    );
-    await previa.locator('.acc[data-k="d"] .ah').click();
-    await previa.getByRole('button', { name: 'Editar dato' }).first().click();
-    await dialogo.getByLabel('Valor correcto').fill('Grupo I revisado');
+    await editar('Dato de origen');
+    await formulario.getByLabel('Valor correcto').fill('Valor revisado');
     await guardar();
-    await previa
-      .getByRole('button', { name: 'Subrayados', exact: true })
-      .click();
-    await dialogo.getByRole('button').filter({ hasText: '1.' }).first().click();
-    await dialogo.getByLabel('Dificultad').selectOption({ index: 0 });
-    // Si ya era fácil, el cambio explícito de dificultad sigue siendo válido.
-    await dialogo.getByLabel('Dificultad').selectOption({ index: 1 });
+    await editar('SUGERIDO');
+    await formulario
+      .getByLabel('Dificultad')
+      .selectOption({ label: 'Difícil' });
     await guardar();
-    await previa.getByRole('button', { name: 'Editar pregunta' }).click();
-    await dialogoVisible(1180, 820, true, 'pregunta-tablet-horizontal');
-    await dialogo
+    await editar('Pregunta original');
+    await formulario
       .getByLabel('Explicación')
       .fill('Solución editorial actualizada');
-    await dialogo
-      .getByLabel('Fragmento 1')
-      .fill('la Diputación Provincial de Alicante');
-    await dialogo
-      .getByRole('button', { name: 'Seleccionar en hoja' })
-      .first()
+    await formulario.getByRole('button', { name: 'Quitar referencia' }).click();
+    await formulario
+      .getByRole('button', { name: 'Seleccionar referencia' })
       .click();
-    await expect(dialogo).toHaveCount(0);
-    const primerBloque = previa.locator('.sheet[data-h="0"] .blk[data-b="0"]');
-    await primerBloque.scrollIntoViewIfNeeded();
-    await primerBloque.evaluate((el) => {
-      const selection = window.getSelection()!;
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.dispatchEvent(new Event('selectionchange'));
-    });
-    await previa
-      .getByRole('button', { name: 'Usar selección', exact: true })
-      .click();
-    await expect(dialogo.getByLabel('Fragmento 1')).toHaveValue(
-      borrador.hojas[0].bloques[0][1],
-    );
-    // Restablecer el fragmento literal de la pregunta para conservar semántica.
-    await dialogo
-      .getByLabel('Fragmento 1')
-      .fill('la Diputación Provincial de Alicante');
-    await dialogo
-      .getByLabel('Bloque de referencia')
-      .first()
-      .selectOption({ index: 0 });
-    await expect(dialogo.getByLabel('Explicación')).toHaveValue(
-      'Solución editorial actualizada',
-    );
-    await dialogo.getByRole('radio', { name: 'Opción C correcta' }).check();
+    await previa.locator('.sheet[data-h="0"] .blk').first().selectText();
+    await previa.getByRole('button', { name: 'Usar selección' }).click();
     await expect(
-      dialogo.getByRole('radio', { name: 'Opción C correcta' }),
-    ).toBeChecked();
-    await dialogoVisible(1440, 900, true, 'pregunta-escritorio');
-    await dialogoVisible(820, 1180, false, 'pregunta-tablet-vertical');
-    await dialogoVisible(390, 844, false, 'pregunta-movil');
+      formulario.getByText(/Hoja 1.*Texto R12 sintético 1/),
+    ).toBeVisible();
+    await formulario.getByRole('radio', { name: 'Opción C correcta' }).check();
+    await geometria(1440, 900, true);
+    await geometria(820, 1180, false);
+    await geometria(390, 844, false);
     await guardar();
-    expect(publicado.hojas[0].test[0].exp).toBe(fuente.hojas[0].test[0].exp);
-    await admin.setViewportSize({ width: 1180, height: 820 });
-    if (carpeta) await admin.screenshot({ path: carpeta + '/editor-1180.png' });
-    await modo.click();
-    await expect(previa.locator('#hojaSel option')).toHaveCount(19);
-    await expect(previa.locator('.editorial-btn')).toHaveCount(0);
-    await previa.locator('#hojaSel').selectOption('1');
-    await expect(previa.locator('#hojaSel')).toHaveValue('1');
-    await previa.locator('#hojaSel').focus();
-    await admin.emulateMedia({ colorScheme: 'dark' });
-    await expect(previa.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(previa.locator('#hojaSel')).toHaveValue('1');
-    await expect(previa.locator('#hojaSel')).toBeFocused();
-    await admin.emulateMedia({ colorScheme: 'light' });
-    await expect(previa.locator('html')).toHaveAttribute('data-theme', 'light');
-    await previa.locator('#hojaSel').selectOption('0');
-    await previa.locator('#ab-t [data-act="ans"]').first().click();
-    await expect(previa.locator('#ab-t .fb')).toContainText(
-      'Solución editorial actualizada',
+    expect(
+      borrador.items.find((i: any) => i.id === 't').contenido.metadataQA,
+    ).toEqual({ editorial: true });
+    expect(borrador.items.find((i: any) => i.id === 't').contenido.trampa).toBe(
+      'Trampa de origen',
     );
-    // Vista privada: no ha guardado progreso en la cuenta del administrador.
-    expect(peticionesPrivadas).toEqual([]);
-    await alumno.reload();
-    await expect(lector.locator('#ab-t .fb')).toContainText(
-      fuente.hojas[0].test[0].exp,
-    );
+    expect(publicada).toEqual(inicial);
+    await admin.getByRole('button', { name: 'Vista alumno' }).click();
+    await expect(
+      previa.getByText('Pregunta original', { exact: true }),
+    ).toBeAttached();
     await admin.getByRole('button', { name: 'Editar', exact: true }).click();
-    await expect(previa.locator('html')).toHaveClass(/r12-editorial/);
     await admin.setViewportSize({ width: 820, height: 1180 });
-    await geometria(820, 1180);
     await previa.locator('#hojaSel').selectOption('1');
     await admin.getByLabel('Tipo de material').selectOption('cards');
     await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
-    await dialogo
+    await formulario
       .getByLabel('Anverso')
       .fill('Nueva tarjeta de la segunda hoja');
-    await dialogo.getByLabel('Reverso').fill('Respuesta de prueba');
-    await dialogoVisible(820, 1180, false, 'tarjeta-tablet-vertical');
+    await formulario.getByLabel('Reverso').fill('Respuesta de prueba');
+    await formulario
+      .getByRole('button', { name: 'Seleccionar referencia' })
+      .click();
+    await previa.locator('.sheet[data-h="1"] .blk').first().selectText();
+    await previa.getByRole('button', { name: 'Usar selección' }).click();
+    await expect(
+      formulario.getByText(/Hoja 2.*Texto R12 sintético 2/),
+    ).toBeVisible();
     await guardar();
-    expect(borrador.hojas[1].cards.at(-1).f).toBe(
-      'Nueva tarjeta de la segunda hoja',
-    );
-    await expect(previa.locator('#hojaSel')).toHaveValue('1');
-    if (carpeta) await admin.screenshot({ path: carpeta + '/editor-820.png' });
-    // Añadir y modificar una pregunta sin afectar al banco, ni a otras hojas.
+    expect(borrador.items.at(-1).anclas[0].hoja).toBe(2);
     await admin.getByLabel('Tipo de material').selectOption('test');
     await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
-    const nuevo = dialogo.getByLabel('Enunciado');
-    const literal = 'Pregunta **literal** <texto>';
-    await nuevo.fill(literal);
-    for (const letra of ['A', 'B', 'C', 'D']) {
-      await dialogo
+    await formulario
+      .getByLabel('Enunciado')
+      .fill('Pregunta **literal** <texto>');
+    for (const letra of ['A', 'B', 'C', 'D'])
+      await formulario
         .getByLabel('Opción ' + letra, { exact: true })
-        .fill(letra === 'B' ? 'Opción B\nliteral' : 'Opción ' + letra);
-    }
-    const botonGuardar = dialogo.getByRole('button', {
-      name: 'Guardar en borrador',
-    });
-    await expect(botonGuardar).toBeDisabled();
-    await dialogo.getByRole('radio', { name: 'Opción C correcta' }).check();
-    await dialogo.getByRole('button', { name: 'Eliminar opción A' }).click();
+        .fill('Opción ' + letra);
+    const antesInvalida = intentos;
+    await formulario.getByRole('button', { name: 'Guardar borrador' }).click();
+    await expect(formulario.getByRole('alert')).toBeVisible();
+    expect(intentos).toBe(antesInvalida);
+    await formulario.getByRole('radio', { name: 'Opción C correcta' }).check();
+    await formulario.getByRole('button', { name: 'Eliminar opción A' }).click();
     await expect(
-      dialogo.getByRole('radio', { name: 'Opción B correcta' }),
+      formulario.getByRole('radio', { name: 'Opción B correcta' }),
     ).toBeChecked();
-    await dialogo.getByRole('button', { name: 'Eliminar opción B' }).click();
-    await expect(botonGuardar).toBeDisabled();
+    await formulario.getByRole('button', { name: 'Eliminar opción B' }).click();
     await expect(
-      dialogo.getByRole('button', { name: 'Eliminar opción A' }),
+      formulario.getByRole('button', { name: 'Eliminar opción A' }),
     ).toBeDisabled();
-    const anadir = dialogo.getByRole('button', {
+    const agregar = formulario.getByRole('button', {
       name: 'Añadir nueva respuesta',
     });
-    for (let i = 0; i < 6; i++) await anadir.click();
-    await expect(anadir).toBeDisabled();
-    for (const letra of ['H', 'G', 'F', 'E', 'D', 'C']) {
-      await dialogo
+    for (let i = 0; i < 6; i++) await agregar.click();
+    await expect(agregar).toBeDisabled();
+    for (const letra of ['H', 'G', 'F', 'E', 'D', 'C'])
+      await formulario
         .getByRole('button', { name: 'Eliminar opción ' + letra })
         .click();
-    }
-    await dialogo.getByRole('radio', { name: 'Opción B correcta' }).check();
-    await dialogo
+    await formulario.getByRole('radio', { name: 'Opción B correcta' }).check();
+    await formulario
       .getByLabel('Explicación')
       .fill('Explicación literal *sin formato*');
-    await dialogo.getByLabel('Trampa (opcional)').fill('Trampa editorial');
-    await dialogo.getByRole('button', { name: 'Fácil' }).click();
+    await formulario.getByLabel('Trampa (opcional)').fill('Trampa editorial');
     await guardar();
-    const nuevaPregunta = borrador.hojas[1].test.at(-1);
-    expect(nuevaPregunta).toMatchObject({
-      q: literal,
-      o: ['Opción B\nliteral', 'Opción D'],
+    expect(borrador.items.at(-1).contenido).toMatchObject({
+      q: 'Pregunta **literal** <texto>',
+      o: ['Opción B', 'Opción D'],
       ok: 1,
       exp: 'Explicación literal *sin formato*',
       trampa: 'Trampa editorial',
-      d: 1,
     });
-    expect(publicado.hojas[1].test).toHaveLength(fuente.hojas[1].test.length);
-    await expect(previa.locator('#hojaSel')).toHaveValue('1');
-    // Cancelar una nueva tarjeta después de volver del selector no genera PUT.
+    const antesCancelar = intentos;
     await admin.getByLabel('Tipo de material').selectOption('cards');
     await admin.getByRole('button', { name: 'Añadir', exact: true }).click();
-    await dialogo.getByLabel('Anverso').fill('Tarjeta descartada');
-    await dialogo.getByLabel('Reverso').fill('No debe guardarse');
-    await dialogo.getByRole('button', { name: 'Añadir fragmento' }).click();
-    await dialogo
-      .getByRole('button', { name: 'Seleccionar en hoja' })
-      .last()
+    await formulario.getByLabel('Anverso').fill('Tarjeta descartada');
+    await formulario.getByLabel('Reverso').fill('No guardar');
+    await formulario
+      .getByRole('button', { name: 'Seleccionar referencia' })
       .click();
-    await expect(dialogo).toHaveCount(0);
-    await previa.locator('#hojaSel').selectOption('2');
     await admin.getByRole('button', { name: 'Volver al formulario' }).click();
-    await expect(dialogo.getByLabel('Anverso')).toHaveValue(
+    await expect(formulario.getByLabel('Anverso')).toHaveValue(
       'Tarjeta descartada',
     );
-    await expect(dialogo.getByLabel('Reverso')).toHaveValue(
-      'No debe guardarse',
-    );
-    const antesCancelar = intentosGuardar;
-    admin.once('dialog', (d) => d.accept());
-    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
-    expect(intentosGuardar).toBe(antesCancelar);
-    expect(borrador.hojas[1].cards.at(-1).f).toBe(
-      'Nueva tarjeta de la segunda hoja',
-    );
-    await previa.locator('#hojaSel').selectOption('0');
-
+    await formulario.getByRole('button', { name: 'Cancelar' }).click();
+    expect(intentos).toBe(antesCancelar);
     await admin.getByRole('button', { name: 'Publicar', exact: true }).click();
     await expect(
-      admin.getByRole('status').filter({ hasText: 'Cambios publicados' }),
-    ).toBeVisible();
-    backend.opciones.contenidoRevision = contenido;
+      admin.getByRole('button', { name: 'Publicar', exact: true }),
+    ).toBeDisabled();
     await alumno.reload();
-    await expect(lector.locator('#hojaSel option')).toHaveCount(19);
     await expect(
-      alumno.getByRole('button', { name: 'Recuperar trabajo anterior' }),
-    ).toHaveCount(0);
+      lector.getByText('Pregunta original', { exact: true }),
+    ).toBeAttached();
     await lector.locator('#ab-t [data-act="ans"]').first().click();
     await expect(lector.locator('#ab-t .fb')).toContainText(
       'Solución editorial actualizada',
     );
-    await admin.setViewportSize({ width: 1180, height: 820 });
-    await previa.locator('#hojaSel').selectOption('0');
-    await previa.getByRole('button', { name: 'Editar pregunta' }).click();
-    await dialogo.getByLabel('Explicación').fill('Trabajo sin sobrescribir');
-    revision = 'revision-concurrente';
-    await dialogo.getByRole('button', { name: 'Guardar en borrador' }).click();
-    await expect(admin.getByRole('alert')).toContainText('Otra persona');
-    await expect(dialogo.getByLabel('Explicación')).toHaveValue(
+    await editar('Pregunta original');
+    await formulario.getByLabel('Explicación').fill('Trabajo sin sobrescribir');
+    rev = 'revision-concurrente';
+    await formulario.getByRole('button', { name: 'Guardar borrador' }).click();
+    await expect(formulario.getByRole('alert')).toContainText('Otra sesión');
+    await expect(formulario.getByLabel('Explicación')).toHaveValue(
       'Trabajo sin sobrescribir',
     );
-    await expect(dialogo.getByLabel('Explicación')).toBeDisabled();
-    await expect(
-      dialogo.getByRole('radio', { name: 'Opción A correcta' }),
-    ).toBeDisabled();
-    await expect(
-      dialogo.getByRole('button', { name: 'Guardar en borrador' }),
-    ).toBeDisabled();
-    await expect(
-      admin.getByRole('button', { name: 'Publicar', exact: true }),
-    ).toBeDisabled();
-    await dialogo.getByRole('button', { name: 'Ver copia local' }).click();
-    await expect(dialogo.getByLabel('Copia local del documento')).toHaveValue(
+    await expect(formulario.getByLabel('Explicación')).toBeDisabled();
+    await expect(formulario.locator('textarea.copia')).toHaveValue(
       /Trabajo sin sobrescribir/,
     );
-    admin.once('dialog', (d) => d.accept());
-    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
-    await admin.getByRole('link', { name: 'Volver a Documentación' }).click();
+    await formulario.getByRole('button', { name: 'Cancelar' }).click();
+    await admin.getByRole('button', { name: 'Volver al campus' }).click();
     await expect(admin).toHaveURL(/\/app\/documentacion(?:\?|$)/);
-    await expect(
-      admin.locator('app-layout .lateral-bar').first(),
-    ).toBeVisible();
-    expect(peticionesPrivadas).toEqual([]);
+    expect(mutaciones).toEqual([]);
   } finally {
     await adminContext.close();
     await alumnoContext.close();

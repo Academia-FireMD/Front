@@ -71,7 +71,9 @@
   <span class="estado" role="status">{{
     aviso() ||
       (ocupado()
-        ? "Guardando…"
+        ? revision()
+          ? "Guardando…"
+          : "Cargando…"
         : publicado()
           ? "Publicado"
           : "Borrador guardado")

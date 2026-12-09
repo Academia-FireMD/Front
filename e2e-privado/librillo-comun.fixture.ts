@@ -115,6 +115,7 @@ export async function preparar(
   const tema = { id: backend.TEMA, numero: 4, descripcion: 'Tema sintético' };
   const documento = {
     id,
+    temaId: tema.id,
     identificador: 'Documento sintético',
     fileName: opciones.sinPdf ? null : 'sintetico.pdf',
     isDownloadable: !opciones.sinPdf,

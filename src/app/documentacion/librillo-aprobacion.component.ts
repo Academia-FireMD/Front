@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, timeout, timer } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { isEqual } from 'lodash';
 import { ButtonModule } from 'primeng/button';
 import {
   AprobacionEditorial,
@@ -12,6 +13,8 @@ import {
   ItemMaterialDoc,
   MarcaMaterialDoc,
   AnclaMaterial,
+  CAMPOS_MATERIAL,
+  TipoMaterialDoc,
 } from './librillo-material-editor.service';
 
 type Elemento = ItemMaterialDoc | MarcaMaterialDoc;
@@ -55,6 +58,31 @@ function anclaValida(x: unknown): boolean {
     (x['texto'] === undefined || texto(x['texto']))
   );
 }
+function extrasMaterial(e: unknown): Record<string, unknown> {
+  if (
+    !registro(e) ||
+    !registro(e['contenido']) ||
+    !['test', 'cards', 'datos'].includes(String(e['tipo']))
+  )
+    return {};
+  const permitidos = CAMPOS_MATERIAL[e['tipo'] as TipoMaterialDoc];
+  return Object.fromEntries(
+    Object.entries(e['contenido']).filter(([k]) => !permitidos.includes(k)),
+  );
+}
+function extrasValidos(antes: unknown, despues: unknown) {
+  const a = extrasMaterial(antes),
+    b = extrasMaterial(despues);
+  if (!Object.keys(a).length && !Object.keys(b).length) return true;
+  return (
+    registro(antes) &&
+    registro(despues) &&
+    antes['origen'] === 'r12' &&
+    despues['origen'] === 'r12' &&
+    antes['tipo'] === despues['tipo'] &&
+    isEqual(a, b)
+  );
+}
 function elementoValido(x: unknown, id: string, marca: boolean): boolean {
   if (
     !registro(x) ||
@@ -80,7 +108,7 @@ function elementoValido(x: unknown, id: string, marca: boolean): boolean {
   const opcional = (keys: string[]) =>
     keys.every((k) => c[k] === undefined || texto(c[k]));
   const camposPermitidos = (keys: string[]) =>
-    Object.keys(c).every((k) => keys.includes(k));
+    x['origen'] === 'r12' || Object.keys(c).every((k) => keys.includes(k));
   if (x['tipo'] === 'test')
     return (
       camposPermitidos(['q', 'o', 'ok', 'd', 'x', 'tr', 'exp', 'trampa']) &&
@@ -125,8 +153,11 @@ export function resumenValido(x: unknown): x is AprobacionEditorial['resumen'] {
       )
         return false;
       ids.add(c['id']);
-      return [c['antes'], c['despues']].every(
-        (e) => e === null || elementoValido(e, c['id'] as string, tipo === 1),
+      return (
+        (tipo === 1 || extrasValidos(c['antes'], c['despues'])) &&
+        [c['antes'], c['despues']].every(
+          (e) => e === null || elementoValido(e, c['id'] as string, tipo === 1),
+        )
       );
     });
   });
@@ -461,6 +492,8 @@ export class LibrilloAprobacionComponent {
     );
     if ('contenido' in e) {
       const c = e.contenido;
+      if (Object.keys(extrasMaterial(e)).length)
+        add('Metadatos de origen', 'Se conservan sin cambios.');
       if (e.tipo === 'test') {
         add('Enunciado', c.q);
         c.o?.forEach((op, i) =>

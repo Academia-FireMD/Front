@@ -440,7 +440,12 @@ export class EstudioWorkspaceComponent {
           if (doc)
             formato =
               doc.isDownloadable &&
-              /\.pdf(?:$|[?#])/i.test(doc.fileName || doc.url || '')
+              /\.pdf(?:$|[?#])/i.test(doc.fileName || doc.url || '') &&
+              (this.configCampus.isModuloHabilitado(
+                ModuloApp.LIBRILLO_PDF_INTERACTIVO,
+              ) ||
+                !doc.librillo ||
+                doc.librillo.edicion === 'R12')
                 ? 'pdf'
                 : 'r12';
           else if (this.route.snapshot.queryParamMap.get('vista') === 'pdf')

@@ -29,6 +29,23 @@ export type ContenidoMaterial = {
   g?: 'c' | 'l';
   alt?: string[];
 };
+export const CAMPOS_MATERIAL: Readonly<
+  Record<TipoMaterialDoc, readonly string[]>
+> = {
+  test: ['q', 'o', 'ok', 'd', 'x', 'tr', 'exp', 'trampa'],
+  cards: ['f', 'b', 'd'],
+  datos: ['q', 'v', 'g', 'alt'],
+};
+export function contenidoEditable(
+  tipo: TipoMaterialDoc,
+  contenido: ContenidoMaterial,
+): ContenidoMaterial {
+  return Object.fromEntries(
+    Object.entries(contenido).filter(([k]) =>
+      CAMPOS_MATERIAL[tipo].includes(k),
+    ),
+  );
+}
 export interface ItemMaterialDoc {
   id?: string;
   origen?: 'r12' | 'documental';

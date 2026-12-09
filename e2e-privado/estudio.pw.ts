@@ -114,7 +114,9 @@ test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML
   await expect(tinta).toHaveCSS('stroke', colorTinta);
   expect(await lectura.evaluate((el) => el.scrollTop)).toBe(posicion);
 
-  const coloresOriginales = f.getByRole('checkbox', { name: 'Ver colores originales' });
+  const coloresOriginales = f.getByRole('checkbox', {
+    name: 'Ver colores originales',
+  });
   await expect(f.locator('#sheet')).toHaveCSS('filter', /invert/);
   await coloresOriginales.check();
   await expect(f.locator('#sheet')).toHaveCSS('filter', 'none');
@@ -165,7 +167,7 @@ async function abrirLibrillo(
   await page.goto(`${temario}?tema=${data.TEMA}`);
   await page
     .getByRole('link', {
-      name: data.staging ? 'Original · Estatutos' : 'Abrir edición interactiva',
+      name: data.staging ? 'Original · Estatutos' : 'Abrir Librillo',
     })
     .click();
   const f = visor(page);
@@ -234,7 +236,9 @@ test('Psicotécnicos prioriza navegación, formato y aptitudes a 390 px con sesi
   try {
     const page = await backend.preparar(ctx);
     await abrirPsico(page);
-    await expect(page.getByRole('button', { name: 'Abrir menú del campus' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Abrir menú del campus' }),
+    ).toBeVisible();
     await expect(
       page.locator('.layout-content').getByTestId('estudio-workspace'),
     ).toHaveCSS('position', 'static');
@@ -565,7 +569,7 @@ test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamie
     const page = await backend.preparar(a);
     const f = await abrirLibrillo(page, backend);
     const volver = page.getByRole('button', {
-      name: backend.staging ? 'Volver a Mis documentos' : 'Volver al tema',
+      name: 'Volver al campus',
       exact: true,
     });
     await expect(volver).toBeVisible();
@@ -616,9 +620,7 @@ test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamie
     }
     await expect(
       page.getByRole('link', {
-        name: backend.staging
-          ? 'Original · Estatutos'
-          : 'Abrir edición interactiva',
+        name: backend.staging ? 'Original · Estatutos' : 'Abrir Librillo',
       }),
     ).toBeFocused();
     const otroDispositivo = await backend.preparar(b);
@@ -920,7 +922,7 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   ).toHaveCount(0);
   await edicion.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
   await expect.poll(() => parametros().get('tema')).toBeNull();
   await expect.poll(() => parametros().get('doc')).toBeNull();
   await expect.poll(() => parametros().get('vista')).toBe('documentos');
@@ -933,9 +935,13 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
 
   await edicion.click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
-  await page.getByRole('button', { name: 'Abrir PDF original' }).click();
-  await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Abrir PDF original' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Volver al campus' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
   await expect(buscar).toHaveValue('estatutos de prueba');
   await expect(edicion).toBeFocused();
 
@@ -946,7 +952,7 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   ).toHaveCount(0);
   // El PDF conserva su propio retorno mientras el campus está oculto.
   await expect(page.locator('.lateral-bar')).toBeHidden();
-  await page.getByRole('button', { name: 'Volver a Mis documentos' }).click();
+  await page.getByRole('button', { name: 'Volver al campus' }).click();
   await page.locator('.lateral-bar').hover();
   await expect(link).toBeVisible();
 

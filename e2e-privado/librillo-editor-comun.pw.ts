@@ -39,7 +39,7 @@ test('editor PDF común: contexto, dictado, borrador aislado, publicación y con
     (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition =
       ReconocimientoSintetico;
   });
-  const { page, id } = await preparar(context, { admin: true });
+  const { page, id, tema } = await preparar(context, { admin: true });
   const prefijo = '/documentos/' + id + '/librillo/estudio';
   let publicada: { items: any[]; marcas: any[] } = { items: [], marcas: [] };
   let borrador: typeof publicada | null = null;
@@ -51,7 +51,12 @@ test('editor PDF común: contexto, dictado, borrador aislado, publicación y con
   page.on('request', (r) => {
     if (
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method()) &&
-      /\/(preguntas|flashcards)\b/.test(new URL(r.url()).pathname)
+      /\/(preguntas|flashcards)\b/.test(new URL(r.url()).pathname) &&
+      !(
+        r.method() === 'POST' &&
+        ['\/preguntas', '\/flashcards'].includes(new URL(r.url()).pathname) &&
+        r.postDataJSON()?.where
+      )
     )
       ajenas.push(new URL(r.url()).pathname);
   });
@@ -137,9 +142,30 @@ test('editor PDF común: contexto, dictado, borrador aislado, publicación y con
     }
     return route.fulfill({ status: 403, json: {} });
   });
-  await page.route('**/documentos/' + id + '/librillo/pdf/**', (r) =>
-    r.fulfill({ json: { referencias: [], revision, paginas: 2 } }),
-  );
+  let ref: any = {
+    id: 12,
+    revision,
+    pagina: 1,
+    tipo: 'PREGUNTA',
+    estado: 'borrador',
+    texto: 'Vínculo sintético independiente',
+    preguntaId: 25,
+    rectangulos: [{ x: 0.1, y: 0.1, ancho: 0.2, alto: 0.05 }],
+    color: '#ffd646',
+  };
+  await page.route('**/documentos/' + id + '/librillo/pdf/**', (r) => {
+    const req = r.request();
+    if (
+      req.method() === 'POST' &&
+      new URL(req.url()).pathname.endsWith('/editor')
+    ) {
+      const body = req.postDataJSON();
+      expect(body.id).toBe(12);
+      ref = { ...ref, ...body };
+      return r.fulfill({ json: ref });
+    }
+    return r.fulfill({ json: { referencias: [ref], revision, paginas: 2 } });
+  });
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/app/documentacion/librillo/editor/' + id);
   await expect(page).toHaveURL(/librillo\/editor\//);
@@ -231,6 +257,25 @@ test('editor PDF común: contexto, dictado, borrador aislado, publicación y con
     page.getByRole('region', { name: 'Vínculos existentes' }),
   ).toBeVisible();
   await expect(page).toHaveURL(/librillo\/editor\//);
+  const panel = page.getByRole('region', { name: 'Vínculos existentes' });
+  await expect(
+    panel.getByText('Vínculo sintético independiente', { exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  await panel
+    .getByRole('button', { name: /Pregunta.*Vínculo sintético independiente/ })
+    .click();
+  await expect(panel.getByLabel('Texto de la referencia')).toHaveValue(
+    'Vínculo sintético independiente',
+  );
+  await panel
+    .getByLabel('Texto de la referencia')
+    .fill('Vínculo actualizado independiente');
+  await panel.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect(
+    panel.getByText('Referencia publicada.', { exact: true }),
+  ).toBeVisible();
+  expect(ref.estado).toBe('publicada');
+  expect(publicada.items).toHaveLength(1);
   await page.screenshot({ path: join(carpeta, 'vinculos-existentes.png') });
   await page.getByRole('button', { name: 'Volver al material' }).click();
   await page.getByRole('button', { name: 'Material', exact: true }).click();
@@ -275,10 +320,18 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
     origen: 'r12',
     claveEvaluacion: 'clave-original',
     tipo: 'cards',
-    contenido: { f: 'Anverso importado', b: 'Reverso importado', d: 2 },
-    anclas: [],
+    contenido: {
+      f: 'Anverso importado',
+      b: 'Reverso importado',
+      d: 2,
+      metadataQA: { historico: [1, 2] },
+    },
+    anclas: [
+      { formato: 'r12', hoja: 1, ev: ['Referencia anterior sin coincidencia'] },
+    ],
     pendiente: true,
   };
+  const antes = structuredClone(item);
   let aprobada = false;
   let ops: any[] = [];
   await page.route(base + '**', async (r) => {
@@ -316,7 +369,7 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
           expiresAt: new Date(Date.now() + 600000).toISOString(),
           estado: aprobada ? 'APROBADA' : 'PENDIENTE',
           resumen: {
-            items: [{ id: item.id, antes: null, despues: item }],
+            items: [{ id: item.id, antes, despues: item }],
             marcas: [],
           },
         },
@@ -326,7 +379,12 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
       const body = req.postDataJSON();
       expect(body.revision).toBe(rev);
       ops = body.operaciones;
-      Object.assign(item, { ...ops[0], pendiente: false });
+      expect(ops[0].contenido.metadataQA).toBeUndefined();
+      Object.assign(item, {
+        ...ops[0],
+        contenido: { ...item.contenido, ...ops[0].contenido },
+        pendiente: false,
+      });
       rev = 'agregado-2';
     }
     return r.fulfill({
@@ -404,16 +462,34 @@ test('editor textual unificado: material importado pendiente, reanclaje, CAS y a
   ).toBeDisabled();
   expect(aprobada).toBe(false);
   await page.getByRole('checkbox').check();
-  await expect(page.getByText('Anverso importado')).toBeVisible();
+  await expect(page.getByText('Anverso importado').last()).toBeVisible();
   await expect(page.locator('pre')).toHaveCount(0);
-  for (const [width, height] of [
-    [1440, 900],
-    [1180, 820],
-    [820, 1180],
-  ]) {
+  for (const [theme, width, height] of [
+    ['dark', 1440, 900],
+    ['dark', 1180, 820],
+    ['dark', 820, 1180],
+    ['dark', 390, 844],
+    ['light', 1180, 820],
+    ['light', 820, 1180],
+    ['light', 390, 844],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width, height });
+    await expect(
+      page.getByRole('heading', { name: 'Revisar publicación del Librillo' }),
+    ).toBeInViewport();
+    await expect(page.getByText('Anverso importado').last()).toBeVisible();
+    await page.waitForTimeout(400);
     await page.screenshot({
-      path: join(carpeta, 'aprobacion-oscuro-' + width + '.png'),
+      path: join(
+        carpeta,
+        'aprobacion-' +
+          (theme === 'dark' ? 'oscuro' : 'claro') +
+          '-' +
+          width +
+          '.png',
+      ),
+      animations: 'disabled',
     });
   }
   await page.getByRole('button', { name: 'Aprobar revisión' }).click();

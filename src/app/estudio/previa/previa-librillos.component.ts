@@ -561,7 +561,11 @@ export class PreviaLibrillosComponent {
     if (
       this.librillosActivos() &&
       (recurso?.documento.librillo?.edicion === 'R12' ||
-        !!(recurso && pdfDisponible(recurso.documento)))
+        !!(
+          this.pdfInteractivo() &&
+          recurso &&
+          pdfDisponible(recurso.documento)
+        ))
     ) {
       void this.router.navigate([], {
         relativeTo: this.ruta,

@@ -62,6 +62,7 @@ describe('Documentos del tema', () => {
     );
 
     fixture.componentRef.setInput('modoTemario', true);
+    fixture.componentRef.setInput('pdfInteractivo', true);
     fixture.detectChanges();
     const titulo = fixture.nativeElement.querySelector('a.doc-info');
     expect(titulo.getAttribute('href')).toBe(
