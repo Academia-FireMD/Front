@@ -47,15 +47,6 @@
   }
 }
 @media screen {
-  html[data-campus-embed="alicante"][data-campus-theme="light"] {
-    --bg: var(--embed-fondo);
-    --bg2: var(--embed-panel);
-    --line: var(--embed-borde);
-    --txt: var(--embed-texto);
-    --txt2: var(--embed-secundario);
-  }
-}
-@media screen {
   html[data-campus-embed="valencia"][data-campus-theme="dark"] #map {
     background-color: var(--embed-fondo);
   }

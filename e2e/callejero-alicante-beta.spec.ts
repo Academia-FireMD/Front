@@ -645,6 +645,39 @@ test.describe('Callejero Alicante — beta autónoma', () => {
     ).toBe(true);
   });
 
+  test('conserva la paleta original del mapa y el examen al cambiar el tema del campus', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/app/callejero/alicante');
+    const frame = await iframeAlicante(page);
+    const panel = frame.locator('#panel');
+    const nombre = frame.locator('.leaflet-tooltip.etq').first();
+    await frame.locator('#chk-etiquetas').check();
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-campus-theme', colorScheme);
+      await expect(panel).toHaveCSS('background-color', 'rgb(21, 26, 32)');
+      await expect(nombre).toBeVisible();
+      await expect(nombre).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(nombre).toHaveCSS('color', 'rgb(27, 33, 41)');
+    }
+
+    await frame.locator('#tab2Qz').click();
+    await frame.locator('#qzBtnStart').click();
+    const enunciado = frame.locator('#qzpop .qp-q');
+    await expect(enunciado).toBeVisible();
+    const pregunta = await enunciado.innerText();
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-campus-theme', colorScheme);
+      await expect(enunciado).toHaveText(pregunta);
+      await expect(enunciado).toHaveCSS('color', 'rgb(237, 240, 244)');
+      await expect(frame.locator('#qzpop')).toHaveCSS('background-color', 'rgba(21, 26, 32, 0.97)');
+    }
+  });
+
   test('el examen guarda progreso en la API y anuncia el ack remoto', async ({ page }) => {
     const legadoOriginal = JSON.stringify({
       v: 2,

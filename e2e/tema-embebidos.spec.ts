@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 
 for (const recurso of [
   { nombre: 'Valencia', ruta: '/callejero-embed/valencia_27.html', panel: '#sidebar' },
-  { nombre: 'Alicante', ruta: '/callejero-embed/alicante_16.html', panel: '#panel' },
   { nombre: 'Simulador', ruta: '/simulador-nota/index.html', panel: '.tkf' },
 ]) {
   test(`el contenido propio de ${recurso.nombre} sigue la paleta sin recargar`, async ({ page, baseURL }) => {
@@ -32,7 +31,7 @@ for (const recurso of [
     if (recurso.nombre === 'Simulador') {
       await expect.poll(() => panel.evaluate(x => getComputedStyle(x).getPropertyValue('--surface').trim())).toBe('#293648');
     } else {
-      await expect(panel).toHaveCSS('background-color', recurso.nombre === 'Valencia' ? 'rgb(41, 54, 72)' : 'rgb(24, 33, 48)');
+      await expect(panel).toHaveCSS('background-color', 'rgb(41, 54, 72)');
     }
     await panel.evaluate(x => x.dataset['pruebaContinuidad'] = 'abierto');
     await page.evaluate(() => document.documentElement.dataset['campusTheme'] = 'light');
