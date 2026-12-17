@@ -54,6 +54,11 @@ import {
   selectUserLoading,
 } from '../store/user/user.selectors';
 import { oposiciones } from '../utils/consts';
+import {
+  CPBA_CAMPANA_CIERRE_ISO,
+  esSkuCampanaCpba,
+  fechaHoraMadrid,
+} from '../simulacros/cpba/cpba-campana';
 import { BajaSuscripcionComponent } from './baja-suscripcion/baja-suscripcion.component';
 import { AutoasignacionService } from '../planificacion/services/autoasignacion.service';
 import { ConfiguracionPlanificacion } from '../planificacion/models/autoasignacion.model';
@@ -1387,6 +1392,20 @@ export class ProfileComponent implements OnInit, OnDestroy {
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   }
 
+  public esConsumibleCampanaCpba(consumible: any): boolean {
+    return esSkuCampanaCpba(consumible?.sku);
+  }
+
+  public getEtiquetaAccionConsumible(consumible: any): string {
+    return this.esConsumibleCampanaCpba(consumible) ? 'Abrir' : 'Usar';
+  }
+
+  public getIconoAccionConsumible(consumible: any): string {
+    return this.esConsumibleCampanaCpba(consumible)
+      ? 'pi pi-arrow-right'
+      : 'pi pi-play';
+  }
+
   /**
    * Usa un consumible navegando al simulacro correspondiente
    * Busca el simulacro por SKU y redirige (el consumible se consumirá al iniciar el test)
@@ -1398,6 +1417,17 @@ export class ProfileComponent implements OnInit, OnDestroy {
     }
 
     try {
+      if (
+        this.esConsumibleCampanaCpba(consumible) &&
+        consumible.estado === 'USADO' &&
+        consumible.examen?.id
+      ) {
+        await this.router.navigate([
+          '/simulacros/realizar-simulacro',
+          consumible.examen.id,
+        ]);
+        return;
+      }
       // Llamar al endpoint que busca el simulacro por SKU (sin consumir)
       const resultado = await firstValueFrom(
         this.examenesService.buscarSimulacroPorSku$(consumible.sku),
@@ -1495,6 +1525,10 @@ export class ProfileComponent implements OnInit, OnDestroy {
       return false;
     }
 
+    if (this.esConsumibleCampanaCpba(consumible)) {
+      return Date.now() >= new Date(CPBA_CAMPANA_CIERRE_ISO).getTime();
+    }
+
     const ahora = new Date();
     const fechaUso = new Date(consumible.usadoEn);
     const diasDesdeUso = Math.floor(
@@ -1521,6 +1555,14 @@ export class ProfileComponent implements OnInit, OnDestroy {
   getMensajeAccesoResultados(consumible: any): string {
     if (!consumible || consumible.estado !== 'USADO' || !consumible.usadoEn) {
       return '';
+    }
+
+    if (this.esConsumibleCampanaCpba(consumible)) {
+      const ahora = Date.now();
+      if (ahora >= new Date(CPBA_CAMPANA_CIERRE_ISO).getTime()) {
+        return 'Los resultados están disponibles tras el cierre del examen';
+      }
+      return `Los resultados se publicarán al cerrar el examen (${fechaHoraMadrid(CPBA_CAMPANA_CIERRE_ISO)})`;
     }
 
     const ahora = new Date();

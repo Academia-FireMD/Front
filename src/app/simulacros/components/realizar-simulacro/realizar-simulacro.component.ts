@@ -1,5 +1,12 @@
 import { animate, style, transition, trigger } from '@angular/animations';
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -17,6 +24,12 @@ import {
 import { ExamenesService } from '../../../examen/servicios/examen.service';
 import { AuthService } from '../../../services/auth.service';
 import { Usuario } from '../../../shared/models/user.model';
+import {
+  CPBA_CAMPANA_DURACION_MINUTOS,
+  fechaHoraMadrid,
+  formatearCuentaAtras,
+  horaMadrid,
+} from '../../cpba/cpba-campana';
 
 @Component({
   selector: 'app-realizar-simulacro',
@@ -43,6 +56,10 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
   private readonly intentoService = inject(SimulacroCompraIntentoService);
 
   lastLoadedExamen = signal<Examen | null>(null);
+  public campanaCpba = computed(() => this.lastLoadedExamen()?.cpba ?? null);
+  public esCampanaCpba = computed(() => !!this.campanaCpba());
+  private campanaTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly transicionesCampana = new Set<string>();
   public statusLoad: 'non_loaded' | 'not_found' | 'loaded' = 'non_loaded';
   public iniciando: boolean = false;
   public countdown: number = 3;
@@ -89,9 +106,70 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    // Limpiar suscripciones
+    // Limpiar suscripciones y reloj de campaña
     if (this.userSubscription) {
       this.userSubscription.unsubscribe();
+    }
+    this.detenerRelojCampana();
+  }
+
+  private detenerRelojCampana(): void {
+    if (this.campanaTimer) {
+      clearInterval(this.campanaTimer);
+      this.campanaTimer = null;
+    }
+  }
+
+  private iniciarRelojCampana(): void {
+    this.detenerRelojCampana();
+    if (!this.campanaCpba()) return;
+    this.revisarTransicionesCampana();
+    this.campanaTimer = setInterval(
+      () => this.revisarTransicionesCampana(),
+      1000,
+    );
+  }
+
+  private revisarTransicionesCampana(): void {
+    const cpba = this.campanaCpba();
+    if (!cpba) return;
+    const ahora = Date.now();
+    const disparar = (clave: string, condicion: boolean) => {
+      if (!condicion || this.transicionesCampana.has(clave)) return;
+      this.transicionesCampana.add(clave);
+      void this.recargarExamenCampana();
+    };
+    disparar(
+      'apertura',
+      cpba.estado === 'ESPERA' && ahora >= new Date(cpba.apertura).getTime(),
+    );
+    disparar(
+      'cierre',
+      (cpba.estado === 'DISPONIBLE' || cpba.estado === 'EN_CURSO') &&
+        ahora >= new Date(cpba.cierre).getTime(),
+    );
+    disparar(
+      'fin',
+      cpba.estado === 'EN_CURSO' &&
+        !!cpba.fin &&
+        ahora >= new Date(cpba.fin).getTime(),
+    );
+  }
+
+  private async recargarExamenCampana(): Promise<void> {
+    const examenId = this.lastLoadedExamen()?.id;
+    if (!examenId) return;
+    try {
+      const examen = await firstValueFrom(
+        this.examenService.getSimulacroById$(examenId),
+      );
+      if (examen) {
+        this.lastLoadedExamen.set(examen);
+        this.statusLoad = 'loaded';
+        if (this.campanaCpba()) this.iniciarRelojCampana();
+      }
+    } catch (error) {
+      console.error('Error al actualizar el estado de la campaña CPBA:', error);
     }
   }
 
@@ -112,6 +190,7 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
               // Generar URL para compartir
               const baseUrl = window.location.origin;
               this.simulacroUrl = `${baseUrl}/simulacros/realizar-simulacro/${idExamen}`;
+              if (this.campanaCpba()) this.iniciarRelojCampana();
             } else {
               this.statusLoad = 'not_found';
             }
@@ -127,6 +206,11 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
   public async iniciarSimulacro() {
     if (!this.lastLoadedExamen()) return;
 
+    if (this.esCampanaCpba()) {
+      await this.iniciarSimulacroCampana();
+      return;
+    }
+
     // Si el usuario ya está autenticado, verificar acceso
     if (this.currentUser()) {
       await this.verificarYProcederConSimulacro();
@@ -137,10 +221,144 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
     }
   }
 
+  public onCpbaIniciar(): void {
+    void this.iniciarSimulacroCampana();
+  }
+
+  public onCpbaContinuar(): void {
+    void this.continuarSimulacroCampana();
+  }
+
+  public onCpbaVerResultados(): void {
+    this.verResultadosCampana();
+  }
+
+  public onCpbaIniciarSesion(): void {
+    this.mostrarRegistro = false;
+    this.registroDialogVisible = true;
+  }
+
+  private async iniciarSimulacroCampana(): Promise<void> {
+    const cpba = this.campanaCpba();
+    if (!cpba) return;
+    if (!this.currentUser()) {
+      this.onCpbaIniciarSesion();
+      return;
+    }
+    switch (cpba.estado) {
+      case 'DISPONIBLE':
+        this.confirmarInicioCampana();
+        return;
+      case 'EN_CURSO':
+        await this.continuarSimulacroCampana();
+        return;
+      case 'RESULTADOS':
+        this.verResultadosCampana();
+        return;
+      case 'ENTREGADO':
+        if (this.resultadosDisponiblesCampana()) {
+          this.verResultadosCampana();
+        }
+        return;
+      default:
+        return;
+    }
+  }
+
+  private confirmarInicioCampana(): void {
+    const cpba = this.campanaCpba();
+    if (!cpba) return;
+    const ahora = Date.now();
+    const aperturaMs = new Date(cpba.apertura).getTime();
+    const cierreMs = new Date(cpba.cierre).getTime();
+    if (ahora < aperturaMs) {
+      this.toastr.info('El examen todavía no ha abierto.');
+      return;
+    }
+    if (ahora >= cierreMs) {
+      this.toastr.info('El examen ha cerrado.');
+      void this.recargarExamenCampana();
+      return;
+    }
+    const restante = cierreMs - ahora;
+    let mensaje =
+      'Este examen es de intento único. Una vez iniciado no podrás repetirlo ni volver a empezar.';
+    if (restante <= CPBA_CAMPANA_DURACION_MINUTOS * 60 * 1000) {
+      mensaje += ` Al comenzar ahora dispondrás de ${formatearCuentaAtras(restante)} exactos hasta el cierre (${horaMadrid(cpba.cierre)}).`;
+    } else {
+      mensaje += ` Tendrás hasta 60 minutos, con cierre improrrogable el ${fechaHoraMadrid(cpba.cierre)}.`;
+    }
+    this.confirmationService.confirm({
+      message: mensaje,
+      header: 'Comenzar examen CPBA',
+      icon: 'pi pi-exclamation-triangle',
+      rejectButtonStyleClass: 'p-button-outlined',
+      acceptLabel: 'Sí, comenzar',
+      rejectLabel: 'Cancelar',
+      accept: () => {
+        void this.comenzarExamenCampana();
+      },
+    });
+  }
+
+  private async comenzarExamenCampana(): Promise<void> {
+    if (this.iniciando) return;
+    this.iniciando = true;
+    await this.comenzarExamen();
+  }
+
+  private async continuarSimulacroCampana(): Promise<void> {
+    const cpba = this.campanaCpba();
+    if (!cpba) return;
+    if (!this.currentUser()) {
+      this.onCpbaIniciarSesion();
+      return;
+    }
+    const limite = cpba.fin ?? cpba.cierre;
+    if (Date.now() >= new Date(limite).getTime()) {
+      this.toastr.info('El tiempo de tu intento ha finalizado.');
+      void this.recargarExamenCampana();
+      return;
+    }
+    if (this.iniciando) return;
+    this.iniciando = true;
+    await this.comenzarExamen();
+  }
+
+  private resultadosDisponiblesCampana(): boolean {
+    const cpba = this.campanaCpba();
+    if (!cpba) return false;
+    if (cpba.estado === 'RESULTADOS') return true;
+    return (
+      cpba.estado === 'ENTREGADO' &&
+      Date.now() >= new Date(cpba.cierre).getTime()
+    );
+  }
+
+  private verResultadosCampana(): void {
+    const examen = this.lastLoadedExamen();
+    const cpba = this.campanaCpba();
+    if (!examen || !cpba) return;
+    if (!cpba.testId) {
+      this.toastr.error('No hay resultados disponibles para este examen.');
+      return;
+    }
+    if (!this.resultadosDisponiblesCampana()) {
+      this.toastr.info('Los resultados se mostrarán cuando cierre el examen.');
+      return;
+    }
+    void this.router.navigate([
+      '/simulacros/resultado',
+      examen.id,
+      cpba.testId,
+    ]);
+  }
+
   /**
    * Verifica el acceso del usuario y procede según las condiciones del simulacro
    */
   private async verificarYProcederConSimulacro() {
+    if (this.esCampanaCpba()) return;
     try {
       const examenId = this.lastLoadedExamen()?.id;
       if (!examenId) return;
@@ -370,9 +588,7 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
       this.toastr.success('Has iniciado sesión correctamente', 'Bienvenido');
 
       // Continuar con la verificación de acceso
-      setTimeout(() => {
-        this.verificarYProcederConSimulacro();
-      }, 500);
+      this.continuarTrasAutenticacion();
     } catch (error) {
       console.error('Error al iniciar sesión automáticamente:', error);
       this.toastr.error('No se pudo iniciar sesión automáticamente', 'Error');
@@ -385,8 +601,16 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
     this.toastr.success('Has iniciado sesión correctamente', 'Bienvenido');
 
     // Continuar con la verificación de acceso
+    this.continuarTrasAutenticacion();
+  }
+
+  private continuarTrasAutenticacion(): void {
     setTimeout(() => {
-      this.verificarYProcederConSimulacro();
+      if (this.esCampanaCpba()) {
+        void this.recargarExamenCampana();
+      } else {
+        void this.verificarYProcederConSimulacro();
+      }
     }, 500);
   }
 
@@ -489,13 +713,11 @@ export class RealizarSimulacroComponent implements OnInit, OnDestroy {
       const response = await firstValueFrom(
         this.examenService.startSimulacro$(examenId as number, codigo),
       );
+      const testId = response?.id ?? response?.test?.id ?? response?.testId;
 
-      if (response && response.id) {
+      if (response && testId) {
         const url =
-          '/simulacros/realizar-simulacro/' +
-          examenId +
-          '/completar/' +
-          response.id;
+          '/simulacros/realizar-simulacro/' + examenId + '/completar/' + testId;
         // Navegar al componente de completar test con el ID del test creado
         this.router.navigate([url]);
       } else {

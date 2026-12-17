@@ -23,6 +23,28 @@ export interface CondicionColaborativa {
   orden?: number;
 }
 
+export type EstadoCampanaCpba =
+  | 'SIN_ACCESO'
+  | 'ESPERA'
+  | 'DISPONIBLE'
+  | 'EN_CURSO'
+  | 'ENTREGADO'
+  | 'CERRADO'
+  | 'RESULTADOS';
+
+/**
+ * Contrato de la campaña CPBA-SIMULACRO-GRATIS-2026. El backend lo añade
+ * opcionalmente a la respuesta de listado/detalle del examen real de la
+ * campaña (vinculado por SKU de WooCommerce).
+ */
+export interface CampanaCpba {
+  apertura: string;
+  cierre: string;
+  estado: EstadoCampanaCpba;
+  testId?: number;
+  fin?: string;
+}
+
 export interface Examen {
   id: number;
   titulo: string;
@@ -57,6 +79,8 @@ export interface Examen {
    * revalida el precio real en el servidor.
    */
   precioSimulacro?: number | null;
+  /** Estado y ventana de la campaña CPBA (solo en el examen de la campaña). */
+  cpba?: CampanaCpba | null;
 
   createdAt: Date;
   updatedAt: Date;

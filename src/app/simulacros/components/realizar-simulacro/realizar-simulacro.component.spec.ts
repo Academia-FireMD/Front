@@ -339,4 +339,103 @@ describe('RealizarSimulacroComponent', () => {
       openSpy.mockRestore();
     });
   });
+
+  describe('campaña CPBA', () => {
+    const apertura = '2026-12-28T06:00:00.000Z';
+    const cierre = '2026-12-30T20:00:00.000Z';
+
+    function setExamenCpba(cpba: Record<string, unknown>): void {
+      component.lastLoadedExamen.set({
+        id: 50,
+        titulo: 'Simulacro CPBA',
+        cpba: { apertura, cierre, ...cpba },
+      } as unknown as Examen);
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('EN ESPERA no permite iniciar ni comprar', async () => {
+      setExamenCpba({ estado: 'ESPERA' });
+
+      await (component as any).iniciarSimulacroCampana();
+
+      expect(examenService.startSimulacro$).not.toHaveBeenCalled();
+      expect(component.confirmationService.confirm).not.toHaveBeenCalled();
+      expect(examenService.verificarAccesoSimulacro$).not.toHaveBeenCalled();
+      expect(component.compraDialogVisible).toBe(false);
+    });
+
+    it('DISPONIBLE confirma intento único con tiempo exacto si queda menos de una hora', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-30T19:40:00.000Z'));
+      setExamenCpba({ estado: 'DISPONIBLE' });
+      let opcionesConfirmacion: any = null;
+      (component.confirmationService.confirm as jest.Mock).mockImplementation(
+        (opciones: any) => {
+          opcionesConfirmacion = opciones;
+        },
+      );
+
+      await (component as any).iniciarSimulacroCampana();
+
+      expect(opcionesConfirmacion).toBeTruthy();
+      expect(opcionesConfirmacion.message).toContain('intento único');
+      expect(opcionesConfirmacion.message).toContain('00:20:00');
+      expect(examenService.startSimulacro$).not.toHaveBeenCalled();
+
+      opcionesConfirmacion.accept();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(examenService.startSimulacro$).toHaveBeenCalledTimes(1);
+      expect((component as any).router.navigate).toHaveBeenCalledWith([
+        '/simulacros/realizar-simulacro/50/completar/99',
+      ]);
+    });
+
+    it('EN_CURSO continúa el mismo intento con el endpoint start-simulacro', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+      setExamenCpba({
+        estado: 'EN_CURSO',
+        testId: 99,
+        fin: new Date(Date.now() + 30 * 60_000).toISOString(),
+      });
+      examenService.startSimulacro$.mockReturnValue(of({ id: 99 }));
+
+      await (component as any).continuarSimulacroCampana();
+
+      expect(examenService.startSimulacro$).toHaveBeenCalledTimes(1);
+      expect((component as any).router.navigate).toHaveBeenCalledWith([
+        '/simulacros/realizar-simulacro/50/completar/99',
+      ]);
+    });
+
+    it('RESULTADOS navega a la pantalla de resultados con el testId de la campaña', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-31T10:00:00.000Z'));
+      setExamenCpba({ estado: 'RESULTADOS', testId: 99 });
+
+      component.onCpbaVerResultados();
+
+      expect((component as any).router.navigate).toHaveBeenCalledWith([
+        '/simulacros/resultado',
+        50,
+        99,
+      ]);
+    });
+
+    it('ENTREGADO antes del cierre mantiene los resultados bloqueados', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+      setExamenCpba({ estado: 'ENTREGADO', testId: 99 });
+
+      component.onCpbaVerResultados();
+
+      expect((component as any).router.navigate).not.toHaveBeenCalled();
+      expect(toastr.info).toHaveBeenCalled();
+    });
+  });
 });

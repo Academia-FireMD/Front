@@ -424,18 +424,26 @@
                 </div>
                 <div
                   class="acceso-tile-action"
-                  *ngIf="consumible.estado === 'ACTIVADO' && consumible.examen"
+                  *ngIf="
+                    (consumible.estado === 'ACTIVADO' ||
+                      (esConsumibleCampanaCpba(consumible) &&
+                        consumible.estado === 'USADO')) &&
+                    consumible.examen
+                  "
                 >
                   <app-async-button
-                    label="Usar"
-                    icon="pi pi-play"
+                    [label]="getEtiquetaAccionConsumible(consumible)"
+                    [icon]="getIconoAccionConsumible(consumible)"
                     styleClass="p-button-sm"
                     [action]="usarConsumible.bind(this, consumible)"
                   ></app-async-button>
                 </div>
                 <div
                   class="acceso-tile-action"
-                  *ngIf="consumible.estado === 'USADO'"
+                  *ngIf="
+                    consumible.estado === 'USADO' &&
+                    !esConsumibleCampanaCpba(consumible)
+                  "
                 >
                   <p-button
                     label="Ver resultados"

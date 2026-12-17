@@ -9,24 +9,59 @@
       <div class="error-message">
         <i class="pi pi-exclamation-triangle"></i>
         <h3>No se pudieron cargar los resultados</h3>
-        <p>{{ errorMessage || 'Ha ocurrido un error al intentar cargar los resultados del simulacro.' }}</p>
-        <button pButton label="Volver" icon="pi pi-arrow-left" (click)="volver()"></button>
+        <p>
+          {{
+            errorMessage ||
+              "Ha ocurrido un error al intentar cargar los resultados del simulacro."
+          }}
+        </p>
+        <button
+          pButton
+          label="Volver"
+          icon="pi pi-arrow-left"
+          (click)="volver()"
+        ></button>
       </div>
     </p-card>
   </div>
 
-  <div *ngIf="!loading && !error" class="resultados-content">
+  @if (bloqueoCampana) {
+    @if (campanaCpba; as cpba) {
+      <div
+        class="cpba-resultado-bloqueado"
+        data-testid="cpba-resultados-bloqueados"
+      >
+        <app-cpba-campana-panel
+          [cpba]="cpba"
+          [bloqueada]="true"
+          (volverFicha)="volverFichaCampana()"
+          (verResultados)="verResultadosCampana()"
+        ></app-cpba-campana-panel>
+      </div>
+    }
+  }
+
+  <div *ngIf="!loading && !error && !bloqueoCampana" class="resultados-content">
     <div class="header mb-4">
-      <h1 class="text-center text-2xl font-bold text-primary mb-4">{{ examen?.titulo }}</h1>
-      <p class="text-center text-sm text-500 mb-4">{{ examen?.fechaActivacion | date:'dd \'de\' MMMM, yyyy':'es' }}</p>
+      <h1 class="text-center text-2xl font-bold text-primary mb-4">
+        {{ examen?.titulo }}
+      </h1>
+      <p class="text-center text-sm text-500 mb-4">
+        {{ examen?.fechaActivacion | date: "dd 'de' MMMM, yyyy" : "es" }}
+      </p>
 
       <!-- Mi Resultado Principal -->
       <div *ngIf="miResultado" class="mi-resultado-section">
         <!-- Posición Badge -->
         <div class="posicion-banner text-center mb-4" *ngIf="miPosicion">
-          <div class="posicion-badge inline-flex align-items-center bg-yellow-100 text-yellow-800 px-4 py-2 border-round-lg">
+          <div
+            class="posicion-badge inline-flex align-items-center bg-yellow-100 text-yellow-800 px-4 py-2 border-round-lg"
+          >
             <i class="pi pi-trophy mr-2"></i>
-            <span class="font-semibold">Tu posición: {{ miPosicion }}° de {{ totalParticipantes }} participantes</span>
+            <span class="font-semibold"
+              >Tu posición: {{ miPosicion }}° de
+              {{ totalParticipantes }} participantes</span
+            >
           </div>
         </div>
 
@@ -62,9 +97,17 @@
         </div>
 
         <!-- Cards de Combinaciones de Confianza (Mi resultado) -->
-        <div class="col-12 mb-4 mt-4" *ngIf="miResultado?.estadisticas?.detalles?.seguridad">
+        <div
+          class="col-12 mb-4 mt-4"
+          *ngIf="miResultado?.estadisticas?.detalles?.seguridad"
+        >
           <app-confidence-analysis-cards
-            [analyses]="getCombinedConfidenceAnalysisFromSecurity(miResultado.estadisticas.detalles.seguridad, miResultado.estadisticas.totalPreguntas)"
+            [analyses]="
+              getCombinedConfidenceAnalysisFromSecurity(
+                miResultado.estadisticas.detalles.seguridad,
+                miResultado.estadisticas.totalPreguntas
+              )
+            "
             [cardCol]="'col-12 md:col-4'"
           ></app-confidence-analysis-cards>
         </div>
@@ -75,13 +118,23 @@
             class="flex align-items-center mb-3 cursor-pointer justify-content-between"
             (click)="showIndividualConfidenceMi = !showIndividualConfidenceMi"
           >
-            <h3 class="text-xl font-semibold text-700 mr-2">Análisis por Nivel de Confianza</h3>
-            <i class="pi" [class.pi-chevron-down]="!showIndividualConfidenceMi" [class.pi-chevron-up]="showIndividualConfidenceMi"></i>
+            <h3 class="text-xl font-semibold text-700 mr-2">
+              Análisis por Nivel de Confianza
+            </h3>
+            <i
+              class="pi"
+              [class.pi-chevron-down]="!showIndividualConfidenceMi"
+              [class.pi-chevron-up]="showIndividualConfidenceMi"
+            ></i>
           </div>
           <div *ngIf="showIndividualConfidenceMi">
             <app-confidence-analysis-cards
               *ngIf="miResultado?.estadisticas?.detalles?.seguridad"
-              [analyses]="getConfidenceAnalysisForResult(miResultado.estadisticas.detalles.seguridad)"
+              [analyses]="
+                getConfidenceAnalysisForResult(
+                  miResultado.estadisticas.detalles.seguridad
+                )
+              "
             ></app-confidence-analysis-cards>
           </div>
         </div>
@@ -89,7 +142,9 @@
 
       <!-- Último intento (no registrado) -->
       <div *ngIf="ultimoIntento" class="ultimo-intento-section mt-4">
-        <h3 class="text-lg font-semibold text-700 mb-3">Último Intento (no cuenta para el ranking)</h3>
+        <h3 class="text-lg font-semibold text-700 mb-3">
+          Último Intento (no cuenta para el ranking)
+        </h3>
         <div class="grid">
           <div class="col-12 md:col-4">
             <app-score-chart-card
@@ -116,9 +171,17 @@
         </div>
 
         <!-- Cards de Combinaciones de Confianza (Último intento) -->
-        <div class="col-12 mb-4 mt-4" *ngIf="ultimoIntento?.estadisticas?.detalles?.seguridad">
+        <div
+          class="col-12 mb-4 mt-4"
+          *ngIf="ultimoIntento?.estadisticas?.detalles?.seguridad"
+        >
           <app-confidence-analysis-cards
-            [analyses]="getCombinedConfidenceAnalysisFromSecurity(ultimoIntento.estadisticas.detalles.seguridad, ultimoIntento.estadisticas.totalPreguntas)"
+            [analyses]="
+              getCombinedConfidenceAnalysisFromSecurity(
+                ultimoIntento.estadisticas.detalles.seguridad,
+                ultimoIntento.estadisticas.totalPreguntas
+              )
+            "
             [cardCol]="'col-12 md:col-4'"
           ></app-confidence-analysis-cards>
         </div>
@@ -127,15 +190,27 @@
         <div class="col-12">
           <div
             class="flex align-items-center mb-3 cursor-pointer justify-content-between"
-            (click)="showIndividualConfidenceUltimo = !showIndividualConfidenceUltimo"
+            (click)="
+              showIndividualConfidenceUltimo = !showIndividualConfidenceUltimo
+            "
           >
-            <h3 class="text-xl font-semibold text-700 mr-2">Análisis por Nivel de Confianza</h3>
-            <i class="pi" [class.pi-chevron-down]="!showIndividualConfidenceUltimo" [class.pi-chevron-up]="showIndividualConfidenceUltimo"></i>
+            <h3 class="text-xl font-semibold text-700 mr-2">
+              Análisis por Nivel de Confianza
+            </h3>
+            <i
+              class="pi"
+              [class.pi-chevron-down]="!showIndividualConfidenceUltimo"
+              [class.pi-chevron-up]="showIndividualConfidenceUltimo"
+            ></i>
           </div>
           <div *ngIf="showIndividualConfidenceUltimo">
             <app-confidence-analysis-cards
               *ngIf="ultimoIntento?.estadisticas?.detalles?.seguridad"
-              [analyses]="getConfidenceAnalysisForResult(ultimoIntento.estadisticas.detalles.seguridad)"
+              [analyses]="
+                getConfidenceAnalysisForResult(
+                  ultimoIntento.estadisticas.detalles.seguridad
+                )
+              "
             ></app-confidence-analysis-cards>
           </div>
         </div>
@@ -168,10 +243,18 @@
             <th style="width: 60px">Detalles</th>
           </tr>
         </ng-template>
-        <ng-template pTemplate="body" let-resultado let-i="rowIndex" let-expanded="expanded">
-          <tr [ngClass]="{'mi-resultado': resultado.usuario.esTuResultado}">
+        <ng-template
+          pTemplate="body"
+          let-resultado
+          let-i="rowIndex"
+          let-expanded="expanded"
+        >
+          <tr [ngClass]="{ 'mi-resultado': resultado.usuario.esTuResultado }">
             <td>
-              <div class="posicion-badge" [ngClass]="getColorClass(resultado.posicion)">
+              <div
+                class="posicion-badge"
+                [ngClass]="getColorClass(resultado.posicion)"
+              >
                 {{ resultado.posicion }}
               </div>
             </td>
@@ -179,26 +262,53 @@
               <div class="usuario-info">
                 <span class="usuario-nombre">
                   {{ resultado.usuario.nombre }}
-                  {{ resultado.usuario.apellidos ? resultado.usuario.apellidos : '' }}
+                  {{
+                    resultado.usuario.apellidos
+                      ? resultado.usuario.apellidos
+                      : ""
+                  }}
                 </span>
-                <span *ngIf="resultado.usuario.esAcademia" class="academia-badge">Academia</span>
-                <span *ngIf="resultado.usuario.esTuResultado" class="tu-badge">Tú</span>
+                <span
+                  *ngIf="resultado.usuario.esAcademia"
+                  class="academia-badge"
+                  >Academia</span
+                >
+                <span *ngIf="resultado.usuario.esTuResultado" class="tu-badge"
+                  >Tú</span
+                >
               </div>
-              <div class="usuario-email" *ngIf="isAdmin && resultado.usuario.email">
+              <div
+                class="usuario-email"
+                *ngIf="isAdmin && resultado.usuario.email"
+              >
                 {{ resultado.usuario.email }}
               </div>
             </td>
             <td>
-              <div class="nota-valor" [ngClass]="getNotaClass(resultado.estadisticas.nota)">
-                {{ resultado.estadisticas.nota !== null ? resultado.estadisticas.nota.toFixed(2) : 'N/A' }}
+              <div
+                class="nota-valor"
+                [ngClass]="getNotaClass(resultado.estadisticas.nota)"
+              >
+                {{
+                  resultado.estadisticas.nota !== null
+                    ? resultado.estadisticas.nota.toFixed(2)
+                    : "N/A"
+                }}
               </div>
             </td>
             <td>
               <div class="correctas-valor">
                 {{ resultado.estadisticas.correctas }}
                 <span class="porcentaje">
-                  ({{ resultado.estadisticas.totalPreguntas ?
-                        (resultado.estadisticas.correctas / resultado.estadisticas.totalPreguntas * 100).toFixed(0) : 0 }}%)
+                  ({{
+                    resultado.estadisticas.totalPreguntas
+                      ? (
+                          (resultado.estadisticas.correctas /
+                            resultado.estadisticas.totalPreguntas) *
+                          100
+                        ).toFixed(0)
+                      : 0
+                  }}%)
                 </span>
               </div>
             </td>
@@ -206,19 +316,31 @@
               <div class="incorrectas-valor">
                 {{ resultado.estadisticas.incorrectas }}
                 <span class="porcentaje">
-                  ({{ resultado.estadisticas.totalPreguntas ?
-                        (resultado.estadisticas.incorrectas / resultado.estadisticas.totalPreguntas * 100).toFixed(0) : 0 }}%)
+                  ({{
+                    resultado.estadisticas.totalPreguntas
+                      ? (
+                          (resultado.estadisticas.incorrectas /
+                            resultado.estadisticas.totalPreguntas) *
+                          100
+                        ).toFixed(0)
+                      : 0
+                  }}%)
                 </span>
               </div>
             </td>
             <td>
-              {{ resultado.fechaRealizacion | date:'dd/MM/yyyy HH:mm' }}
+              {{ resultado.fechaRealizacion | date: "dd/MM/yyyy HH:mm" }}
             </td>
             <td>
               <p-button
                 icon="pi pi-chevron-down"
                 class="p-button-text p-button-sm"
-                [style]="{'transform': expandedRowKeys[resultado.usuario.id] ? 'rotate(180deg)' : 'rotate(0deg)', 'transition': 'transform 0.3s'}"
+                [style]="{
+                  transform: expandedRowKeys[resultado.usuario.id]
+                    ? 'rotate(180deg)'
+                    : 'rotate(0deg)',
+                  transition: 'transform 0.3s',
+                }"
                 pTooltip="Ver análisis por confianza"
                 (click)="toggleRowExpansion(resultado)"
               ></p-button>
@@ -233,24 +355,60 @@
                 <!-- Cards combinadas -->
                 <app-confidence-analysis-cards
                   *ngIf="resultado.estadisticas?.detalles?.seguridad"
-                  [analyses]="getCombinedConfidenceAnalysisFromSecurity(resultado.estadisticas.detalles.seguridad, resultado.estadisticas.totalPreguntas)"
+                  [analyses]="
+                    getCombinedConfidenceAnalysisFromSecurity(
+                      resultado.estadisticas.detalles.seguridad,
+                      resultado.estadisticas.totalPreguntas
+                    )
+                  "
                   [cardCol]="'col-12 md:col-4'"
                 ></app-confidence-analysis-cards>
 
                 <!-- Desplegable con análisis individual -->
-                <div class="flex align-items-center mb-3 cursor-pointer justify-content-between" *ngIf="resultado.estadisticas?.detalles?.seguridad" (click)="showIndividualConfidenceByUserId[resultado.usuario.id] = !showIndividualConfidenceByUserId[resultado.usuario.id]">
-                  <h6 class="text-lg font-semibold text-700 mr-2">Detalle por nivel</h6>
-                  <i class="pi" [class.pi-chevron-down]="!showIndividualConfidenceByUserId[resultado.usuario.id]" [class.pi-chevron-up]="showIndividualConfidenceByUserId[resultado.usuario.id]"></i>
+                <div
+                  class="flex align-items-center mb-3 cursor-pointer justify-content-between"
+                  *ngIf="resultado.estadisticas?.detalles?.seguridad"
+                  (click)="
+                    showIndividualConfidenceByUserId[resultado.usuario.id] =
+                      !showIndividualConfidenceByUserId[resultado.usuario.id]
+                  "
+                >
+                  <h6 class="text-lg font-semibold text-700 mr-2">
+                    Detalle por nivel
+                  </h6>
+                  <i
+                    class="pi"
+                    [class.pi-chevron-down]="
+                      !showIndividualConfidenceByUserId[resultado.usuario.id]
+                    "
+                    [class.pi-chevron-up]="
+                      showIndividualConfidenceByUserId[resultado.usuario.id]
+                    "
+                  ></i>
                 </div>
-                <div *ngIf="resultado.estadisticas?.detalles?.seguridad && showIndividualConfidenceByUserId[resultado.usuario.id]">
+                <div
+                  *ngIf="
+                    resultado.estadisticas?.detalles?.seguridad &&
+                    showIndividualConfidenceByUserId[resultado.usuario.id]
+                  "
+                >
                   <app-confidence-analysis-cards
-                    [analyses]="getConfidenceAnalysisForResult(resultado.estadisticas.detalles.seguridad)"
+                    [analyses]="
+                      getConfidenceAnalysisForResult(
+                        resultado.estadisticas.detalles.seguridad
+                      )
+                    "
                     [attr.data-row-id]="resultado.usuario.id"
                   ></app-confidence-analysis-cards>
                 </div>
 
-                <div *ngIf="!resultado.estadisticas?.detalles?.seguridad" class="text-center p-4">
-                  <p class="text-muted">No hay datos de confianza disponibles para este resultado</p>
+                <div
+                  *ngIf="!resultado.estadisticas?.detalles?.seguridad"
+                  class="text-center p-4"
+                >
+                  <p class="text-muted">
+                    No hay datos de confianza disponibles para este resultado
+                  </p>
                 </div>
               </div>
             </td>
@@ -267,7 +425,13 @@
     </div>
 
     <div class="actions" *ngIf="!ocultarVolver">
-      <button pButton label="Volver" icon="pi pi-arrow-left" class="p-button-outlined" (click)="volver()"></button>
+      <button
+        pButton
+        label="Volver"
+        icon="pi pi-arrow-left"
+        class="p-button-outlined"
+        (click)="volver()"
+      ></button>
     </div>
   </div>
 </div>

@@ -1,0 +1,196 @@
+@if (cpba(); as c) {
+  <section
+    class="cpba-panel"
+    [class.cpba-panel--locked]="bloqueada()"
+    [attr.data-estado]="estado()"
+    data-testid="cpba-panel"
+    aria-labelledby="cpba-panel-title"
+  >
+    <header class="cpba-panel-head">
+      <span class="cpba-panel-icon" aria-hidden="true">
+        <i [class]="icono()"></i>
+      </span>
+      <div class="cpba-panel-heading">
+        <span class="cpba-eyebrow">Simulacro CPBA · Intento único</span>
+        <h3 id="cpba-panel-title" data-testid="cpba-estado-titulo">
+          {{ titulo() }}
+        </h3>
+        <span class="cpba-chip" data-testid="cpba-estado">
+          {{ etiquetaEstado() }}
+        </span>
+      </div>
+    </header>
+
+    <p class="cpba-mensaje" data-testid="cpba-mensaje">{{ mensaje() }}</p>
+
+    @if (bloqueada() && mensajeBloqueo()) {
+      <p class="cpba-bloqueo" role="status" data-testid="cpba-mensaje-bloqueo">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        {{ mensajeBloqueo() }}
+      </p>
+    }
+
+    <dl class="cpba-datos">
+      <div>
+        <dt>Apertura</dt>
+        <dd data-testid="cpba-apertura">{{ fechaApertura() }}</dd>
+      </div>
+      <div>
+        <dt>Cierre</dt>
+        <dd data-testid="cpba-cierre">{{ fechaCierre() }}</dd>
+      </div>
+      @if (fechaFin()) {
+        <div>
+          <dt>Fin de tu intento</dt>
+          <dd data-testid="cpba-fin">{{ fechaFin() }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (mostrarCuentaAtras()) {
+      <div
+        class="cpba-cuenta-atras"
+        [class.cpba-cuenta-atras--final]="tramoFinal()"
+        role="timer"
+        aria-live="polite"
+        data-testid="cpba-cuenta-atras"
+      >
+        <span>{{ etiquetaCuentaAtras() }}</span>
+        <strong data-testid="cpba-cuenta-atras-valor">{{
+          cuentaAtras()
+        }}</strong>
+      </div>
+    }
+
+    @if (tramoFinal()) {
+      <p
+        class="cpba-aviso-tramo-final"
+        role="alert"
+        data-testid="cpba-aviso-tramo-final"
+      >
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        Estás en el tramo final. Si empiezas ahora, dispondrás de
+        <strong>{{ cuentaAtras() }}</strong> exactos hasta el cierre.
+      </p>
+    }
+
+    @if (mostrarComprobante()) {
+      <div class="cpba-comprobante" data-testid="cpba-comprobante-entrega">
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <div>
+          <strong>Entrega registrada</strong>
+          @if (c.testId) {
+            <span data-testid="cpba-test-id">Referencia: #{{ c.testId }}</span>
+          }
+          @if (textoResultados()) {
+            <span data-testid="cpba-texto-resultados">{{
+              textoResultados()
+            }}</span>
+          }
+        </div>
+      </div>
+    }
+
+    <ul class="cpba-reglas">
+      <li>Tienes un único intento. Puedes retomarlo mientras quede tiempo.</li>
+      <li>
+        Duración máxima de 60 minutos desde el inicio, siempre limitada por el
+        cierre.
+      </li>
+      <li>Los resultados solo se muestran cuando el examen ha cerrado.</li>
+    </ul>
+
+    <div class="cpba-acciones">
+      @if (bloqueada()) {
+        @if (puedeVerResultados()) {
+          <button
+            pButton
+            type="button"
+            icon="pi pi-chart-bar"
+            label="Ver resultados"
+            data-testid="cpba-ver-resultados-btn"
+            (click)="verResultados.emit()"
+          ></button>
+        }
+        @if (mostrarVolverFicha()) {
+          <button
+            pButton
+            type="button"
+            [outlined]="puedeVerResultados()"
+            [class.p-button-outlined]="puedeVerResultados()"
+            icon="pi pi-arrow-left"
+            label="Volver a la ficha del examen"
+            data-testid="cpba-volver-ficha-btn"
+            (click)="volverFicha.emit()"
+          ></button>
+        }
+      } @else {
+        @switch (estado()) {
+          @case ("SIN_ACCESO") {
+            <a pButton [href]="inscripcion" class="p-button-outlined"
+              >Inscribirme gratis</a
+            >
+            @if (!autenticado()) {
+              <button
+                pButton
+                type="button"
+                icon="pi pi-sign-in"
+                label="Iniciar sesión"
+                data-testid="cpba-iniciar-sesion-btn"
+                (click)="iniciarSesion.emit()"
+              ></button>
+            }
+          }
+          @case ("DISPONIBLE") {
+            <button
+              pButton
+              type="button"
+              icon="pi pi-play"
+              [label]="cargando() ? 'Iniciando…' : 'Comenzar examen'"
+              [loading]="cargando()"
+              [disabled]="cargando() || cierreAlcanzado()"
+              data-testid="cpba-comenzar-btn"
+              (click)="iniciar.emit()"
+            ></button>
+          }
+          @case ("EN_CURSO") {
+            <button
+              pButton
+              type="button"
+              icon="pi pi-play"
+              [label]="cargando() ? 'Continuando…' : 'Continuar examen'"
+              [loading]="cargando()"
+              [disabled]="cargando() || finAlcanzado()"
+              data-testid="cpba-continuar-btn"
+              (click)="continuar.emit()"
+            ></button>
+          }
+          @case ("ENTREGADO") {
+            @if (puedeVerResultados()) {
+              <button
+                pButton
+                type="button"
+                icon="pi pi-chart-bar"
+                label="Ver resultados"
+                data-testid="cpba-ver-resultados-btn"
+                (click)="verResultados.emit()"
+              ></button>
+            }
+          }
+          @case ("RESULTADOS") {
+            @if (puedeVerResultados()) {
+              <button
+                pButton
+                type="button"
+                icon="pi pi-chart-bar"
+                label="Ver resultados"
+                data-testid="cpba-ver-resultados-btn"
+                (click)="verResultados.emit()"
+              ></button>
+            }
+          }
+        }
+      }
+    </div>
+  </section>
+}
