@@ -6,6 +6,7 @@ import { ToastrModule, ToastrService } from 'ngx-toastr';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TableModule } from 'primeng/table';
 import { catchError, finalize, firstValueFrom, of } from 'rxjs';
+import type { CampanaCpba, Examen } from '../../../examen/models/examen.model';
 import { ExamenesService } from '../../../examen/servicios/examen.service';
 import { AuthService } from '../../../services/auth.service';
 import { DueloService } from '../../../services/duelo.service';
@@ -16,6 +17,11 @@ import { PrimengModule } from '../../../shared/primeng.module';
 import { SharedModule } from '../../../shared/shared.module';
 import { AppState } from '../../../store/app.state';
 import { selectUserMetodoCalificacion } from '../../../store/user/user.selectors';
+import { CpbaCampanaPanelComponent } from '../../cpba/cpba-campana-panel.component';
+import {
+  esExamenCampanaCpba,
+  resultadosCampanaDisponibles,
+} from '../../cpba/cpba-campana';
 import {
   calcular100,
   calcular100y50,
@@ -37,6 +43,7 @@ import {
     PrimengModule,
     TableModule,
     ProgressSpinnerModule,
+    CpbaCampanaPanelComponent,
   ],
 })
 export class ResultadoSimulacroComponent implements OnInit {
@@ -58,6 +65,8 @@ export class ResultadoSimulacroComponent implements OnInit {
   public loading: boolean = true;
   public error: boolean = false;
   public errorMessage: string = '';
+  public campanaCpba: CampanaCpba | null = null;
+  public bloqueoCampana: boolean = false;
 
   public resultados: any[] = [];
   public examen: any = null;
@@ -117,6 +126,8 @@ export class ResultadoSimulacroComponent implements OnInit {
       this.idExamen = Number(idExamen);
       this.idTest = Number(idTest);
 
+      const permitido = await this.validarCampanaCpbaResultados();
+      if (!permitido) return;
       await this.loadResultados();
     } catch (error) {
       console.error('Error al cargar los datos de la ruta:', error);
@@ -128,6 +139,51 @@ export class ResultadoSimulacroComponent implements OnInit {
         'Error',
       );
     }
+  }
+
+  private async validarCampanaCpbaResultados(): Promise<boolean> {
+    if (!this.idExamen) return true;
+    try {
+      const examen = (await firstValueFrom(
+        this.examenService
+          .getSimulacroById$(this.idExamen)
+          .pipe(catchError(() => of(null))),
+      )) as Examen | null;
+      if (!examen || !esExamenCampanaCpba(examen) || !examen.cpba) {
+        return true;
+      }
+      const cpba = examen.cpba;
+      this.campanaCpba = cpba;
+      const testIdValido =
+        !cpba.testId || !this.idTest || cpba.testId === this.idTest;
+      const permitido =
+        testIdValido && resultadosCampanaDisponibles(cpba, Date.now());
+      if (!permitido) {
+        this.bloqueoCampana = true;
+        this.loading = false;
+        return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  public volverFichaCampana(): void {
+    if (!this.idExamen) return;
+    void this.router.navigate([
+      '/simulacros/realizar-simulacro',
+      this.idExamen,
+    ]);
+  }
+
+  public verResultadosCampana(): void {
+    const cpba = this.campanaCpba;
+    if (!cpba || !resultadosCampanaDisponibles(cpba, Date.now())) return;
+    this.bloqueoCampana = false;
+    this.loading = true;
+    this.error = false;
+    this.loadResultados();
   }
 
   private async loadResultados() {

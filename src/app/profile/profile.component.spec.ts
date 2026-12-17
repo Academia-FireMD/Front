@@ -560,6 +560,49 @@ describe('ProfileComponent', () => {
         'opositor-de-elite-nivel-1',
       ]);
     });
+
+    it('muestra Abrir para el acceso específico CPBA y navega a la ficha por SKU', async () => {
+      const router = TestBed.inject(Router);
+      const consumible = {
+        id: 9,
+        tipo: 'SIMULACRO',
+        estado: 'ACTIVADO',
+        sku: 'CPBA-SIMULACRO-GRATIS-2026',
+        examen: { id: 88, titulo: 'Simulacro CPBA' },
+      } as any;
+      const buscar = jest.fn(() => of({ examen: { id: 88 } }));
+      (component as any).examenesService = { buscarSimulacroPorSku$: buscar };
+
+      expect(component.getEtiquetaAccionConsumible(consumible)).toBe('Abrir');
+      await component.usarConsumible(consumible);
+
+      expect(buscar).toHaveBeenCalledWith('CPBA-SIMULACRO-GRATIS-2026');
+      expect(router.navigate).toHaveBeenCalledWith([
+        '/simulacros/realizar-simulacro',
+        88,
+      ]);
+    });
+
+    it('mantiene los resultados CPBA bloqueados hasta el cierre', () => {
+      jest.useFakeTimers();
+      try {
+        jest.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+        const consumible = {
+          estado: 'USADO',
+          sku: 'CPBA-SIMULACRO-GRATIS-2026',
+          usadoEn: '2026-12-28T10:00:00.000Z',
+        } as any;
+        expect(component.puedeVerResultados(consumible)).toBe(false);
+        expect(component.getMensajeAccesoResultados(consumible)).toContain(
+          'cerrar el examen',
+        );
+
+        jest.setSystemTime(new Date('2026-12-31T10:00:00.000Z'));
+        expect(component.puedeVerResultados(consumible)).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('tarjeta Simulador de nota', () => {

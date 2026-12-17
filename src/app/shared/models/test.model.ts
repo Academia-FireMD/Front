@@ -27,6 +27,9 @@ export interface Test {
   endsAt?: Date;
   createdAt: Date;
   esDeRepaso?: boolean;
+  repeticionDeId?: number | null;
+  puedeRepetir?: boolean;
+  puedeOtraTanda?: boolean;
   examenId?: number;
   ExamenRealizado?: Examen;
   ExamenOriginal?: Examen;

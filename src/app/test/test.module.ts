@@ -28,6 +28,7 @@ import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
 import { AsyncButtonComponent } from '../shared/components/async-button/async-button.component';
+import { CpbaCampanaPanelComponent } from '../simulacros/cpba/cpba-campana-panel.component';
 import { ExportDialogComponent } from '../shared/components/export-dialog/export-dialog.component';
 import { GenericListComponent } from '../shared/generic-list/generic-list.component';
 import { FormularioPreguntaComponent } from '../shared/formularios-material/formulario-pregunta.component';
@@ -118,6 +119,7 @@ import { TestRoutingModule } from './test-routing.module';
     ExportDialogComponent,
     UserDashboardComponent,
     GenericListComponent,
+    CpbaCampanaPanelComponent,
   ],
   providers: [ConfirmationService],
   exports: [

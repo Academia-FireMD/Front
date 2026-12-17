@@ -52,6 +52,28 @@
   }
 }
 
+.stats-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+
+    ::ng-deep .p-button,
+    ::ng-deep .p-splitbutton {
+      width: 100%;
+    }
+
+    ::ng-deep .p-splitbutton .p-button {
+      flex: 1;
+    }
+  }
+}
+
 // Estilos para el overview principal
 .nota-final-container {
   display: flex;

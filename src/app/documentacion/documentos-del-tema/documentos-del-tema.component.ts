@@ -18,6 +18,12 @@ import {
   RUTA_PREVIA_LIBRILLOS,
 } from '../../estudio/previa/previa-librillos';
 import {
+  ConteoPiloto,
+  esPilotoTablet,
+  etiquetaAccionPiloto,
+  textoConteoPiloto,
+} from '../../estudio/previa/librillo-piloto';
+import {
   DocumentoBiblioteca,
   pdfDisponible,
   tituloDeBiblioteca,
@@ -39,17 +45,21 @@ export class DocumentosDelTemaComponent {
   readonly documentos = input.required<readonly DocumentoTemario[]>();
   readonly temaId = input<number>();
   readonly resumenesR12 = input<Readonly<Record<number, ResumenR12>>>({});
+  readonly conteosPiloto = input<Readonly<Record<number, ConteoPiloto>>>({});
   readonly biblioteca = input<ReadonlyMap<number, DocumentoBiblioteca>>();
   readonly modoTemario = input(false);
   readonly librillosActivos = input(false);
   readonly pdfInteractivo = input(false);
   readonly librilloTemarioActivo = input(false);
   readonly abrirPdf = output<number>();
+  readonly abrirPdfOriginal = output<number>();
   readonly abrirEdicion = output<{ id: number; url: UrlTree }>();
 
   readonly rutaTemario = RUTA_PREVIA_LIBRILLOS;
   readonly pdfDisponible = pdfDisponible;
   readonly tituloDeBiblioteca = tituloDeBiblioteca;
+  readonly textoConteoPiloto = textoConteoPiloto;
+  readonly etiquetaAccionPiloto = etiquetaAccionPiloto;
   private readonly service = inject(DocumentosService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastrService);
@@ -89,6 +99,55 @@ export class DocumentosDelTemaComponent {
         },
       },
     );
+  }
+
+  esPilotoTabletDoc(documento: DocumentoTemario) {
+    const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
+    return (
+      this.modoTemario() &&
+      this.librillosActivos() &&
+      documento.librillo?.edicion === 'R12' &&
+      esPilotoTablet(documento.id, tema)
+    );
+  }
+
+  conteoPiloto(documento: DocumentoTemario) {
+    return this.conteosPiloto()[documento.id];
+  }
+
+  etiquetaPiloto(documento: DocumentoTemario) {
+    return etiquetaAccionPiloto(this.resumenesR12()[documento.id]);
+  }
+
+  enlaceEdicionPdf(documento: DocumentoTemario) {
+    const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
+    return this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
+      queryParams: { tema, doc: documento.id, vista: 'pdf' },
+    });
+  }
+
+  abrirPdfOriginalInteractivo(
+    evento: MouseEvent,
+    documento: DocumentoTemario,
+    url: UrlTree,
+  ) {
+    if (
+      evento.button !== 0 ||
+      evento.ctrlKey ||
+      evento.shiftKey ||
+      evento.altKey ||
+      evento.metaKey
+    )
+      return;
+    evento.preventDefault();
+    if (
+      !this.documentos().includes(documento) ||
+      !this.esPilotoTabletDoc(documento) ||
+      !pdfDisponible(documento)
+    )
+      return;
+    this.abrirPdfOriginal.emit(documento.id);
+    void this.verDocumentoAlumno(documento);
   }
 
   hrefEdicion(url: UrlTree) {

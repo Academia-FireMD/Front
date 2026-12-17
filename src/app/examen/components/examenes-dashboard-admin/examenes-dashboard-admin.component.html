@@ -57,7 +57,10 @@
             >{{ item.titulo }}</strong
           >
         </div>
-        <div class="flex gap-1 align-items-center" *ngIf="expectedRole === 'ALUMNO'">
+        <div
+          class="flex gap-1 align-items-center"
+          *ngIf="expectedRole === 'ALUMNO'"
+        >
           <span
             class="badge bg-primary text-white"
             *ngIf="item.tipoAcceso === 'SIMULACRO'"
@@ -76,6 +79,15 @@
           </span>
           <span
             class="badge bg-primary text-white"
+            *ngIf="esCampanaCpbaItem(item)"
+            [pTooltip]="getTooltipCampanaItem(item)"
+            tooltipPosition="top"
+            data-testid="cpba-lista-badge"
+          >
+            <i class="pi pi-flag"></i> CPBA · {{ getEstadoCampanaItem(item) }}
+          </span>
+          <span
+            class="badge bg-primary text-white"
             *ngIf="item.test?.duration"
             pTooltip="Duración del examen: {{ item.test?.duration }} minutos"
             tooltipPosition="top"
@@ -83,30 +95,43 @@
             <i class="pi pi-clock"></i> {{ item.test?.duration }} min
           </span>
         </div>
-        <div class="flex gap-1 align-items-center" *ngIf="expectedRole === 'ALUMNO'">
+        <div
+          class="flex gap-1 align-items-center"
+          *ngIf="expectedRole === 'ALUMNO'"
+        >
           <span
             class="text-warning text-xs"
             *ngIf="item.fechaPreparatoria && item.tipoAcceso === 'COLABORATIVO'"
-            pTooltip="Período de preparación: {{ item.fechaPreparatoria | date : 'dd/MM/yyyy HH:mm' }} - {{ item.fechaFinPreparatoria | date : 'dd/MM/yyyy HH:mm' }}"
+            pTooltip="Período de preparación: {{
+              item.fechaPreparatoria | date: 'dd/MM/yyyy HH:mm'
+            }} - {{ item.fechaFinPreparatoria | date: 'dd/MM/yyyy HH:mm' }}"
             tooltipPosition="top"
           >
-            <i class="pi pi-pencil"></i> Prep: {{ item.fechaPreparatoria | date : "dd/MM" }} - {{ item.fechaFinPreparatoria | date : "dd/MM" }}
+            <i class="pi pi-pencil"></i> Prep:
+            {{ item.fechaPreparatoria | date: "dd/MM" }} -
+            {{ item.fechaFinPreparatoria | date: "dd/MM" }}
           </span>
           <span
             class="text-primary text-xs"
             *ngIf="item.fechaActivacion"
-            pTooltip="Disponible desde: {{ item.fechaActivacion | date : 'dd/MM/yyyy HH:mm' }}"
+            pTooltip="Disponible desde: {{
+              item.fechaActivacion | date: 'dd/MM/yyyy HH:mm'
+            }}"
             tooltipPosition="top"
           >
-            <i class="pi pi-calendar"></i> {{ item.fechaActivacion | date : "dd/MM" }}
+            <i class="pi pi-calendar"></i>
+            {{ item.fechaActivacion | date: "dd/MM" }}
           </span>
           <span
             class="text-info text-xs"
             *ngIf="item.fechaSolucion"
-            pTooltip="Soluciones disponibles desde: {{ item.fechaSolucion | date : 'dd/MM/yyyy HH:mm' }}"
+            pTooltip="Soluciones disponibles desde: {{
+              item.fechaSolucion | date: 'dd/MM/yyyy HH:mm'
+            }}"
             tooltipPosition="top"
           >
-            <i class="pi pi-check-circle"></i> {{ item.fechaSolucion | date : "dd/MM" }}
+            <i class="pi pi-check-circle"></i>
+            {{ item.fechaSolucion | date: "dd/MM" }}
           </span>
         </div>
       </div>
@@ -120,7 +145,10 @@
 
     <div class="right-side col-3 flex align-items-center justify-content-end">
       <div class="flex flex-row align-items-center justify-content-end gap-2">
-        <app-oposicion-picker context="catalogo" [oposiciones]="item.relevancia"></app-oposicion-picker>
+        <app-oposicion-picker
+          context="catalogo"
+          [oposiciones]="item.relevancia"
+        ></app-oposicion-picker>
 
         <span
           class="badge"
@@ -128,7 +156,7 @@
           [ngClass]="{
             'bg-warning': item.test?.status === 'CREADO',
             'bg-info': item.test?.status === 'EMPEZADO',
-            'bg-success': item.test?.status === 'FINALIZADO'
+            'bg-success': item.test?.status === 'FINALIZADO',
           }"
           data-testid="estado-test-badge"
           pTooltip="Estado del examen: {{ item.test?.status }}"
@@ -140,22 +168,38 @@
         <span
           class="text-xs hidden md:block unbreakable-text"
           pTooltip="Fecha de creación: {{
-            item.createdAt | date : 'dd/MM/yyyy HH:mm'
+            item.createdAt | date: 'dd/MM/yyyy HH:mm'
           }}"
           tooltipPosition="top"
         >
-          {{ item.createdAt | date : "short" }}</span
+          {{ item.createdAt | date: "short" }}</span
         >
 
         <!-- Botón para iniciar examen (solo alumnos) -->
         <p-button
-          *ngIf="expectedRole === 'ALUMNO' && (!item.test || item.test?.status === 'CREADO')"
+          *ngIf="
+            expectedRole === 'ALUMNO' &&
+            (!item.test || item.test?.status === 'CREADO') &&
+            !esCampanaCpbaItem(item)
+          "
           label="Iniciar"
           icon="pi pi-play"
           severity="success"
           size="small"
           data-testid="iniciar-examen-btn"
-          (click)="$event.stopPropagation(); navigateToDetailview($event, item.id, item.test?.id)"
+          (click)="
+            $event.stopPropagation();
+            navigateToDetailview($event, item.id, item.test?.id)
+          "
+        ></p-button>
+
+        <p-button
+          *ngIf="expectedRole === 'ALUMNO' && esCampanaCpbaItem(item)"
+          [label]="getEtiquetaAccionCampana(item)"
+          icon="pi pi-arrow-right"
+          size="small"
+          data-testid="abrir-cpba-btn"
+          (click)="$event.stopPropagation(); abrirFichaCampana(item)"
         ></p-button>
 
         <div class="admin-controls" *ngIf="expectedRole !== 'ALUMNO'">
@@ -163,7 +207,11 @@
             *ngIf="item.estado === 'BORRADOR'"
             icon="pi pi-check"
             severity="success"
-            (click)="$event.stopPropagation(); $event.preventDefault(); publicarExamen(item.id, $event)"
+            (click)="
+              $event.stopPropagation();
+              $event.preventDefault();
+              publicarExamen(item.id, $event)
+            "
             [text]="true"
             pTooltip="Publicar examen"
             size="small"
@@ -174,7 +222,11 @@
             *ngIf="item.estado === 'PUBLICADO'"
             icon="pi pi-inbox"
             severity="warning"
-            (click)="$event.stopPropagation(); $event.preventDefault(); archivarExamen(item.id, $event)"
+            (click)="
+              $event.stopPropagation();
+              $event.preventDefault();
+              archivarExamen(item.id, $event)
+            "
             [text]="true"
             pTooltip="Archivar examen"
             size="small"
@@ -184,7 +236,11 @@
           <p-button
             icon="pi pi-history"
             severity="danger"
-            (click)="$event.stopPropagation(); $event.preventDefault(); eliminarIntentosExamen(item.id, $event)"
+            (click)="
+              $event.stopPropagation();
+              $event.preventDefault();
+              eliminarIntentosExamen(item.id, $event)
+            "
             [text]="true"
             pTooltip="Eliminar intentos de alumnos"
             size="small"
@@ -194,7 +250,11 @@
           <p-button
             icon="pi pi-pencil"
             severity="info"
-            (click)="$event.stopPropagation(); $event.preventDefault(); navigateToDetailview($event, item.id)"
+            (click)="
+              $event.stopPropagation();
+              $event.preventDefault();
+              navigateToDetailview($event, item.id)
+            "
             [text]="true"
             pTooltip="Editar examen"
             size="small"
@@ -204,7 +264,11 @@
           <p-button
             icon="pi pi-trash"
             severity="danger"
-            (click)="$event.stopPropagation(); $event.preventDefault(); eliminarExamen(item.id, $event)"
+            (click)="
+              $event.stopPropagation();
+              $event.preventDefault();
+              eliminarExamen(item.id, $event)
+            "
             [text]="true"
             pTooltip="Eliminar examen"
             size="small"
@@ -226,11 +290,16 @@
   [resizable]="false"
   [closable]="true"
   (onHide)="cerrarDialogoColaborativo()"
-  [header]="'Examen Colaborativo: ' + (examenColaborativoSeleccionado?.titulo || '')"
+  [header]="
+    'Examen Colaborativo: ' + (examenColaborativoSeleccionado?.titulo || '')
+  "
 >
   <div class="grid" *ngIf="loadingProgreso">
     <div class="col-12 text-center p-4">
-      <p-progressSpinner strokeWidth="4" animationDuration="1s"></p-progressSpinner>
+      <p-progressSpinner
+        strokeWidth="4"
+        animationDuration="1s"
+      ></p-progressSpinner>
       <p class="mt-3 text-600">Cargando progreso del examen...</p>
     </div>
   </div>
@@ -247,13 +316,24 @@
           <div class="col-12 md:col-6">
             <p class="mb-2">
               <strong>Período de preparación:</strong>
-              {{ progresoColaborativo.examen.fechaPreparatoria | date:'dd/MM/yyyy HH:mm' }} - {{ progresoColaborativo.examen.fechaFinPreparatoria | date:'dd/MM/yyyy HH:mm' }}
+              {{
+                progresoColaborativo.examen.fechaPreparatoria
+                  | date: "dd/MM/yyyy HH:mm"
+              }}
+              -
+              {{
+                progresoColaborativo.examen.fechaFinPreparatoria
+                  | date: "dd/MM/yyyy HH:mm"
+              }}
             </p>
           </div>
           <div class="col-12 md:col-6">
             <p class="mb-2">
               <strong>Fecha de activación:</strong>
-              {{ progresoColaborativo.examen.fechaActivacion | date:'dd/MM/yyyy HH:mm' }}
+              {{
+                progresoColaborativo.examen.fechaActivacion
+                  | date: "dd/MM/yyyy HH:mm"
+              }}
             </p>
           </div>
         </div>
@@ -271,14 +351,23 @@
         <div class="flex align-items-center justify-content-between mb-3">
           <span class="font-medium">Condiciones cumplidas:</span>
           <p-tag
-            [value]="progresoColaborativo.progreso.condicionesCumplidas + ' / ' + progresoColaborativo.progreso.totalCondiciones"
-            [severity]="progresoColaborativo.progreso.puedeAcceder ? 'success' : 'warning'"
+            [value]="
+              progresoColaborativo.progreso.condicionesCumplidas +
+              ' / ' +
+              progresoColaborativo.progreso.totalCondiciones
+            "
+            [severity]="
+              progresoColaborativo.progreso.puedeAcceder ? 'success' : 'warning'
+            "
           ></p-tag>
         </div>
 
         <div class="flex align-items-center justify-content-between mb-3">
           <span class="font-medium">Total de preguntas creadas:</span>
-          <span class="font-semibold">{{ progresoColaborativo.progreso.totalPreguntasCreadas }} / {{ progresoColaborativo.progreso.totalPreguntasRequeridas }}</span>
+          <span class="font-semibold"
+            >{{ progresoColaborativo.progreso.totalPreguntasCreadas }} /
+            {{ progresoColaborativo.progreso.totalPreguntasRequeridas }}</span
+          >
         </div>
 
         <p-progressBar
@@ -310,11 +399,14 @@
         </h4>
 
         <div
-          *ngFor="let condicion of progresoColaborativo.condiciones; let i = index"
+          *ngFor="
+            let condicion of progresoColaborativo.condiciones;
+            let i = index
+          "
           class="mb-4 p-3 border-round border-1"
           [ngClass]="{
             'border-green-200 surface-green-50': condicion.cumplida,
-            'border-orange-200 surface-orange-50': !condicion.cumplida
+            'border-orange-200 surface-orange-50': !condicion.cumplida,
           }"
         >
           <div class="flex align-items-center justify-content-between mb-3">
@@ -323,7 +415,7 @@
                 class="mr-2"
                 [ngClass]="{
                   'pi pi-check-circle text-green-500': condicion.cumplida,
-                  'pi pi-clock text-orange-500': !condicion.cumplida
+                  'pi pi-clock text-orange-500': !condicion.cumplida,
                 }"
               ></i>
               Condición {{ i + 1 }}
@@ -337,12 +429,14 @@
           <div class="grid mb-3">
             <div class="col-12 md:col-4">
               <p class="mb-2">
-                <strong>Preguntas requeridas:</strong> {{ condicion.preguntasRequeridas }}
+                <strong>Preguntas requeridas:</strong>
+                {{ condicion.preguntasRequeridas }}
               </p>
             </div>
             <div class="col-12 md:col-4">
               <p class="mb-2">
-                <strong>Preguntas creadas:</strong> {{ condicion.preguntasCreadas }}
+                <strong>Preguntas creadas:</strong>
+                {{ condicion.preguntasCreadas }}
               </p>
             </div>
             <div class="col-12 md:col-4">
@@ -354,7 +448,7 @@
                   *ngFor="let tema of condicion.condicion.temasInfo"
                   [value]="'Tema ' + tema.numero + ': ' + tema.descripcion"
                   severity="info"
-                  [style]="{'font-size': '0.75rem'}"
+                  [style]="{ 'font-size': '0.75rem' }"
                 ></p-tag>
               </div>
             </div>
@@ -367,18 +461,27 @@
           ></p-progressBar>
 
           <!-- Lista de preguntas creadas -->
-          <div *ngIf="condicion.preguntas && condicion.preguntas.length > 0" class="mt-3">
+          <div
+            *ngIf="condicion.preguntas && condicion.preguntas.length > 0"
+            class="mt-3"
+          >
             <h6 class="mb-2 text-600">Tus preguntas para esta condición:</h6>
             <div class="grid">
               <div
                 *ngFor="let pregunta of condicion.preguntas"
                 class="col-12 md:col-6 mb-2"
               >
-                <div class="flex align-items-center p-2 border-round surface-100">
+                <div
+                  class="flex align-items-center p-2 border-round surface-100"
+                >
                   <i class="pi pi-check-circle text-green-500 mr-2"></i>
                   <div class="flex-1">
-                    <div class="font-semibold text-sm">{{ pregunta.identificador }}</div>
-                    <div class="text-600 text-xs">{{ pregunta.tema.descripcion }}</div>
+                    <div class="font-semibold text-sm">
+                      {{ pregunta.identificador }}
+                    </div>
+                    <div class="text-600 text-xs">
+                      {{ pregunta.tema.descripcion }}
+                    </div>
                   </div>
                 </div>
               </div>

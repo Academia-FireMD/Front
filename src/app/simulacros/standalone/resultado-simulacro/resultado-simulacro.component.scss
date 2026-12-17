@@ -4,6 +4,11 @@
   margin: 0 auto;
   padding: 1.5rem;
 
+  .cpba-resultado-bloqueado {
+    max-width: 760px;
+    margin: 1.5rem auto;
+  }
+
   .loading-container {
     display: flex;
     flex-direction: column;
@@ -95,8 +100,6 @@
             &.ultimo-intento {
               border: 1px dashed var(--surface-border);
               background-color: var(--surface-ground);
-
-           
             }
 
             .card-actions {

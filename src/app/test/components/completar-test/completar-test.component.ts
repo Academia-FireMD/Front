@@ -31,6 +31,7 @@ import {
   debounceTime,
   delay,
   EMPTY,
+  of,
   filter,
   firstValueFrom,
   Subject,
@@ -43,6 +44,12 @@ import { ReportesFalloService } from '../../../services/reporte-fallo.service';
 import { TestService } from '../../../services/test.service';
 import { ViewportService } from '../../../services/viewport.service';
 import { ExamenesService } from '../../../examen/servicios/examen.service';
+import type { CampanaCpba, Examen } from '../../../examen/models/examen.model';
+import {
+  esExamenCampanaCpba,
+  formatearCuentaAtras,
+  resultadosCampanaDisponibles,
+} from '../../../simulacros/cpba/cpba-campana';
 import { StudyAssistantService } from '../../../shared/services/study-assistant.service';
 import {
   Dificultad,
@@ -150,6 +157,20 @@ export class CompletarTestComponent {
   @Input() testId: number | null = null;
   @Input() modoSimulacro: boolean = false;
   @Input() idExamenSimulacro: number | null = null;
+  @Input() esCampanaCpba: boolean = false;
+  @Input() fechaLimiteCpba: string | Date | null = null;
+  /** El host ya consultó el detalle del examen (p. ej. ruta de simulacro). */
+  @Input() campanaValidada: boolean = false;
+  public bloqueoCampana = signal<{
+    cpba: CampanaCpba;
+    mensaje?: string;
+  } | null>(null);
+  public validandoCampana = signal(false);
+  public tiempoRestanteCampana = signal('00:00:00');
+  public tiempoAgotadoCampana = signal(false);
+  private campanaCpba: CampanaCpba | null = null;
+  private campanaTimer: ReturnType<typeof setInterval> | null = null;
+
   /**
    * Modo embebido (p.ej. bloque TEST dentro del aula de cursos): al finalizar
    * NO se navega a la pantalla de resultados (eso sacaría al alumno del aula);
@@ -309,6 +330,7 @@ export class CompletarTestComponent {
       this.destruido = true;
     });
     this.loadRouteData();
+    this.destroyRef.onDestroy(() => this.detenerRelojCampana());
   }
 
   private async loadRouteData() {
@@ -342,6 +364,7 @@ export class CompletarTestComponent {
       this.tiempoAgotadoLibrillo()
     )
       return;
+    if (this.esCampanaCpba && this.tiempoAgotadoCampana()) return;
 
     const respuesta = this.preguntaRespondida();
     if (!!respuesta && !this.corrigeAlCerrar()) {
@@ -388,7 +411,9 @@ export class CompletarTestComponent {
         this.processAnswer(data);
       });
     this.initCandidatasPersistence();
-    firstValueFrom(this.getRole());
+    firstValueFrom(this.getRole())
+      .then(() => this.validarCampanaSiProcede())
+      .catch(() => {});
   }
 
   public updateSecurity(value: SeguridadAlResponder) {
@@ -653,6 +678,7 @@ export class CompletarTestComponent {
     respuestaDada?: number,
     mode: 'none' | 'next' | 'before' | 'omitir' = 'none',
   ) {
+    if (this.esCampanaCpba && this.tiempoAgotadoCampana()) return;
     if (this.vistaPrevia || this.modoVerRespuestas) {
       if (mode === 'next' || mode === 'omitir') this.siguiente();
       if (mode === 'before') this.atras();
@@ -810,7 +836,10 @@ export class CompletarTestComponent {
         const [data, queryParams] = e;
         const { expectedRole, type } = data;
         const { idExamen, modoSimulacro } = queryParams;
-        if (!!idExamen) this.idExamenSimulacro = idExamen;
+        if (!!idExamen) {
+          const parsed = Number(idExamen);
+          if (!Number.isNaN(parsed)) this.idExamenSimulacro = parsed;
+        }
         if (!!modoSimulacro) this.modoSimulacro = !!modoSimulacro;
         this.expectedRole = expectedRole;
       }),
@@ -951,6 +980,15 @@ export class CompletarTestComponent {
       this.finalizado.emit({ testId: this.lastLoadedTest.id });
       return;
     }
+    if (this.esCampanaCpba && this.idExamenSimulacro) {
+      // La campaña muestra primero el comprobante de entrega en la ficha;
+      // los resultados solo se abren cuando el examen ha cerrado.
+      void this.router.navigate([
+        '/simulacros/realizar-simulacro',
+        this.idExamenSimulacro,
+      ]);
+      return;
+    }
     // Test de desafío (duelo): ir directo a la clasificación del desafío en vez
     // del resultado/stats normal. Solo aplica cuando el backend devuelve código.
     if (salaDueloCodigo) {
@@ -1068,6 +1106,126 @@ export class CompletarTestComponent {
       : pendiente;
   }
 
+  private async validarCampanaSiProcede(): Promise<void> {
+    if (
+      this.esCampanaCpba ||
+      this.campanaValidada ||
+      this.validandoCampana() ||
+      !this.modoSimulacro ||
+      !this.idExamenSimulacro
+    ) {
+      return;
+    }
+    this.validandoCampana.set(true);
+    try {
+      const examen = (await firstValueFrom(
+        this.examenesService
+          .getSimulacroById$(Number(this.idExamenSimulacro))
+          .pipe(catchError(() => of(null))),
+      )) as Examen | null;
+      if (!examen || !esExamenCampanaCpba(examen) || !examen.cpba) return;
+      const cpba = examen.cpba;
+      const idTest =
+        this.testId ??
+        Number(this.activedRoute.snapshot?.params?.['id'] ?? this.getId());
+      const finAlcanzado =
+        !!cpba.fin && Date.now() >= new Date(cpba.fin).getTime();
+      if (
+        cpba.estado !== 'EN_CURSO' ||
+        (cpba.testId && idTest && cpba.testId !== idTest) ||
+        finAlcanzado
+      ) {
+        let mensaje: string | undefined;
+        if (cpba.estado === 'EN_CURSO' && finAlcanzado) {
+          mensaje = 'El tiempo de tu intento ha finalizado.';
+        } else if (cpba.testId && idTest && cpba.testId !== idTest) {
+          mensaje = 'Este intento no corresponde al examen CPBA en curso.';
+        } else if (cpba.estado === 'DISPONIBLE') {
+          mensaje =
+            'Todavía no has iniciado el examen. Debes comenzarlo desde la ficha del examen.';
+        }
+        this.bloqueoCampana.set({ cpba, mensaje });
+        return;
+      }
+      this.esCampanaCpba = true;
+      this.campanaCpba = cpba;
+      this.fechaLimiteCpba = cpba.fin ?? null;
+      this.iniciarRelojCampana();
+    } catch (error) {
+      console.error('Error al validar la campaña CPBA:', error);
+    } finally {
+      this.validandoCampana.set(false);
+    }
+  }
+
+  private iniciarRelojCampana(): void {
+    if (!this.esCampanaCpba) return;
+    this.detenerRelojCampana();
+    const limite = this.fechaLimiteCpba ?? this.lastLoadedTest?.endsAt ?? null;
+    if (!limite) return;
+    const deadlineMs =
+      limite instanceof Date ? limite.getTime() : new Date(limite).getTime();
+    if (Number.isNaN(deadlineMs)) return;
+    const actualizar = () => {
+      const restante = deadlineMs - Date.now();
+      if (restante <= 0) {
+        this.tiempoRestanteCampana.set('00:00:00');
+        this.tiempoAgotadoCampana.set(true);
+        this.detenerRelojCampana();
+        if (!this.modoVerRespuestas && !this.vistaPrevia) {
+          void this.finalizarPorTiempoCampana();
+        }
+        return;
+      }
+      this.tiempoRestanteCampana.set(formatearCuentaAtras(restante));
+    };
+    actualizar();
+    if (!this.tiempoAgotadoCampana()) {
+      this.campanaTimer = setInterval(actualizar, 1000);
+    }
+  }
+
+  private detenerRelojCampana(): void {
+    if (this.campanaTimer) {
+      clearInterval(this.campanaTimer);
+      this.campanaTimer = null;
+    }
+  }
+
+  private async finalizarPorTiempoCampana(): Promise<void> {
+    if (this.finalizando) return;
+    this.toast.info('El tiempo ha terminado. Se ha entregado tu examen.');
+    try {
+      await this.finalizarTest();
+    } catch (error) {
+      console.error(
+        'Error al entregar el examen CPBA al agotarse el tiempo:',
+        error,
+      );
+    }
+  }
+
+  public volverFichaCampana(): void {
+    if (!this.idExamenSimulacro) return;
+    void this.router.navigate([
+      '/simulacros/realizar-simulacro',
+      this.idExamenSimulacro,
+    ]);
+  }
+
+  public verResultadosCampana(): void {
+    const cpba = this.bloqueoCampana()?.cpba ?? this.campanaCpba;
+    if (!cpba?.testId || !this.idExamenSimulacro) return;
+    if (cpba.estado !== 'RESULTADOS' && !resultadosCampanaDisponibles(cpba)) {
+      return;
+    }
+    void this.router.navigate([
+      '/simulacros/resultado',
+      this.idExamenSimulacro,
+      cpba.testId,
+    ]);
+  }
+
   private loadTest(id: string = this.getId()) {
     return this.testService.getTestById(Number(id)).pipe(
       tap(async (entry: any) => {
@@ -1077,6 +1235,9 @@ export class CompletarTestComponent {
         if (this.lastLoadedTest?.id !== parsedTest.id)
           this.indicePregunta.set(initialIndex);
         this.lastLoadedTest = parsedTest;
+        if (this.esCampanaCpba && !this.tiempoAgotadoCampana()) {
+          this.iniciarRelojCampana();
+        }
         // Sincronizar estado (seguridad + candidatas) tras la carga.
         // Se llama explícitamente porque no hay effect reactivo
         // (ver nota en el signal indicePregunta).

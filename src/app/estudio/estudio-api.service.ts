@@ -26,12 +26,19 @@ export interface ContextoEstudioV2 {
   previa?: 'publicada' | 'borrador';
 }
 
+export interface ItemMaterialV2 {
+  tipo: 'test' | 'cards' | 'datos';
+  anclas?: Array<{ formato?: 'pdf' | 'r12'; hoja?: number }>;
+}
+
 export interface MetadataEstudioV2 {
   versionMotor: 2;
   formato: 'pdf' | 'r12';
   revisionContenido: string;
   titulo: string;
   paginas?: number;
+  hojas?: number;
+  material?: { items?: ItemMaterialV2[] };
   capacidades: {
     practica: boolean;
     cuaderno: boolean;

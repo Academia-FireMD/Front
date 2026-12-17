@@ -11,6 +11,14 @@ export interface FlashcardTest {
   createdAt: Date;
   updatedAt: Date;
   esDeRepaso?: boolean;
+  origenLibrillo?: {
+    temaId?: number;
+    modo?: string;
+    alcance?: string;
+  } | null;
+  repeticionDeId?: number | null;
+  puedeRepetir?: boolean;
+  puedeOtraTanda?: boolean;
 }
 
 export interface FlashcardTestItem {

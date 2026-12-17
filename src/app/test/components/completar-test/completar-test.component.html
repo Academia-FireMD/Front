@@ -238,458 +238,627 @@
   </div>
 </ng-template>
 
-<div class="grid" [class.test-librillo]="!!origenLibrillo">
-  <ng-container *ngIf="lastLoadedTest as testCargado; else testNoCargado">
-    <!-- Añadir mensaje informativo para modo ver respuestas -->
-    <p-messages
-      *ngIf="modoVerRespuestas"
-      class="col-12"
-      [closable]="false"
-      [value]="[
-        {
-          severity: 'info',
-          summary: 'Visualización de respuestas',
-          detail:
-            'Estás viendo tus respuestas. Las respuestas correctas están marcadas en verde y las incorrectas en rojo.',
-        },
-      ]"
-      data-testid="modo-ver-respuestas-mensaje"
-    ></p-messages>
-
-    <!-- Banner informativo para modo vista previa -->
-    <p-messages
-      *ngIf="vistaPrevia"
-      class="w-full"
-      [closable]="false"
-      [value]="[
-        {
-          severity: 'info',
-          summary: 'Modo vista previa',
-          detail:
-            'Solo puedes navegar entre las preguntas sin registrar respuestas.',
-        },
-      ]"
-      data-testid="modo-vista-previa-mensaje"
-    ></p-messages>
-
-    <!-- Mensaje informativo para modo simulacro -->
-    <p-messages
-      *ngIf="modoSimulacro && idExamenSimulacro"
-      class="w-full"
-      [closable]="false"
-      [value]="[
-        {
-          severity: 'warn',
-          summary: 'Importante',
-          detail:
-            'Solo el primer intento del examen será tenido en cuenta para la puntuación. Los intentos posteriores no afectarán a tu calificación final.',
-        },
-      ]"
-      data-testid="modo-simulacro-mensaje"
-    ></p-messages>
-
-    @if (testCargado.preguntas[indicePregunta()]) {
-      <p-card
+@if (validandoCampana()) {
+  <div class="cpba-lock-container" data-testid="cpba-validando">
+    <p-card>
+      <div class="cpba-validando">
+        <p-progressSpinner strokeWidth="4"></p-progressSpinner>
+        <p>Comprobando el estado del examen...</p>
+      </div>
+    </p-card>
+  </div>
+} @else if (bloqueoCampana()) {
+  @if (bloqueoCampana(); as bloqueo) {
+    <div class="cpba-lock-container" data-testid="cpba-test-bloqueado">
+      <app-cpba-campana-panel
+        [cpba]="bloqueo.cpba"
+        [bloqueada]="true"
+        [mensajeBloqueo]="bloqueo.mensaje ?? null"
+        (volverFicha)="volverFichaCampana()"
+        (verResultados)="verResultadosCampana()"
+      ></app-cpba-campana-panel>
+    </div>
+  }
+} @else {
+  <div class="grid" [class.test-librillo]="!!origenLibrillo">
+    <ng-container *ngIf="lastLoadedTest as testCargado; else testNoCargado">
+      <!-- Añadir mensaje informativo para modo ver respuestas -->
+      <p-messages
+        *ngIf="modoVerRespuestas"
         class="col-12"
-        *ngIf="testCargado.preguntas[indicePregunta()] as pregunta"
-        data-testid="pregunta-card"
-      >
-        <div class="grid">
-          <div class="col-12 header justify-content-between flex">
-            <div class="identificador" data-testid="pregunta-identificador">
-              Identificador:
-              {{ pregunta.identificador }}
-            </div>
-            <div class="index-pregunta" data-testid="numero-pregunta">
-              Pregunta
-              {{ indicePregunta() + 1 }}/{{ testCargado.preguntas.length }}
-            </div>
-          </div>
-          <div class="col-12">
-            <p-panel data-testid="pregunta-panel">
-              <ng-template pTemplate="header">
-                <div
-                  class="flex justify-content-between w-full font-bold align-items-center"
-                >
-                  <div class="flex align-items-center gap-2">
-                    <span data-testid="tema-pregunta">{{
-                      pregunta.tema.numero + " - " + pregunta.tema.descripcion
-                    }}</span>
-                    @if (
-                      pregunta.impugnada && (vistaPrevia || modoVerRespuestas)
-                    ) {
-                      <p-tag
-                        severity="danger"
-                        [pTooltip]="pregunta.motivoImpugnacion"
-                        tooltipPosition="right"
-                        value="IMPUGNADA"
-                        data-testid="impugnada-tag"
-                      ></p-tag>
-                    }
-                    @if (pregunta.deReserva) {
-                      <p-tag
-                        severity="info"
-                        value="DE RESERVA"
-                        data-testid="de-reserva-tag"
-                      ></p-tag>
-                    }
-                  </div>
-                  <span
-                    *ngIf="
-                      !!testCargado.endsAt &&
-                      (!!testCargado.duration ||
-                        origenLibrillo?.modo === 'simulacro') &&
-                      !vistaPrevia &&
-                      !modoVerRespuestas
-                    "
-                    data-testid="cronometro"
-                    >{{ testCargado.endsAt | countdown }}</span
-                  >
-                  <div class="actions" data-testid="acciones-pregunta">
-                    <p-button
-                      label="{{
-                        origenLibrillo || viewportService.screenWidth == 'xs'
-                          ? ''
-                          : 'Navegador'
-                      }}"
-                      [link]="true"
-                      icon="pi pi-compass"
-                      *ngIf="
-                        origenLibrillo || viewportService.screenWidth == 'xs'
-                      "
-                      ariaLabel="Navegador de preguntas"
-                      (click)="displayNavegadorFn()"
-                      data-testid="navegador-btn"
-                    />
-                    <p-button
-                      label="{{
-                        viewportService.screenWidth == 'xs'
-                          ? ''
-                          : 'Reportar fallo'
-                      }}"
-                      [link]="true"
-                      icon="pi pi-exclamation-triangle"
-                      ariaLabel="Reportar fallo"
-                      (click)="displayFalloDialog = true"
-                      *ngIf="!vistaPrevia && !modoVerRespuestas"
-                      data-testid="reportar-fallo-btn"
-                    />
-                    <p-button
-                      label="{{
-                        viewportService.screenWidth == 'xs'
-                          ? ''
-                          : 'Impugnar pregunta'
-                      }}"
-                      [link]="true"
-                      icon="pi pi-flag"
-                      (click)="showImpugnacionDialog()"
-                      *ngIf="
-                        !vistaPrevia &&
-                        !modoVerRespuestas &&
-                        !origenLibrillo &&
-                        isModoExamen() &&
-                        expectedRole === 'ALUMNO'
-                      "
-                      data-testid="impugnar-pregunta-btn"
-                    />
-                    <p-button
-                      label="{{
-                        viewportService.screenWidth == 'xs' ? '' : 'Clonar'
-                      }}"
-                      [link]="true"
-                      icon="pi pi-clone"
-                      (click)="displayClonacion = true"
-                      *ngIf="
-                        !origenLibrillo &&
-                        !vistaPrevia &&
-                        !modoVerRespuestas &&
-                        !modoSimulacro
-                      "
-                      data-testid="clonar-pregunta-btn"
-                    />
-                  </div>
-                </div>
-              </ng-template>
+        [closable]="false"
+        [value]="[
+          {
+            severity: 'info',
+            summary: 'Visualización de respuestas',
+            detail:
+              'Estás viendo tus respuestas. Las respuestas correctas están marcadas en verde y las incorrectas en rojo.',
+          },
+        ]"
+        data-testid="modo-ver-respuestas-mensaje"
+      ></p-messages>
 
-              <div class="grid">
-                <div
-                  class="{{
-                    origenLibrillo || viewportService.screenWidth == 'xs'
-                      ? 'col-12'
-                      : 'col-9'
-                  }}  "
-                >
-                  <p data-testid="enunciado-pregunta">
-                    <markdown
-                      class="markdown-images"
-                      [data]="
-                        pregunta.descripcion && pregunta.descripcion.length > 0
-                          ? pregunta.descripcion
-                          : 'No hay un enunciado definido.'
-                      "
-                    ></markdown>
-                  </p>
+      <!-- Banner informativo para modo vista previa -->
+      <p-messages
+        *ngIf="vistaPrevia"
+        class="w-full"
+        [closable]="false"
+        [value]="[
+          {
+            severity: 'info',
+            summary: 'Modo vista previa',
+            detail:
+              'Solo puedes navegar entre las preguntas sin registrar respuestas.',
+          },
+        ]"
+        data-testid="modo-vista-previa-mensaje"
+      ></p-messages>
+
+      <!-- Mensaje informativo para modo simulacro -->
+      <p-messages
+        *ngIf="modoSimulacro && idExamenSimulacro && !esCampanaCpba"
+        class="w-full"
+        [closable]="false"
+        [value]="[
+          {
+            severity: 'warn',
+            summary: 'Importante',
+            detail:
+              'Solo el primer intento del examen será tenido en cuenta para la puntuación. Los intentos posteriores no afectarán a tu calificación final.',
+          },
+        ]"
+        data-testid="modo-simulacro-mensaje"
+      ></p-messages>
+
+      @if (esCampanaCpba) {
+        <p-messages
+          class="w-full"
+          [closable]="false"
+          [value]="[
+            {
+              severity: 'info',
+              summary: 'Examen CPBA',
+              detail:
+                'Intento único. El tiempo finaliza y la entrega se registra automáticamente al agotarse el plazo o llegar al cierre.',
+            },
+          ]"
+          data-testid="campana-cpba-mensaje"
+        ></p-messages>
+      }
+      @if (testCargado.preguntas[indicePregunta()]) {
+        <p-card
+          class="col-12"
+          *ngIf="testCargado.preguntas[indicePregunta()] as pregunta"
+          data-testid="pregunta-card"
+        >
+          <div class="grid">
+            <div class="col-12 header justify-content-between flex">
+              <div class="identificador" data-testid="pregunta-identificador">
+                Identificador:
+                {{ pregunta.identificador }}
+              </div>
+              <div class="index-pregunta" data-testid="numero-pregunta">
+                Pregunta
+                {{ indicePregunta() + 1 }}/{{ testCargado.preguntas.length }}
+              </div>
+            </div>
+            <div class="col-12">
+              <p-panel data-testid="pregunta-panel">
+                <ng-template pTemplate="header">
                   <div
-                    *ngIf="
-                      modoSeleccionCandidatas() &&
-                      !vistaPrevia &&
-                      !modoVerRespuestas
-                    "
-                    class="candidatas-banner flex align-items-center justify-content-between p-3 mb-3"
-                    data-testid="candidatas-banner"
+                    class="flex justify-content-between w-full font-bold align-items-center"
                   >
                     <div class="flex align-items-center gap-2">
-                      <i class="pi pi-question-circle"></i>
-                      <span>
-                        ¿Entre qué {{ maxCandidatas() }} dudas? Selecciónalas
-                        tocando las respuestas.
-                        <strong
-                          >({{ candidatasPorPregunta().length }} /
-                          {{ maxCandidatas() }})</strong
-                        >
-                      </span>
-                    </div>
-                    <p-button
-                      label="Listo"
-                      icon="pi pi-check"
-                      [text]="true"
-                      size="small"
-                      (click)="terminarSeleccionCandidatas()"
-                      data-testid="terminar-seleccion-candidatas"
-                    ></p-button>
-                  </div>
-                  <div
-                    *ngIf="
-                      maxCandidatas() > 0 &&
-                      !modoSeleccionCandidatas() &&
-                      !vistaPrevia &&
-                      !modoVerRespuestas
-                    "
-                    class="candidatas-hint flex align-items-center justify-content-between p-2 mb-3"
-                  >
-                    <span class="text-sm">
-                      @if (candidatasPorPregunta().length > 0) {
-                        Dudas marcadas:
-                        <strong
-                          >{{ candidatasPorPregunta().length }} /
-                          {{ maxCandidatas() }}</strong
-                        >.
-                      } @else {
-                        ¿Quieres marcar las {{ maxCandidatas() }} respuestas
-                        entre las que dudas?
+                      <span data-testid="tema-pregunta">{{
+                        pregunta.tema.numero + " - " + pregunta.tema.descripcion
+                      }}</span>
+                      @if (
+                        pregunta.impugnada && (vistaPrevia || modoVerRespuestas)
+                      ) {
+                        <p-tag
+                          severity="danger"
+                          [pTooltip]="pregunta.motivoImpugnacion"
+                          tooltipPosition="right"
+                          value="IMPUGNADA"
+                          data-testid="impugnada-tag"
+                        ></p-tag>
                       }
-                    </span>
-                    <p-button
-                      [label]="
-                        candidatasPorPregunta().length > 0
-                          ? 'Editar dudas'
-                          : 'Marcar las que dudo'
-                      "
-                      icon="pi pi-pencil"
-                      [text]="true"
-                      size="small"
-                      (click)="abrirSeleccionCandidatas()"
-                      data-testid="abrir-seleccion-candidatas"
-                    ></p-button>
+                      @if (pregunta.deReserva) {
+                        <p-tag
+                          severity="info"
+                          value="DE RESERVA"
+                          data-testid="de-reserva-tag"
+                        ></p-tag>
+                      }
+                    </div>
+                    @if (esCampanaCpba) {
+                      <span
+                        class="cpba-cronometro"
+                        role="timer"
+                        aria-live="polite"
+                        [attr.aria-label]="
+                          'Tiempo restante: ' + tiempoRestanteCampana()
+                        "
+                        data-testid="cronometro"
+                        >{{ tiempoRestanteCampana() }}</span
+                      >
+                    } @else {
+                      <span
+                        *ngIf="
+                          !!testCargado.endsAt &&
+                          (!!testCargado.duration ||
+                            origenLibrillo?.modo === 'simulacro') &&
+                          !vistaPrevia &&
+                          !modoVerRespuestas
+                        "
+                        data-testid="cronometro"
+                        >{{ testCargado.endsAt | countdown }}</span
+                      >
+                    }
+                    <div class="actions" data-testid="acciones-pregunta">
+                      <p-button
+                        label="{{
+                          origenLibrillo || viewportService.screenWidth == 'xs'
+                            ? ''
+                            : 'Navegador'
+                        }}"
+                        [link]="true"
+                        icon="pi pi-compass"
+                        *ngIf="
+                          origenLibrillo || viewportService.screenWidth == 'xs'
+                        "
+                        ariaLabel="Navegador de preguntas"
+                        (click)="displayNavegadorFn()"
+                        data-testid="navegador-btn"
+                      />
+                      <p-button
+                        label="{{
+                          viewportService.screenWidth == 'xs'
+                            ? ''
+                            : 'Reportar fallo'
+                        }}"
+                        [link]="true"
+                        icon="pi pi-exclamation-triangle"
+                        ariaLabel="Reportar fallo"
+                        (click)="displayFalloDialog = true"
+                        *ngIf="!vistaPrevia && !modoVerRespuestas"
+                        data-testid="reportar-fallo-btn"
+                      />
+                      <p-button
+                        label="{{
+                          viewportService.screenWidth == 'xs'
+                            ? ''
+                            : 'Impugnar pregunta'
+                        }}"
+                        [link]="true"
+                        icon="pi pi-flag"
+                        (click)="showImpugnacionDialog()"
+                        *ngIf="
+                          !vistaPrevia &&
+                          !modoVerRespuestas &&
+                          !origenLibrillo &&
+                          isModoExamen() &&
+                          expectedRole === 'ALUMNO'
+                        "
+                        data-testid="impugnar-pregunta-btn"
+                      />
+                      <p-button
+                        label="{{
+                          viewportService.screenWidth == 'xs' ? '' : 'Clonar'
+                        }}"
+                        [link]="true"
+                        icon="pi pi-clone"
+                        (click)="displayClonacion = true"
+                        *ngIf="
+                          !origenLibrillo &&
+                          !vistaPrevia &&
+                          !modoVerRespuestas &&
+                          !modoSimulacro
+                        "
+                        data-testid="clonar-pregunta-btn"
+                      />
+                    </div>
                   </div>
+                </ng-template>
+
+                <div class="grid">
                   <div
-                    class="col-12 respuestas-list pointer"
-                    [class.pointer]="!vistaPrevia && !modoVerRespuestas"
-                    [class.disabled]="vistaPrevia || modoVerRespuestas"
-                    pRipple
-                    *ngFor="
-                      let respuesta of pregunta.respuestas;
-                      let indiceRespuesta = index
-                    "
-                    [ngClass]="{
-                      'respuesta-correcta':
-                        !modoSeleccionCandidatas() &&
-                        respuestaCorrecta(pregunta, indiceRespuesta),
-                      'respuesta-incorrecta':
-                        !modoSeleccionCandidatas() &&
-                        respuestaIncorrecta(pregunta, indiceRespuesta),
-                      'respuesta-seleccionada':
-                        !modoSeleccionCandidatas() &&
-                        (this.indiceSeleccionado.getValue() ==
-                          indiceRespuesta ||
-                          (preguntaRespondida()?.respuestaDada ==
-                            indiceRespuesta &&
-                            corrigeAlCerrar())),
-                      'respuesta-descartada':
-                        maxCandidatas() > 0 &&
-                        candidatasPorPregunta().length > 0 &&
-                        !esCandidata(indiceRespuesta) &&
-                        !modoVerRespuestas,
-                      'respuesta-candidata':
-                        maxCandidatas() > 0 &&
-                        esCandidata(indiceRespuesta) &&
-                        !modoVerRespuestas,
-                      'fue-candidata': fueCandidata(pregunta, indiceRespuesta),
-                    }"
-                    [attr.role]="origenLibrillo ? 'button' : null"
-                    [attr.tabindex]="
-                      origenLibrillo && puedeElegirLibrillo() ? 0 : null
-                    "
-                    [attr.aria-disabled]="
-                      origenLibrillo ? !puedeElegirLibrillo() : null
-                    "
-                    [attr.aria-pressed]="
-                      origenLibrillo && puedeElegirLibrillo()
-                        ? modoSeleccionCandidatas()
-                          ? esCandidata(indiceRespuesta)
-                          : indiceSeleccionado.getValue() === indiceRespuesta ||
-                            preguntaRespondida()?.respuestaDada ===
-                              indiceRespuesta
-                        : null
-                    "
-                    (click)="handleRespuestaClick(indiceRespuesta)"
-                    (keydown.enter)="
-                      origenLibrillo && handleRespuestaClick(indiceRespuesta)
-                    "
-                    (keydown.space)="
-                      origenLibrillo && $event.preventDefault();
-                      origenLibrillo && handleRespuestaClick(indiceRespuesta)
-                    "
-                    data-testid="opcion-respuesta"
-                    [attr.data-respuesta-index]="indiceRespuesta"
+                    class="{{
+                      origenLibrillo || viewportService.screenWidth == 'xs'
+                        ? 'col-12'
+                        : 'col-9'
+                    }}  "
                   >
-                    <p-inputGroup>
-                      <p-inputGroupAddon
-                        >{{ getLetter(indiceRespuesta) }})
-                      </p-inputGroupAddon>
-                      <div class="flex w-full align-items-center">
-                        <span>{{ respuesta }}</span>
+                    <p data-testid="enunciado-pregunta">
+                      <markdown
+                        class="markdown-images"
+                        [data]="
+                          pregunta.descripcion &&
+                          pregunta.descripcion.length > 0
+                            ? pregunta.descripcion
+                            : 'No hay un enunciado definido.'
+                        "
+                      ></markdown>
+                    </p>
+                    <div
+                      *ngIf="
+                        modoSeleccionCandidatas() &&
+                        !vistaPrevia &&
+                        !modoVerRespuestas
+                      "
+                      class="candidatas-banner flex align-items-center justify-content-between p-3 mb-3"
+                      data-testid="candidatas-banner"
+                    >
+                      <div class="flex align-items-center gap-2">
+                        <i class="pi pi-question-circle"></i>
+                        <span>
+                          ¿Entre qué {{ maxCandidatas() }} dudas? Selecciónalas
+                          tocando las respuestas.
+                          <strong
+                            >({{ candidatasPorPregunta().length }} /
+                            {{ maxCandidatas() }})</strong
+                          >
+                        </span>
                       </div>
-                    </p-inputGroup>
+                      <p-button
+                        label="Listo"
+                        icon="pi pi-check"
+                        [text]="true"
+                        size="small"
+                        (click)="terminarSeleccionCandidatas()"
+                        data-testid="terminar-seleccion-candidatas"
+                      ></p-button>
+                    </div>
+                    <div
+                      *ngIf="
+                        maxCandidatas() > 0 &&
+                        !modoSeleccionCandidatas() &&
+                        !vistaPrevia &&
+                        !modoVerRespuestas
+                      "
+                      class="candidatas-hint flex align-items-center justify-content-between p-2 mb-3"
+                    >
+                      <span class="text-sm">
+                        @if (candidatasPorPregunta().length > 0) {
+                          Dudas marcadas:
+                          <strong
+                            >{{ candidatasPorPregunta().length }} /
+                            {{ maxCandidatas() }}</strong
+                          >.
+                        } @else {
+                          ¿Quieres marcar las {{ maxCandidatas() }} respuestas
+                          entre las que dudas?
+                        }
+                      </span>
+                      <p-button
+                        [label]="
+                          candidatasPorPregunta().length > 0
+                            ? 'Editar dudas'
+                            : 'Marcar las que dudo'
+                        "
+                        icon="pi pi-pencil"
+                        [text]="true"
+                        size="small"
+                        (click)="abrirSeleccionCandidatas()"
+                        data-testid="abrir-seleccion-candidatas"
+                      ></p-button>
+                    </div>
+                    <div
+                      class="col-12 respuestas-list pointer"
+                      [class.pointer]="!vistaPrevia && !modoVerRespuestas"
+                      [class.disabled]="vistaPrevia || modoVerRespuestas"
+                      pRipple
+                      *ngFor="
+                        let respuesta of pregunta.respuestas;
+                        let indiceRespuesta = index
+                      "
+                      [ngClass]="{
+                        'respuesta-correcta':
+                          !modoSeleccionCandidatas() &&
+                          respuestaCorrecta(pregunta, indiceRespuesta),
+                        'respuesta-incorrecta':
+                          !modoSeleccionCandidatas() &&
+                          respuestaIncorrecta(pregunta, indiceRespuesta),
+                        'respuesta-seleccionada':
+                          !modoSeleccionCandidatas() &&
+                          (this.indiceSeleccionado.getValue() ==
+                            indiceRespuesta ||
+                            (preguntaRespondida()?.respuestaDada ==
+                              indiceRespuesta &&
+                              corrigeAlCerrar())),
+                        'respuesta-descartada':
+                          maxCandidatas() > 0 &&
+                          candidatasPorPregunta().length > 0 &&
+                          !esCandidata(indiceRespuesta) &&
+                          !modoVerRespuestas,
+                        'respuesta-candidata':
+                          maxCandidatas() > 0 &&
+                          esCandidata(indiceRespuesta) &&
+                          !modoVerRespuestas,
+                        'fue-candidata': fueCandidata(
+                          pregunta,
+                          indiceRespuesta
+                        ),
+                      }"
+                      [attr.role]="origenLibrillo ? 'button' : null"
+                      [attr.tabindex]="
+                        origenLibrillo && puedeElegirLibrillo() ? 0 : null
+                      "
+                      [attr.aria-disabled]="
+                        origenLibrillo ? !puedeElegirLibrillo() : null
+                      "
+                      [attr.aria-pressed]="
+                        origenLibrillo && puedeElegirLibrillo()
+                          ? modoSeleccionCandidatas()
+                            ? esCandidata(indiceRespuesta)
+                            : indiceSeleccionado.getValue() ===
+                                indiceRespuesta ||
+                              preguntaRespondida()?.respuestaDada ===
+                                indiceRespuesta
+                          : null
+                      "
+                      (click)="handleRespuestaClick(indiceRespuesta)"
+                      (keydown.enter)="
+                        origenLibrillo && handleRespuestaClick(indiceRespuesta)
+                      "
+                      (keydown.space)="
+                        origenLibrillo && $event.preventDefault();
+                        origenLibrillo && handleRespuestaClick(indiceRespuesta)
+                      "
+                      data-testid="opcion-respuesta"
+                      [attr.data-respuesta-index]="indiceRespuesta"
+                    >
+                      <p-inputGroup>
+                        <p-inputGroupAddon
+                          >{{ getLetter(indiceRespuesta) }})
+                        </p-inputGroupAddon>
+                        <div class="flex w-full align-items-center">
+                          <span>{{ respuesta }}</span>
+                        </div>
+                      </p-inputGroup>
+                    </div>
+                  </div>
+                  <div
+                    class="col-3"
+                    *ngIf="
+                      !origenLibrillo && viewportService.screenWidth != 'xs'
+                    "
+                  >
+                    <div
+                      class="lateral-navegador"
+                      data-testid="navegador-lateral"
+                    >
+                      <ng-container
+                        *ngTemplateOutlet="contentNavegador"
+                      ></ng-container>
+                    </div>
                   </div>
                 </div>
+
                 <div
-                  class="col-3"
-                  *ngIf="!origenLibrillo && viewportService.screenWidth != 'xs'"
+                  class="grid w-full footer flex justify-content-between align-items-center mt-2"
+                  *ngIf="
+                    (answeredCurrentQuestion() && !modoVerRespuestas) ||
+                    vistaPrevia ||
+                    modoVerRespuestas
+                  "
+                  data-testid="footer-respuesta"
                 >
                   <div
-                    class="lateral-navegador"
-                    data-testid="navegador-lateral"
+                    class="solution col-12 align-items-center flex flex-column"
+                    *ngIf="!corrigeAlCerrar() || modoVerRespuestas"
+                    data-testid="solucion-container"
                   >
-                    <ng-container
-                      *ngTemplateOutlet="contentNavegador"
-                    ></ng-container>
+                    <strong>Solución:</strong>
+                    <p class="m-0" data-testid="solucion-texto">
+                      <markdown
+                        class="markdown-images"
+                        [data]="
+                          pregunta.solucion && pregunta.solucion.length > 0
+                            ? pregunta.solucion
+                            : 'No hay una solución definida.'
+                        "
+                      ></markdown>
+                    </p>
+                  </div>
+
+                  @if (referenciaPregunta(pregunta.id); as referencia) {
+                    <button
+                      pButton
+                      type="button"
+                      class="p-button-sm p-button-outlined"
+                      (click)="verReferenciaLibrillo.emit(referencia)"
+                    >
+                      Ver en el texto · pág. {{ referencia.pagina }}
+                    </button>
+                  }
+
+                  <div
+                    class="next-button col-12 w-full"
+                    *ngIf="
+                      !vistaPrevia &&
+                      !modoVerRespuestas &&
+                      (!origenLibrillo ||
+                        indicePregunta() < testCargado.preguntas.length - 1)
+                    "
+                  >
+                    <button
+                      pButton
+                      class="p-button p-button-raised w-full"
+                      (click)="siguiente()"
+                      data-testid="continuar-btn"
+                    >
+                      <span class="w-full">Continuar</span>
+                    </button>
                   </div>
                 </div>
-              </div>
-
+              </p-panel>
               <div
-                class="grid w-full footer flex justify-content-between align-items-center mt-2"
+                class="col-12 bottom-bar-no-content"
                 *ngIf="
-                  (answeredCurrentQuestion() && !modoVerRespuestas) ||
-                  vistaPrevia ||
-                  modoVerRespuestas
+                  (origenLibrillo ||
+                    !answeredCurrentQuestion() ||
+                    (answeredCurrentQuestion() && corrigeAlCerrar())) &&
+                  !vistaPrevia &&
+                  !modoVerRespuestas
                 "
-                data-testid="footer-respuesta"
+                data-testid="barra-navegacion"
               >
-                <div
-                  class="solution col-12 align-items-center flex flex-column"
-                  *ngIf="!corrigeAlCerrar() || modoVerRespuestas"
-                  data-testid="solucion-container"
-                >
-                  <strong>Solución:</strong>
-                  <p class="m-0" data-testid="solucion-texto">
-                    <markdown
-                      class="markdown-images"
-                      [data]="
-                        pregunta.solucion && pregunta.solucion.length > 0
-                          ? pregunta.solucion
-                          : 'No hay una solución definida.'
-                      "
-                    ></markdown>
-                  </p>
-                </div>
+                <p-panel>
+                  <ng-template pTemplate="header">
+                    <div class="seguridad w-full">
+                      <div
+                        class="flex justify-content-between align-items-center w-full"
+                      >
+                        @if (tiempoAgotadoLibrillo()) {
+                          <span role="status">Tiempo agotado</span>
+                        } @else if (
+                          !origenLibrillo ||
+                          corrigeAlCerrar() ||
+                          !answeredCurrentQuestion()
+                        ) {
+                          <span>Confianza al responder</span>
+                        }
+                        <div class="actions" data-testid="acciones-navegacion">
+                          <p-button
+                            label="{{
+                              viewportService.screenWidth == 'xs' ? '' : 'Atrás'
+                            }}"
+                            [link]="true"
+                            icon="pi pi-angle-double-left"
+                            (click)="processAnswer(undefined, 'before')"
+                            [disabled]="
+                              indicePregunta() == 0 || tiempoAgotadoLibrillo()
+                            "
+                            ariaLabel="Pregunta anterior"
+                            data-testid="anterior-pregunta-btn"
+                          />
+                          <p-button
+                            label="{{
+                              viewportService.screenWidth == 'xs'
+                                ? ''
+                                : 'Omitir'
+                            }}"
+                            [link]="true"
+                            icon="pi pi-forward"
+                            (click)="processAnswer(undefined, 'omitir')"
+                            [disabled]="
+                              (!corrigeAlCerrar() && !!preguntaRespondida()) ||
+                              comunicating ||
+                              tiempoAgotadoLibrillo()
+                            "
+                            ariaLabel="Omitir pregunta"
+                            data-testid="omitir-pregunta-btn"
+                          />
+                          <p-button
+                            label="{{
+                              viewportService.screenWidth == 'xs'
+                                ? ''
+                                : 'Adelante'
+                            }}"
+                            [link]="true"
+                            icon="pi pi-angle-double-right"
+                            (click)="processAnswer(undefined, 'next')"
+                            [disabled]="
+                              indicePregunta() ==
+                                testCargado.preguntas.length - 1 ||
+                              tiempoAgotadoLibrillo()
+                            "
+                            ariaLabel="Pregunta siguiente"
+                            data-testid="siguiente-pregunta-btn"
+                          />
 
-                @if (referenciaPregunta(pregunta.id); as referencia) {
-                  <button
-                    pButton
-                    type="button"
-                    class="p-button-sm p-button-outlined"
-                    (click)="verReferenciaLibrillo.emit(referencia)"
-                  >
-                    Ver en el texto · pág. {{ referencia.pagina }}
-                  </button>
-                }
+                          <p-button
+                            label="{{
+                              origenLibrillo ||
+                              viewportService.screenWidth != 'xs'
+                                ? origenLibrillo?.modo === 'simulacro'
+                                  ? 'Corregir simulacro'
+                                  : 'Finalizar'
+                                : ''
+                            }}"
+                            [link]="true"
+                            [disabled]="
+                              comunicating ||
+                              (!origenLibrillo &&
+                                lastLoadedTest.status == 'FINALIZADO')
+                            "
+                            [ariaLabel]="
+                              origenLibrillo?.modo === 'simulacro'
+                                ? 'Corregir simulacro'
+                                : 'Finalizar test'
+                            "
+                            icon="pi pi-flag"
+                            (click)="finalizarTest()"
+                            data-testid="finalizar-test-btn"
+                          />
+                        </div>
+                      </div>
 
-                <div
-                  class="next-button col-12 w-full"
-                  *ngIf="
-                    !vistaPrevia &&
-                    !modoVerRespuestas &&
-                    (!origenLibrillo ||
-                      indicePregunta() < testCargado.preguntas.length - 1)
-                  "
-                >
-                  <button
-                    pButton
-                    class="p-button p-button-raised w-full"
-                    (click)="siguiente()"
-                    data-testid="continuar-btn"
-                  >
-                    <span class="w-full">Continuar</span>
-                  </button>
-                </div>
+                      @if (
+                        !tiempoAgotadoLibrillo() &&
+                        (!origenLibrillo ||
+                          corrigeAlCerrar() ||
+                          !answeredCurrentQuestion())
+                      ) {
+                        <ng-container
+                          *ngTemplateOutlet="
+                            seguridadPicker;
+                            context: {
+                              control: seguroDeLaPregunta,
+                            }
+                          "
+                        ></ng-container>
+                      }
+                      <div
+                        class="candidatas-contador text-sm mt-1"
+                        *ngIf="
+                          maxCandidatas() > 0 &&
+                          !vistaPrevia &&
+                          !modoVerRespuestas
+                        "
+                        data-testid="candidatas-contador"
+                      >
+                        {{ candidatasPorPregunta().length }} /
+                        {{ maxCandidatas() }} candidatas
+                      </div>
+                    </div>
+                  </ng-template>
+                </p-panel>
               </div>
-            </p-panel>
-            <div
-              class="col-12 bottom-bar-no-content"
-              *ngIf="
-                (origenLibrillo ||
-                  !answeredCurrentQuestion() ||
-                  (answeredCurrentQuestion() && corrigeAlCerrar())) &&
-                !vistaPrevia &&
-                !modoVerRespuestas
-              "
-              data-testid="barra-navegacion"
-            >
-              <p-panel>
-                <ng-template pTemplate="header">
-                  <div class="seguridad w-full">
+
+              <!-- Barra de navegación simplificada para vista previa -->
+              <div
+                class="col-12 bottom-bar-no-content"
+                *ngIf="vistaPrevia || modoVerRespuestas"
+                data-testid="barra-navegacion-vista-previa"
+              >
+                <p-panel>
+                  <ng-template pTemplate="header">
                     <div
                       class="flex justify-content-between align-items-center w-full"
                     >
-                      @if (tiempoAgotadoLibrillo()) {
-                        <span role="status">Tiempo agotado</span>
-                      } @else if (
-                        !origenLibrillo ||
-                        corrigeAlCerrar() ||
-                        !answeredCurrentQuestion()
-                      ) {
-                        <span>Confianza al responder</span>
-                      }
-                      <div class="actions" data-testid="acciones-navegacion">
+                      <div class="actions" data-testid="acciones-vista-previa">
+                        <p-button
+                          label="{{
+                            viewportService.screenWidth == 'xs' ? '' : 'Volver'
+                          }}"
+                          [link]="true"
+                          icon="pi pi-arrow-left"
+                          *ngIf="!origenLibrillo"
+                          (click)="location.back()"
+                          data-testid="volver-btn"
+                        />
                         <p-button
                           label="{{
                             viewportService.screenWidth == 'xs' ? '' : 'Atrás'
                           }}"
                           [link]="true"
                           icon="pi pi-angle-double-left"
-                          (click)="processAnswer(undefined, 'before')"
-                          [disabled]="
-                            indicePregunta() == 0 || tiempoAgotadoLibrillo()
-                          "
+                          (click)="atras()"
+                          [disabled]="indicePregunta() == 0"
                           ariaLabel="Pregunta anterior"
-                          data-testid="anterior-pregunta-btn"
-                        />
-                        <p-button
-                          label="{{
-                            viewportService.screenWidth == 'xs' ? '' : 'Omitir'
-                          }}"
-                          [link]="true"
-                          icon="pi pi-forward"
-                          (click)="processAnswer(undefined, 'omitir')"
-                          [disabled]="
-                            (!corrigeAlCerrar() && !!preguntaRespondida()) ||
-                            comunicating ||
-                            tiempoAgotadoLibrillo()
-                          "
-                          ariaLabel="Omitir pregunta"
-                          data-testid="omitir-pregunta-btn"
+                          data-testid="atras-vista-previa-btn"
                         />
                         <p-button
                           label="{{
@@ -699,181 +868,37 @@
                           }}"
                           [link]="true"
                           icon="pi pi-angle-double-right"
-                          (click)="processAnswer(undefined, 'next')"
+                          (click)="adelante()"
                           [disabled]="
-                            indicePregunta() ==
-                              testCargado.preguntas.length - 1 ||
-                            tiempoAgotadoLibrillo()
+                            indicePregunta() == testCargado.preguntas.length - 1
                           "
                           ariaLabel="Pregunta siguiente"
-                          data-testid="siguiente-pregunta-btn"
+                          data-testid="adelante-vista-previa-btn"
                         />
-
-                        <p-button
-                          label="{{
-                            origenLibrillo ||
-                            viewportService.screenWidth != 'xs'
-                              ? origenLibrillo?.modo === 'simulacro'
-                                ? 'Corregir simulacro'
-                                : 'Finalizar'
-                              : ''
-                          }}"
-                          [link]="true"
-                          [disabled]="
-                            comunicating ||
-                            (!origenLibrillo &&
-                              lastLoadedTest.status == 'FINALIZADO')
+                        <button
+                          *ngIf="modoVerRespuestas && !origenLibrillo"
+                          type="button"
+                          class="ai-regla-btn"
+                          data-testid="crear-regla-pregunta"
+                          (click)="
+                            crearReglaPregunta(
+                              testCargado.preguntas[indicePregunta()]
+                            )
                           "
-                          [ariaLabel]="
-                            origenLibrillo?.modo === 'simulacro'
-                              ? 'Corregir simulacro'
-                              : 'Finalizar test'
-                          "
-                          icon="pi pi-flag"
-                          (click)="finalizarTest()"
-                          data-testid="finalizar-test-btn"
-                        />
+                        >
+                          <span class="ai-regla-btn__icon">✨</span>
+                          <span class="ai-regla-btn__label">Crear regla</span>
+                        </button>
                       </div>
                     </div>
-
-                    @if (
-                      !tiempoAgotadoLibrillo() &&
-                      (!origenLibrillo ||
-                        corrigeAlCerrar() ||
-                        !answeredCurrentQuestion())
-                    ) {
-                      <ng-container
-                        *ngTemplateOutlet="
-                          seguridadPicker;
-                          context: {
-                            control: seguroDeLaPregunta,
-                          }
-                        "
-                      ></ng-container>
-                    }
-                    <div
-                      class="candidatas-contador text-sm mt-1"
-                      *ngIf="
-                        maxCandidatas() > 0 &&
-                        !vistaPrevia &&
-                        !modoVerRespuestas
-                      "
-                      data-testid="candidatas-contador"
-                    >
-                      {{ candidatasPorPregunta().length }} /
-                      {{ maxCandidatas() }} candidatas
-                    </div>
-                  </div>
-                </ng-template>
-              </p-panel>
-            </div>
-
-            <!-- Barra de navegación simplificada para vista previa -->
-            <div
-              class="col-12 bottom-bar-no-content"
-              *ngIf="vistaPrevia || modoVerRespuestas"
-              data-testid="barra-navegacion-vista-previa"
-            >
-              <p-panel>
-                <ng-template pTemplate="header">
-                  <div
-                    class="flex justify-content-between align-items-center w-full"
-                  >
-                    <div class="actions" data-testid="acciones-vista-previa">
-                      <p-button
-                        label="{{
-                          viewportService.screenWidth == 'xs' ? '' : 'Volver'
-                        }}"
-                        [link]="true"
-                        icon="pi pi-arrow-left"
-                        *ngIf="!origenLibrillo"
-                        (click)="location.back()"
-                        data-testid="volver-btn"
-                      />
-                      <p-button
-                        label="{{
-                          viewportService.screenWidth == 'xs' ? '' : 'Atrás'
-                        }}"
-                        [link]="true"
-                        icon="pi pi-angle-double-left"
-                        (click)="atras()"
-                        [disabled]="indicePregunta() == 0"
-                        ariaLabel="Pregunta anterior"
-                        data-testid="atras-vista-previa-btn"
-                      />
-                      <p-button
-                        label="{{
-                          viewportService.screenWidth == 'xs' ? '' : 'Adelante'
-                        }}"
-                        [link]="true"
-                        icon="pi pi-angle-double-right"
-                        (click)="adelante()"
-                        [disabled]="
-                          indicePregunta() == testCargado.preguntas.length - 1
-                        "
-                        ariaLabel="Pregunta siguiente"
-                        data-testid="adelante-vista-previa-btn"
-                      />
-                      <button
-                        *ngIf="modoVerRespuestas && !origenLibrillo"
-                        type="button"
-                        class="ai-regla-btn"
-                        data-testid="crear-regla-pregunta"
-                        (click)="
-                          crearReglaPregunta(
-                            testCargado.preguntas[indicePregunta()]
-                          )
-                        "
-                      >
-                        <span class="ai-regla-btn__icon">✨</span>
-                        <span class="ai-regla-btn__label">Crear regla</span>
-                      </button>
-                    </div>
-                  </div>
-                </ng-template>
-              </p-panel>
-            </div>
-          </div>
-        </div>
-      </p-card>
-    } @else {
-      <p-card class="col-12" data-testid="pregunta-no-encontrada">
-        <div class="info">
-          <div class="flex gap-2 info-card">
-            <div class="icon">
-              <i class="pi pi-info-circle"></i>
-            </div>
-            <div class="content">
-              <div class="body">
-                ¡La pregunta que intentas visualizar no existe!
+                  </ng-template>
+                </p-panel>
               </div>
             </div>
           </div>
-          <br />
-        </div>
-      </p-card>
-    }
-  </ng-container>
-  <ng-template #testNoCargado>
-    @if (origenLibrillo) {
-      @if (estadoCarga() === "error") {
-        <div class="col-12">
-          <p role="alert">No se pudo cargar el test.</p>
-          <button
-            pButton
-            type="button"
-            class="p-button-outlined"
-            (click)="cargar()"
-          >
-            Reintentar
-          </button>
-        </div>
+        </p-card>
       } @else {
-        <p class="col-12" role="status">Cargando el test…</p>
-      }
-    } @else {
-      <div class="col-12">
-        <p-card data-testid="test-no-cargado">
+        <p-card class="col-12" data-testid="pregunta-no-encontrada">
           <div class="info">
             <div class="flex gap-2 info-card">
               <div class="icon">
@@ -881,22 +906,60 @@
               </div>
               <div class="content">
                 <div class="body">
-                  El test no existe o no se ha podido cargar. Prueba con otro.
+                  ¡La pregunta que intentas visualizar no existe!
                 </div>
-                <a
-                  [routerLink]="['/app/test/alumno/realizar-test']"
-                  class="link-text flex align-items-center"
-                  style="text-decoration: none"
-                  data-testid="probar-otro-test-link"
-                >
-                  <span>Prueba con otro</span> <i class="pi pi-angle-right"></i>
-                </a>
               </div>
             </div>
             <br />
           </div>
         </p-card>
-      </div>
-    }
-  </ng-template>
-</div>
+      }
+    </ng-container>
+    <ng-template #testNoCargado>
+      @if (origenLibrillo) {
+        @if (estadoCarga() === "error") {
+          <div class="col-12">
+            <p role="alert">No se pudo cargar el test.</p>
+            <button
+              pButton
+              type="button"
+              class="p-button-outlined"
+              (click)="cargar()"
+            >
+              Reintentar
+            </button>
+          </div>
+        } @else {
+          <p class="col-12" role="status">Cargando el test…</p>
+        }
+      } @else {
+        <div class="col-12">
+          <p-card data-testid="test-no-cargado">
+            <div class="info">
+              <div class="flex gap-2 info-card">
+                <div class="icon">
+                  <i class="pi pi-info-circle"></i>
+                </div>
+                <div class="content">
+                  <div class="body">
+                    El test no existe o no se ha podido cargar. Prueba con otro.
+                  </div>
+                  <a
+                    [routerLink]="['/app/test/alumno/realizar-test']"
+                    class="link-text flex align-items-center"
+                    style="text-decoration: none"
+                    data-testid="probar-otro-test-link"
+                  >
+                    <span>Prueba con otro</span>
+                    <i class="pi pi-angle-right"></i>
+                  </a>
+                </div>
+              </div>
+              <br />
+            </div>
+          </p-card>
+        </div>
+      }
+    </ng-template>
+  </div>
+}

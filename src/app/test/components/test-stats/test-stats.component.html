@@ -53,16 +53,42 @@
         </div>
       </div>
 
-      <!-- Botón Ver Respuestas -->
-      <div class="text-center mt-4">
-        <button
-          pButton
-          type="button"
+      <!-- Acciones del test -->
+      <div
+        class="stats-actions mt-4"
+        data-testid="stats-actions"
+        role="group"
+        aria-label="Acciones del test"
+      >
+        <p-button
           label="Ver respuestas"
           icon="pi pi-eye"
-          class="p-button-outlined p-button-primary"
+          styleClass="p-button-outlined p-button-primary"
+          data-testid="ver-respuestas"
           (click)="verRespuestas()"
-        ></button>
+        ></p-button>
+        <ng-container *ngIf="test$ | async as test">
+          <p-button
+            *ngIf="puedeRepetirTest(test)"
+            label="Repetir test"
+            icon="pi pi-replay"
+            styleClass="p-button-primary"
+            [loading]="repitiendo"
+            [disabled]="repitiendo"
+            data-testid="repetir-test"
+            (click)="repetirTest()"
+          ></p-button>
+          <p-button
+            *ngIf="puedeOtraTanda(test)"
+            label="Otra tanda con los mismos ajustes"
+            icon="pi pi-refresh"
+            styleClass="p-button-outlined p-button-secondary"
+            [loading]="repitiendo"
+            [disabled]="repitiendo"
+            data-testid="otra-tanda-mismos-ajustes"
+            (click)="otraTandaConMismosAjustes()"
+          ></p-button>
+        </ng-container>
       </div>
     </div>
 

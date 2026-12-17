@@ -30,6 +30,12 @@ export interface GenerarTestDto {
   ordenSecuencial?: boolean;
 }
 
+export type AlcanceRepeticionTest = 'exacto' | 'ajustes';
+
+export interface RepetirTestDto {
+  alcance?: AlcanceRepeticionTest;
+}
+
 export interface DateRangeDto {
   from: Date; // Campo obligatorio
   to?: Date; // Campo opcional
@@ -117,6 +123,17 @@ export class TestService extends ApiBaseService {
 
   public getStats(idTest: number) {
     return this.get('/test-stats/' + idTest);
+  }
+
+  public repetirTest(
+    idTest: number,
+    dto: RepetirTestDto = { alcance: 'exacto' },
+  ) {
+    return this.post('/repetir/' + idTest, dto) as Observable<Test>;
+  }
+
+  public otraTandaConMismosAjustes(idTest: number) {
+    return this.repetirTest(idTest, { alcance: 'ajustes' });
   }
 
   public getStatsByCategory(dto: DateRangeDto) {

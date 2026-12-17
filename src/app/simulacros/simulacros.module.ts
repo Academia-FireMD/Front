@@ -21,13 +21,11 @@ import { SharedModule } from '../shared/shared.module';
 import { TestModule } from '../test/test.module';
 import { CompletarTestSimulacroComponent } from './components/completar-test-simulacro/completar-test-simulacro.component';
 import { RealizarSimulacroComponent } from './components/realizar-simulacro/realizar-simulacro.component';
+import { CpbaCampanaPanelComponent } from './cpba/cpba-campana-panel.component';
 import { ResultadoSimulacroComponent } from './standalone/resultado-simulacro/resultado-simulacro.component';
 import { SimulacrosRoutingModule } from './simulacros-routing.module';
 @NgModule({
-  declarations: [
-    RealizarSimulacroComponent,
-    CompletarTestSimulacroComponent,
-  ],
+  declarations: [RealizarSimulacroComponent, CompletarTestSimulacroComponent],
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -48,13 +46,9 @@ import { SimulacrosRoutingModule } from './simulacros-routing.module';
     TableModule,
     CardModule,
     TooltipModule,
+    CpbaCampanaPanelComponent,
   ],
-  exports: [
-  ],
-  providers: [
-    ConfirmationService,
-    { provide: LOCALE_ID, useValue: 'es' },
-
-  ],
+  exports: [],
+  providers: [ConfirmationService, { provide: LOCALE_ID, useValue: 'es' }],
 })
-export class SimulacrosModule { }
+export class SimulacrosModule {}

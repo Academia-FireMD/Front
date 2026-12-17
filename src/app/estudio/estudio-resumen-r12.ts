@@ -79,44 +79,62 @@ export async function leerResumenesR12(
   impersonando: boolean,
   documentos: number[],
 ): Promise<Record<number, ResumenR12>> {
-  const resultado: Record<number, ResumenR12> = {};
+  const candidatos = new Map<number, ResumenR12[]>();
   if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0 || !documentos.length)
-    return resultado;
+    return {};
   try {
     const db = await database();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction('borradores');
       const store = tx.objectStore('borradores');
-      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve();
       for (const documentoId of new Set(documentos)) {
         if (!Number.isSafeInteger(documentoId) || documentoId <= 0) continue;
-        const scope = ambitoBorrador(usuarioId, impersonando, {
-          tipo: 'librillo',
-          documentoId,
-        });
-        // Son tres claves pequeñas, nunca las partes/progreso o imágenes.
-        const req = store.get(scope + CLAVE);
-        const revision = store.get(scope + 'r12:contenido');
-        const marca = store.get(scope + 'reinicio');
-        marca.onsuccess = () => {
-          try {
-            const envoltura = JSON.parse(req.result);
-            const resumen = validarResumenR12(envoltura.datos);
-            if (
-              resumen &&
-              envoltura.revision === revision.result &&
-              envoltura.marca === (marca.result ?? null)
-            )
-              resultado[documentoId] = resumen;
-          } catch {
-            /* No hay índice local de este documento. */
-          }
-        };
+        const recurso = { tipo: 'librillo' as const, documentoId };
+        // R12 y el original PDF guardan su progreso en ámbitos distintos. El
+        // índice compacto de ambos permite mostrar «Continuar» sin abrir el
+        // lector y conserva lo hecho al alternar entre representaciones.
+        for (const scope of [
+          ambitoBorrador(usuarioId, impersonando, recurso),
+          ambitoBorrador(usuarioId, impersonando, recurso, 'pdf'),
+        ]) {
+          // Son tres claves pequeñas, nunca las partes/progreso o imágenes.
+          const req = store.get(scope + CLAVE);
+          const revision = store.get(scope + 'r12:contenido');
+          const marca = store.get(scope + 'reinicio');
+          marca.onsuccess = () => {
+            try {
+              const envoltura = JSON.parse(req.result);
+              const resumen = validarResumenR12(envoltura.datos);
+              if (
+                resumen &&
+                envoltura.revision === revision.result &&
+                envoltura.marca === (marca.result ?? null)
+              ) {
+                const lista = candidatos.get(documentoId) ?? [];
+                lista.push(resumen);
+                candidatos.set(documentoId, lista);
+              }
+            } catch {
+              /* No hay índice local de este documento. */
+            }
+          };
+        }
       }
     });
   } catch {
     return {};
+  }
+  const resultado: Record<number, ResumenR12> = {};
+  for (const [documentoId, lista] of candidatos) {
+    resultado[documentoId] = lista.reduce((mejor, actual) =>
+      actual.contestadas > mejor.contestadas ||
+      (actual.contestadas === mejor.contestadas && actual.hoja > mejor.hoja)
+        ? actual
+        : mejor,
+    );
   }
   return resultado;
 }

@@ -64,6 +64,13 @@ import {
   LibrilloContextoPdfService,
 } from './librillo-contexto-pdf.service';
 import { LibrilloPracticaComponent } from './librillo-practica.component';
+import {
+  PILOTOS_TABLET_ALICANTE,
+  ConteoPiloto,
+  conteoPilotoDesdeMetadata,
+  esPilotoTablet as esDocumentoPilotoTablet,
+} from './librillo-piloto';
+import { EstudioApiService } from '../estudio-api.service';
 import { PreviaLibrillosPdfComponent } from './previa-librillos-pdf.component';
 import {
   RUTA_PREVIA_LIBRILLOS,
@@ -120,7 +127,10 @@ export class PreviaLibrillosComponent {
   private readonly documentos = inject(DocumentosService);
   private readonly banco = inject(TemaService);
   private readonly config = inject(AppConfigService);
+  private readonly estudio = inject(EstudioApiService);
   private readonly contextoPdf = inject(LibrilloContextoPdfService);
+  private readonly conteosCargando = new Set<number>();
+  private destruido = false;
   private readonly sesion = this.auth.sessionSnapshot();
   private readonly actualizar = new Subject<FuenteTemario>();
   private readonly toast = inject(ToastrService);
@@ -368,11 +378,37 @@ export class PreviaLibrillosComponent {
       this.pdfInteractivo() &&
       (this.testActivo() || this.flashcardsActivas()),
   );
+  readonly esPilotoTablet = computed(() => {
+    if (this.previaAdmin()) return false;
+    const { tema, documento } = this.seleccion();
+    return (
+      !!documento &&
+      documento.librillo?.edicion === 'R12' &&
+      esDocumentoPilotoTablet(documento.id, tema?.id)
+    );
+  });
+  private readonly vistaPiloto = computed<'r12' | 'pdf' | 'clasico'>(() => {
+    const params = this.params();
+    if (params.get('vista') === 'pdf-clasico') return 'clasico';
+    if (params.get('vista') === 'pdf' || params.get('formato') === 'pdf')
+      return 'pdf';
+    return 'r12';
+  });
+  readonly conteosPiloto = signal<Readonly<Record<number, ConteoPiloto>>>({});
+  readonly selectorVistaPilotoVisible = computed(
+    () =>
+      !this.esBiblioteca() &&
+      this.esPilotoTablet() &&
+      this.pdfOriginalDisponible() &&
+      (this.lectorMotorActivo() || this.lectorPdfActivo()),
+  );
   readonly lectorR12Activo = computed(
     () =>
       this.librillosActivos() &&
       this.seleccion().documento?.librillo?.edicion === 'R12' &&
-      !this.pdfOriginalDisponible(),
+      (this.esPilotoTablet()
+        ? !this.pdfOriginalDisponible() || this.vistaPiloto() === 'r12'
+        : !this.pdfOriginalDisponible()),
   );
   readonly pdfOriginalDisponible = computed(() => {
     const { documento } = this.seleccion();
@@ -385,7 +421,8 @@ export class PreviaLibrillosComponent {
       this.pdfInteractivo() &&
       this.pdfOriginalDisponible() &&
       !this.params().has('referencia') &&
-      this.params().get('vista') !== 'pdf-clasico',
+      this.params().get('vista') !== 'pdf-clasico' &&
+      (!this.esPilotoTablet() || this.vistaPiloto() === 'pdf'),
   );
   readonly lectorMotorActivo = computed(
     () => this.lectorR12Activo() || this.lectorPdfMotorActivo(),
@@ -402,6 +439,12 @@ export class PreviaLibrillosComponent {
   readonly accionesMotor = computed<AccionDocumentoR12[]>(() => {
     const acciones: AccionDocumentoR12[] = [];
 
+    if (
+      this.esPilotoTablet() &&
+      this.pdfOriginalDisponible() &&
+      this.lectorPdfMotorActivo()
+    )
+      acciones.push('r12');
     if (this.bancoTema()) {
       if (this.testActivo()) acciones.push('banco-test');
       if (this.flashcardsActivas()) acciones.push('banco-tarjetas');
@@ -485,6 +528,50 @@ export class PreviaLibrillosComponent {
     );
     effect(
       () => {
+        const biblioteca = this.biblioteca();
+        const vigente =
+          this.estado() !== 'sesion' && this.auth.isSessionCurrent(this.sesion);
+        const usuario = usuarioIdDeSubject(this.sesion.sub);
+        if (
+          !this.esBiblioteca() ||
+          this.previaAdmin() ||
+          !vigente ||
+          usuario === null ||
+          !biblioteca.size
+        )
+          return;
+        for (const [documentoId, temaId] of PILOTOS_TABLET_ALICANTE) {
+          const recurso = biblioteca.get(documentoId);
+          if (
+            !recurso ||
+            recurso.tema.id !== temaId ||
+            recurso.documento.librillo?.edicion !== 'R12' ||
+            this.conteosPiloto()[documentoId] ||
+            this.conteosCargando.has(documentoId)
+          )
+            continue;
+          this.conteosCargando.add(documentoId);
+          this.estudio
+            .metadata({ tipo: 'librillo', documentoId }, { formato: 'r12' })
+            .pipe(timeout(15000))
+            .subscribe({
+              next: (metadata) => {
+                const conteo = conteoPilotoDesdeMetadata(metadata);
+                if (this.destruido || !conteo) return;
+                this.conteosPiloto.update((actuales) => ({
+                  ...actuales,
+                  [documentoId]: conteo,
+                }));
+              },
+              error: () => this.conteosCargando.delete(documentoId),
+              complete: () => this.conteosCargando.delete(documentoId),
+            });
+        }
+      },
+      { allowSignalWrites: true },
+    );
+    effect(
+      () => {
         // Las referencias y páginas del mismo documento conservan su panel de práctica.
         this.claveSeleccion();
         this.lectorPdfActivo();
@@ -512,7 +599,10 @@ export class PreviaLibrillosComponent {
       },
       { allowSignalWrites: true },
     );
-    this.destroyRef.onDestroy(() => this.actualizar.complete());
+    this.destroyRef.onDestroy(() => {
+      this.destruido = true;
+      this.actualizar.complete();
+    });
   }
 
   private cargarFuente<T>(
@@ -557,6 +647,54 @@ export class PreviaLibrillosComponent {
           this.cabecera()?.nativeElement.focus({ preventScroll: true });
         }
       });
+  }
+
+  abrirPdfOriginal(id: number) {
+    const recurso = this.biblioteca().get(id);
+    if (!this.esBiblioteca() || !recurso || !pdfDisponible(recurso.documento))
+      return;
+    const estado = this.conservarBiblioteca(id);
+    void this.router
+      .navigate([], {
+        relativeTo: this.ruta,
+        queryParamsHandling: 'merge',
+        queryParams: {
+          tema: recurso.tema.id,
+          doc: id,
+          vista: 'pdf',
+          formato: null,
+          pagina: null,
+          referencia: null,
+        },
+        preserveFragment: true,
+        state: { misDocumentos: estado },
+      })
+      .then((cambio) => {
+        if (cambio && !this.esBiblioteca()) {
+          this.cabecera()?.nativeElement.focus({ preventScroll: true });
+        }
+      });
+  }
+
+  cambiarVistaPiloto(vista: 'r12' | 'pdf') {
+    if (!this.esPilotoTablet() || !this.pdfOriginalDisponible())
+      return Promise.resolve(false);
+    if (
+      (vista === 'pdf' && this.lectorPdfMotorActivo()) ||
+      (vista === 'r12' && this.lectorR12Activo())
+    )
+      return Promise.resolve(true);
+    return this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParamsHandling: 'merge',
+      queryParams: {
+        vista: vista === 'pdf' ? 'pdf' : 'librillo',
+        formato: null,
+        referencia: null,
+      },
+      preserveFragment: true,
+      state: this.estadoRetornoBiblioteca(),
+    });
   }
 
   abrirEdicion({ id, url }: { id: number; url: UrlTree }) {
@@ -740,7 +878,9 @@ export class PreviaLibrillosComponent {
 
   navegarDesdeR12(accion: 'volver' | 'pdf' | 'r12') {
     if (accion === 'volver') return this.salirAlCampus();
-    return undefined;
+    if (!this.esPilotoTablet() || !this.pdfOriginalDisponible())
+      return undefined;
+    return this.cambiarVistaPiloto(accion === 'pdf' ? 'pdf' : 'r12');
   }
 
   async salirAlCampus() {

@@ -198,6 +198,8 @@ describe('Navegación del Temario', () => {
   const getUserProfile$ = jest.fn(() => of({ suscripciones: [] }));
   let rol = Rol.ALUMNO;
   let r12Activo = false;
+  let pdfInteractivo = false;
+  let sesionSub: unknown = null;
   const warning = jest.fn();
   const ruta = '/app/librillos';
 
@@ -211,6 +213,8 @@ describe('Navegación del Temario', () => {
     jest.clearAllMocks();
     rol = Rol.ALUMNO;
     r12Activo = false;
+    pdfInteractivo = false;
+    sesionSub = null;
     @Component({ standalone: true, template: 'Gestión de documentación' })
     class Gestion {}
     const guardar: CanDeactivateFn<PreviaLibrillosComponent> = (
@@ -249,7 +253,11 @@ describe('Navegación del Temario', () => {
           provide: AuthService,
           useValue: {
             currentIdentity$: of(null),
-            sessionSnapshot: () => ({}),
+            sessionSnapshot: () => ({
+              sub: sesionSub,
+              authenticated: true,
+              isImpersonating: false,
+            }),
             isSessionCurrent: () => true,
           },
         },
@@ -262,7 +270,8 @@ describe('Navegación del Temario', () => {
           useValue: {
             isModuloHabilitado: (m: ModuloApp) =>
               m === ModuloApp.DOCUMENTACION ||
-              (m === ModuloApp.LIBRILLOS && r12Activo),
+              (m === ModuloApp.LIBRILLOS && r12Activo) ||
+              (m === ModuloApp.LIBRILLO_PDF_INTERACTIVO && pdfInteractivo),
           },
         },
         { provide: ToastrService, useValue: { warning } },
@@ -627,6 +636,194 @@ describe('Navegación del Temario', () => {
     expect(
       harness.routeNativeElement?.querySelector('#temario-doc-22'),
     ).not.toBeNull();
+  });
+
+  it('alterna R12 y PDF original en el piloto y conserva página y estado al volver', async () => {
+    r12Activo = true;
+    pdfInteractivo = true;
+    const estatutos = {
+      ...doc,
+      id: 145,
+      temaId: 47,
+      fileName: 'estatutos.pdf',
+      url: '/estatutos.pdf',
+      isDownloadable: true,
+      librillo: { edicion: 'R12', titulo: 'Estatutos' },
+    };
+    getDocumentTree$.mockReturnValueOnce(
+      of([
+        {
+          id: 1,
+          nombre: 'Alicante',
+          temas: [
+            {
+              id: 47,
+              numero: 47,
+              descripcion: 'Estatutos',
+              documentos: [estatutos],
+            },
+          ],
+        },
+      ]),
+    );
+    const enlace = ruta + '?tema=47&doc=145&vista=librillo&pagina=3';
+    const harness = await RouterTestingHarness.create(enlace);
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    const router = TestBed.inject(Router);
+    expect(componente.esPilotoTablet()).toBe(true);
+    expect(componente.lectorR12Activo()).toBe(true);
+    expect(componente.lectorPdfMotorActivo()).toBe(false);
+    expect(componente.recursosMontados()).toEqual(['47:145:r12:3']);
+    const selector = harness.routeNativeElement?.querySelector(
+      '.selector-vista-piloto',
+    );
+    expect(selector).not.toBeNull();
+    const botones = Array.from(selector!.querySelectorAll('button'));
+    expect(botones.map((b) => b.textContent?.trim())).toEqual([
+      'R12',
+      'PDF original',
+    ]);
+    expect(botones[0].getAttribute('aria-pressed')).toBe('true');
+
+    expect(await componente.cambiarVistaPiloto('pdf')).toBe(true);
+    harness.detectChanges();
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      tema: '47',
+      doc: '145',
+      vista: 'pdf',
+      pagina: '3',
+    });
+    expect(componente.lectorR12Activo()).toBe(false);
+    expect(componente.lectorPdfMotorActivo()).toBe(true);
+    expect(componente.recursosMontados()).toEqual(['47:145:pdf:3']);
+    expect(
+      harness.routeNativeElement
+        ?.querySelectorAll('.selector-vista-piloto button')[1]
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    expect(await componente.cambiarVistaPiloto('r12')).toBe(true);
+    harness.detectChanges();
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      tema: '47',
+      doc: '145',
+      vista: 'librillo',
+      pagina: '3',
+    });
+    expect(componente.lectorR12Activo()).toBe(true);
+    expect(componente.recursosMontados()).toEqual(['47:145:r12:3']);
+  });
+
+  it('no ofrece PDF ni selector en un piloto sin PDF aunque la URL pida PDF', async () => {
+    r12Activo = true;
+    pdfInteractivo = true;
+    const atlas = {
+      ...doc,
+      id: 289,
+      temaId: 73,
+      fileName: null,
+      url: null as unknown as string,
+      isDownloadable: false,
+      librillo: { edicion: 'R12', titulo: 'Atlas' },
+    };
+    getDocumentTree$.mockReturnValueOnce(
+      of([
+        {
+          id: 1,
+          nombre: 'Alicante',
+          temas: [
+            {
+              id: 73,
+              numero: 73,
+              descripcion: 'Atlas',
+              documentos: [atlas],
+            },
+          ],
+        },
+      ]),
+    );
+    const harness = await RouterTestingHarness.create(
+      ruta + '?tema=73&doc=289&vista=pdf',
+    );
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
+    expect(componente.esPilotoTablet()).toBe(true);
+    expect(componente.pdfOriginalDisponible()).toBe(false);
+    expect(componente.lectorR12Activo()).toBe(true);
+    expect(componente.lectorPdfMotorActivo()).toBe(false);
+    expect(componente.selectorVistaPilotoVisible()).toBe(false);
+    expect(
+      harness.routeNativeElement?.querySelector('.selector-vista-piloto'),
+    ).toBeNull();
+  });
+
+  it('carga las cifras del piloto desde la metadata real y no inventa estadísticas', async () => {
+    r12Activo = true;
+    sesionSub = '1';
+    const estatutos = {
+      ...doc,
+      id: 145,
+      temaId: 47,
+      fileName: 'estatutos.pdf',
+      url: '/estatutos.pdf',
+      isDownloadable: true,
+      librillo: { edicion: 'R12', titulo: 'Estatutos' },
+    };
+    getDocumentTree$.mockReturnValueOnce(
+      of([
+        {
+          id: 1,
+          nombre: 'Alicante',
+          temas: [
+            {
+              id: 47,
+              numero: 47,
+              descripcion: 'Estatutos',
+              documentos: [estatutos],
+            },
+          ],
+        },
+      ]),
+    );
+    const harness = await RouterTestingHarness.create(
+      ruta + '?vista=documentos&tema=47',
+    );
+    harness.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const peticion = http.expectOne(
+      (req) =>
+        req.url.includes('/documentos/145/librillo/estudio') &&
+        req.params.get('formato') === 'r12',
+    );
+    peticion.flush({
+      versionMotor: 2,
+      formato: 'r12',
+      revisionContenido: 'rev',
+      titulo: 'Estatutos',
+      paginas: 7,
+      material: {
+        items: [
+          { tipo: 'test', anclas: [{ formato: 'r12', hoja: 1 }] },
+          { tipo: 'test', anclas: [{ formato: 'r12', hoja: 7 }] },
+          { tipo: 'cards', anclas: [{ formato: 'r12', hoja: 2 }] },
+          { tipo: 'datos', anclas: [{ formato: 'r12', hoja: 3 }] },
+        ],
+      },
+      capacidades: {
+        practica: true,
+        cuaderno: true,
+        retos: true,
+        editor: false,
+      },
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain(
+      '7 hojas · 2 preguntas · 1 tarjeta · 1 dato',
+    );
+    http.verify();
   });
 
   it('distingue la biblioteca sin publicaciones de un enlace ajeno al catálogo', async () => {

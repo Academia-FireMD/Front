@@ -18,10 +18,15 @@
       (modoTemario() ? tituloDeBiblioteca(doc) : doc.identificador);
     @let edicionDisponible = tieneEdicion(doc);
     @let puedeLeer = pdfDisponible(doc);
+    @let piloto = esPilotoTabletDoc(doc);
     @let identificador = "temario-doc-" + doc.id;
     @let mostrarDescripcion =
       doc.descripcion && (!contexto || doc.descripcion.trim() !== titulo);
-    <div class="documento-item" [class.locked-document]="doc.isLocked">
+    <div
+      class="documento-item"
+      [class.locked-document]="doc.isLocked"
+      [class.documento-piloto]="piloto"
+    >
       <ng-template #info>
         <span class="doc-name">
           @if (modoTemario() && (doc.isDownloadable || edicionDisponible)) {
@@ -71,6 +76,18 @@
             >{{ doc.descripcion }}</span
           >
         }
+        @if (piloto) {
+          <span
+            class="doc-desc piloto-conteo"
+            [id]="'biblioteca-conteo-' + doc.id"
+          >
+            @if (conteoPiloto(doc); as conteo) {
+              {{ textoConteoPiloto(conteo) }}
+            } @else {
+              Cargando contenido…
+            }
+          </span>
+        }
         @if (contexto && resumenesR12()[doc.id]; as resumen) {
           <span class="doc-desc" [id]="'biblioteca-avance-' + doc.id"
             >Hoja {{ resumen.hoja }} de {{ resumen.hojas }} ·
@@ -98,7 +115,8 @@
             (mostrarDescripcion ? " biblioteca-descripcion-" + doc.id : "") +
             (doc.isNew ? " biblioteca-nuevo-" + doc.id : "") +
             (doc.isLocked ? " biblioteca-premium-" + doc.id : "") +
-            (resumenesR12()[doc.id] ? " biblioteca-avance-" + doc.id : "")
+            (resumenesR12()[doc.id] ? " biblioteca-avance-" + doc.id : "") +
+            (piloto ? " biblioteca-conteo-" + doc.id : "")
           : null;
       @if (modoTemario() && !doc.isDownloadable && !edicionDisponible) {
         <div class="doc-info" [id]="identificador" tabindex="-1">
@@ -137,7 +155,35 @@
       @if (
         !modoTemario() || puedeLeer || edicionDisponible || !doc.isDownloadable
       ) {
-        <div class="doc-acciones">
+        <div class="doc-acciones" [class.piloto-acciones]="piloto">
+          @if (piloto) {
+            <a
+              class="p-button p-button-sm piloto-principal"
+              [href]="hrefEdicion(enlaceEdicion(doc))"
+              [attr.aria-label]="etiquetaPiloto(doc) + ': ' + titulo"
+              (click)="abrirEdicionInteractiva($event, doc, enlaceEdicion(doc))"
+            >
+              <i class="pi pi-book" aria-hidden="true"></i>
+              <span>{{ etiquetaPiloto(doc) }}</span>
+            </a>
+            @if (puedeLeer) {
+              <a
+                class="p-button p-button-sm p-button-outlined piloto-pdf"
+                [href]="hrefEdicion(enlaceEdicionPdf(doc))"
+                [attr.aria-label]="'PDF original: ' + titulo"
+                (click)="
+                  abrirPdfOriginalInteractivo(
+                    $event,
+                    doc,
+                    enlaceEdicionPdf(doc)
+                  )
+                "
+              >
+                <i class="pi pi-file-pdf" aria-hidden="true"></i>
+                <span>PDF original</span>
+              </a>
+            }
+          }
           @if (!modoTemario() && edicionDisponible) {
             <a
               [id]="'librillo-doc-' + doc.id"

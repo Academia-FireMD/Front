@@ -9,19 +9,44 @@
       <div class="error-message">
         <i class="pi pi-exclamation-triangle"></i>
         <h3>No se pudo cargar el simulacro</h3>
-        <p>Ha ocurrido un error al intentar cargar el simulacro. Por favor, inténtalo de nuevo más tarde.</p>
-        <button pButton label="Volver" icon="pi pi-arrow-left" (click)="location.back()"></button>
+        <p>
+          Ha ocurrido un error al intentar cargar el simulacro. Por favor,
+          inténtalo de nuevo más tarde.
+        </p>
+        <button
+          pButton
+          label="Volver"
+          icon="pi pi-arrow-left"
+          (click)="location.back()"
+        ></button>
       </div>
     </p-card>
   </div>
 
-  <div *ngIf="!loading && !error">
-    <!-- Usar el componente de completar test existente -->
-    <app-completar-test
-      [testId]="idTest"
-      [modoSimulacro]="true"
-      [idExamenSimulacro]="idExamen"
-      (testCompleted)="onTestCompleted($event)"
-    ></app-completar-test>
-  </div>
+  @if (!loading && !error) {
+    @if (bloqueoCampana) {
+      @if (campanaCpba; as cpba) {
+        <div class="cpba-lock-container" data-testid="cpba-completar-bloqueado">
+          <app-cpba-campana-panel
+            [cpba]="cpba"
+            [bloqueada]="true"
+            [mensajeBloqueo]="mensajeBloqueoCampana"
+            (volverFicha)="volverFichaCampana()"
+            (verResultados)="verResultadosCampana()"
+          ></app-cpba-campana-panel>
+        </div>
+      }
+    } @else {
+      <!-- Usar el componente de completar test existente -->
+      <app-completar-test
+        [testId]="idTest"
+        [modoSimulacro]="true"
+        [idExamenSimulacro]="idExamen"
+        [esCampanaCpba]="esCampanaCpba"
+        [fechaLimiteCpba]="esCampanaCpba ? (campanaCpba?.fin ?? null) : null"
+        [campanaValidada]="true"
+        (testCompleted)="onTestCompleted($event)"
+      ></app-completar-test>
+    }
+  }
 </div>

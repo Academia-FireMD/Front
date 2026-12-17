@@ -110,6 +110,26 @@
       color: var(--text-color-secondary, #666);
       font-size: 0.9rem;
     }
+
+    .piloto-conteo {
+      color: var(--text-color, #222);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .piloto-acciones {
+    .piloto-principal,
+    .piloto-pdf {
+      gap: 0.4rem;
+      text-decoration: none;
+    }
+
+    .piloto-principal {
+      color: var(--primary-color-text, #fff);
+      background: var(--primary-color, #bc2626);
+      border-color: var(--primary-color, #bc2626);
+    }
   }
 
   button {
@@ -190,6 +210,21 @@
 
     .doc-acciones {
       display: contents;
+    }
+
+    &.documento-piloto {
+      grid-template-columns: minmax(0, 1fr);
+
+      .piloto-acciones {
+        display: flex;
+        grid-column: 1;
+        width: 100%;
+        flex-wrap: wrap;
+
+        a {
+          flex: 1 1 10rem;
+        }
+      }
     }
 
     .doc-info:only-child {

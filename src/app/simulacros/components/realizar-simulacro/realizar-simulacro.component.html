@@ -59,7 +59,7 @@
       ></button>
     </div>
 
-    <div class="simulacro-header">
+    <div class="simulacro-header" *ngIf="!esCampanaCpba()">
       <h1 data-testid="simulacro-title">Simulacro de Examen</h1>
       <p-chip
         *ngFor="let rel of lastLoadedExamen()?.relevancia"
@@ -73,7 +73,7 @@
       <div class="simulacro-info">
         <h2 data-testid="examen-title">{{ lastLoadedExamen()?.titulo }}</h2>
 
-        <div class="simulacro-details">
+        <div class="simulacro-details" *ngIf="!esCampanaCpba()">
           <div class="detail-item" data-testid="duracion-detail">
             <i class="pi pi-clock"></i>
             <span
@@ -121,7 +121,21 @@
           ></markdown>
         </div>
 
-        <div class="start-button-container">
+        @if (campanaCpba(); as cpba) {
+          <div class="cpba-campana-wrapper" data-testid="cpba-campana-wrapper">
+            <app-cpba-campana-panel
+              [cpba]="cpba"
+              [autenticado]="!!currentUser()"
+              [cargando]="iniciando"
+              (iniciar)="onCpbaIniciar()"
+              (continuar)="onCpbaContinuar()"
+              (verResultados)="onCpbaVerResultados()"
+              (iniciarSesion)="onCpbaIniciarSesion()"
+            ></app-cpba-campana-panel>
+          </div>
+        }
+
+        <div class="start-button-container" *ngIf="!esCampanaCpba()">
           <!-- Mensaje para usuarios no autenticados -->
           <div
             *ngIf="!currentUser()"
@@ -137,7 +151,7 @@
 
           <!-- Mensaje para usuarios autenticados -->
           <div
-            *ngIf="currentUser()"
+            *ngIf="currentUser() && !esCampanaCpba()"
             class="user-ready-info"
             data-testid="user-ready-info"
           >
@@ -182,7 +196,7 @@
         </div>
       </div>
 
-      <div class="simulacro-qr">
+      <div class="simulacro-qr" *ngIf="!esCampanaCpba()">
         <app-qr-code-share
           [url]="simulacroUrl"
           title="Comparte este simulacro"

@@ -35,6 +35,17 @@ export interface EstadisticasTestFlashcards {
   estado: Record<EstadoFlashcard, { count: number }>;
 }
 
+export type FiltroRepeticionFlashcards =
+  | 'TODAS'
+  | 'MAL'
+  | 'REVISAR'
+  | 'MAL_Y_REVISAR';
+
+export interface RepetirFlashcardTestDto {
+  alcance?: 'exacto' | 'ajustes';
+  filtro?: FiltroRepeticionFlashcards;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -163,6 +174,20 @@ export class FlashcardDataService extends ApiBaseService {
     ignorarError = false,
   ): Observable<EstadisticasTestFlashcards> {
     return this.get('/test-stats/' + idTest, ignorarError);
+  }
+
+  public repetirTest(
+    idTest: number,
+    dto: RepetirFlashcardTestDto = {
+      alcance: 'exacto',
+      filtro: 'TODAS',
+    },
+  ) {
+    return this.post('/repetir/' + idTest, dto) as Observable<FlashcardTest>;
+  }
+
+  public otraTandaConMismosAjustes(idTest: number) {
+    return this.repetirTest(idTest, { alcance: 'ajustes' });
   }
 
   public getAllFinishedTest() {

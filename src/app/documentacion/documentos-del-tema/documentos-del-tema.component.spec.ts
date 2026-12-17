@@ -101,22 +101,90 @@ describe('Documentos del tema', () => {
     );
   });
 
-  it('abre una sola representación para R12 con PDF y no ofrece selector', () => {
+  it('abre una sola representación para R12 con PDF fuera del piloto', () => {
+    documento.id = 21;
     documento.librillo = { edicion: 'R12', titulo: 'Edición' };
     fixture.componentRef.setInput('modoTemario', true);
     fixture.detectChanges();
     const titulo = fixture.nativeElement.querySelector('a.doc-info');
     expect(titulo.getAttribute('href')).toBe(
-      '/app/librillos?tema=47&doc=145&vista=librillo',
+      '/app/librillos?tema=47&doc=21&vista=librillo',
     );
     expect(
       fixture.nativeElement.querySelector(
         '[aria-label="Abrir PDF de Título del módulo"]',
       ),
     ).toBeNull();
+    expect(fixture.nativeElement.querySelector('.piloto-pdf')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.descarga-biblioteca'),
     ).not.toBeNull();
+  });
+
+  it('muestra las cifras de metadata del piloto y alterna Empezar y Continuar', () => {
+    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.componentRef.setInput('conteosPiloto', {
+      145: { hojas: 19, preguntas: 219, tarjetas: 161, datos: 81 },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      '19 hojas · 219 preguntas · 161 tarjetas · 81 datos',
+    );
+    const principal = fixture.nativeElement.querySelector(
+      '.piloto-principal',
+    ) as HTMLAnchorElement;
+    expect(principal.textContent).toContain('Empezar');
+    expect(principal.getAttribute('href')).toBe(
+      '/app/librillos?tema=47&doc=145&vista=librillo',
+    );
+
+    fixture.componentRef.setInput('resumenesR12', {
+      145: {
+        hoja: 2,
+        hojas: 19,
+        contestadas: 3,
+        preguntas: 219,
+      },
+    });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('.piloto-principal').textContent,
+    ).toContain('Continuar');
+  });
+
+  it('ofrece PDF original solo cuando el documento lo permite y abre el lector PDF', async () => {
+    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.detectChanges();
+    const abrir = jest.fn();
+    fixture.componentInstance.abrirPdfOriginal.subscribe(abrir);
+    const pdf = fixture.nativeElement.querySelector(
+      '.piloto-pdf',
+    ) as HTMLAnchorElement;
+    expect(pdf).not.toBeNull();
+    expect(pdf.textContent).toContain('PDF original');
+    expect(pdf.getAttribute('href')).toBe(
+      '/app/librillos?tema=47&doc=145&vista=pdf',
+    );
+    pdf.click();
+    expect(abrir).toHaveBeenCalledWith(145);
+    expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
+
+    documento.isDownloadable = false;
+    documento.fileName = null;
+    documento.url = null as unknown as string;
+    documento.id = 289;
+    fixture.componentRef.setInput('temaId', 73);
+    fixture.componentRef.setInput('documentos', [documento]);
+    fixture.componentRef.setInput('conteosPiloto', {
+      289: { hojas: 50, preguntas: 573, tarjetas: 297, datos: 315 },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.piloto-pdf')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(
+      '50 hojas · 573 preguntas · 297 tarjetas · 315 datos',
+    );
   });
 
   it('solo abre PDF del tema con permiso y actualiza NEW tras el acuse', async () => {

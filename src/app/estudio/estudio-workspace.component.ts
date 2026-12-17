@@ -814,7 +814,7 @@ export class EstudioWorkspaceComponent {
             data.preview && data.pdf ? this.vistaEditorial() : undefined,
           capacidades: data.metadata?.capacidades,
           logoR12,
-          pdfOriginal: false,
+          pdfOriginal: this.pdfOriginalDisponible(),
           pagina: this.integrado
             ? (usuarioIdDeSubject(
                 this.route.snapshot.queryParamMap.get('pagina'),

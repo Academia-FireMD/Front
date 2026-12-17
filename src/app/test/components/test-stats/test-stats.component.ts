@@ -3,15 +3,21 @@ import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { EChartsOption } from 'echarts';
-import { tap } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
+import { firstValueFrom, shareReplay, tap } from 'rxjs';
 import { TestService } from '../../../services/test.service';
 import { ViewportService } from '../../../services/viewport.service';
 import { ConfidenceAnalysis } from '../../../shared/components/confidence-analysis-cards/confidence-analysis-cards.component';
 import { KpiStat } from '../../../shared/components/kpi-stats-cards/kpi-stats-cards.component';
 import { SeguridadAlResponder } from '../../../shared/models/pregunta.model';
-import { Test } from '../../../shared/models/test.model';
-import { MetodoCalificacion } from '../../../shared/models/user.model';
+import { Test, TestStatus } from '../../../shared/models/test.model';
+import {
+  MetodoCalificacion,
+  Rol,
+  Usuario,
+} from '../../../shared/models/user.model';
 import { AppState } from '../../../store/app.state';
+import { selectCurrentUser } from '../../../store/user/user.selectors';
 import {
   extraerPreguntasFalladas,
   construirMensajeFallos,
@@ -49,6 +55,9 @@ export class TestStatsComponent {
   location = inject(Location);
   store = inject(Store<AppState>);
   private studyAssistant = inject(StudyAssistantService);
+  private toast = inject(ToastrService);
+  private currentUser: Usuario | null = null;
+  public repitiendo = false;
 
   // Selector para obtener el método de calificación del usuario
   userMetodoCalificacion$ = this.store.select(selectUserMetodoCalificacion);
@@ -61,13 +70,15 @@ export class TestStatsComponent {
     return this.activedRoute.snapshot.queryParamMap.get('goBack') === 'true';
   }
 
-  public test$ = this.testService
-    .getTestById(Number(this.getId()))
-    .pipe(tap((test) => (this.lastLoadedTest = test)));
+  public test$ = this.testService.getTestById(Number(this.getId())).pipe(
+    tap((test) => (this.lastLoadedTest = test)),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
 
-  public stats$ = this.testService
-    .getStats(Number(this.getId()))
-    .pipe(tap((entry) => (this.lastLoadedStats = entry)));
+  public stats$ = this.testService.getStats(Number(this.getId())).pipe(
+    tap((entry) => (this.lastLoadedStats = entry)),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
 
   private lastLoadedStats!: any;
   private lastLoadedTest!: Test;
@@ -117,6 +128,9 @@ export class TestStatsComponent {
     this.userMetodoCalificacion$.subscribe((metodo) => {
       this.currentMetodoCalificacion = metodo;
     });
+    this.store
+      .select(selectCurrentUser)
+      .subscribe((usuario) => (this.currentUser = usuario ?? null));
   }
 
   public calcular100() {
@@ -296,6 +310,79 @@ export class TestStatsComponent {
         },
       },
     );
+  }
+
+  private esAdmin(): boolean {
+    if (
+      this.currentUser?.rol === Rol.ADMIN ||
+      this.currentUser?.rol === Rol.SUPERADMIN
+    ) {
+      return true;
+    }
+    return this.activedRoute.snapshot.data?.['expectedRole'] === 'ADMIN';
+  }
+
+  public puedeRepetirTest(test: Test | null | undefined): boolean {
+    if (!test || this.esAdmin()) return false;
+    if (test.puedeRepetir === false) return false;
+    if (
+      test.examenId ||
+      test.ExamenRealizado ||
+      test.ExamenOriginal ||
+      test.duration ||
+      test.endsAt ||
+      (test as any).participanteDuelo
+    ) {
+      return false;
+    }
+    if (test.puedeRepetir === true) return true;
+    return (
+      test.status === TestStatus.FINALIZADO &&
+      Array.isArray(test.preguntas) &&
+      test.preguntas.length > 0
+    );
+  }
+
+  public puedeOtraTanda(test: Test | null | undefined): boolean {
+    return this.puedeRepetirTest(test) && test?.puedeOtraTanda === true;
+  }
+
+  public async repetirTest(): Promise<void> {
+    await this.ejecutarRepeticion(() =>
+      this.testService.repetirTest(Number(this.getId()), {
+        alcance: 'exacto',
+      }),
+    );
+  }
+
+  public async otraTandaConMismosAjustes(): Promise<void> {
+    await this.ejecutarRepeticion(() =>
+      this.testService.otraTandaConMismosAjustes(Number(this.getId())),
+    );
+  }
+
+  private async ejecutarRepeticion(
+    accion: () => Promise<any> | any,
+  ): Promise<void> {
+    if (this.repitiendo) return;
+    this.repitiendo = true;
+    try {
+      const resultado: any = await firstValueFrom(accion());
+      if (resultado?.id) {
+        this.router.navigate([
+          '/app/test/alumno/realizar-test/' + resultado.id,
+        ]);
+      }
+    } catch (error: any) {
+      this.toast.error(
+        error?.error?.message ||
+          error?.message ||
+          'No se pudo repetir el test.',
+        'Error',
+      );
+    } finally {
+      this.repitiendo = false;
+    }
   }
 
   public toggleIndividualConfidence() {

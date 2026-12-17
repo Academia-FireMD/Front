@@ -13,6 +13,11 @@ import { PaginationFilter } from '../../../shared/models/pagination.model';
 import { SharedGridComponent } from '../../../shared/shared-grid/shared-grid.component';
 import { EstadoExamen, Examen, TipoAcceso } from '../../models/examen.model';
 import { ExamenesService } from '../../servicios/examen.service';
+import {
+  esExamenCampanaCpba,
+  etiquetaEstadoCampana,
+  fechaHoraMadrid,
+} from '../../../simulacros/cpba/cpba-campana';
 
 @Component({
   selector: 'app-examenes-dashboard-admin',
@@ -131,6 +136,10 @@ export class ExamenesDashboardAdminComponent extends SharedGridComponent<Examen>
   }
 
   public onItemClick(item: Examen) {
+    if (this.expectedRole === 'ALUMNO' && this.esCampanaCpbaItem(item)) {
+      this.abrirFichaCampana(item);
+      return;
+    }
     // Si es un examen colaborativo y el usuario es alumno, mostrar popup de progreso
     if (
       item.tipoAcceso === TipoAcceso.COLABORATIVO &&
@@ -143,6 +152,31 @@ export class ExamenesDashboardAdminComponent extends SharedGridComponent<Examen>
     // Crear un evento sintético para mantener compatibilidad
     const syntheticEvent = new Event('click');
     this.navigateToDetailview(syntheticEvent, item.id, item.test?.id);
+  }
+
+  public esCampanaCpbaItem(item: Examen): boolean {
+    return esExamenCampanaCpba(item);
+  }
+
+  public getEstadoCampanaItem(item: Examen): string {
+    return etiquetaEstadoCampana(item.cpba?.estado) || 'Campaña CPBA';
+  }
+
+  public getTooltipCampanaItem(item: Examen): string {
+    const cpba = item.cpba;
+    if (!cpba) return 'Campaña CPBA';
+    return `Campaña CPBA · ${etiquetaEstadoCampana(cpba.estado)} · Del ${fechaHoraMadrid(cpba.apertura)} al ${fechaHoraMadrid(cpba.cierre)}`;
+  }
+
+  public getEtiquetaAccionCampana(item: Examen): string {
+    const estado = item.cpba?.estado;
+    return estado === 'SIN_ACCESO' || estado === 'CERRADO'
+      ? 'Ver estado'
+      : 'Abrir';
+  }
+
+  public abrirFichaCampana(item: Examen): void {
+    void this.router.navigate(['/simulacros/realizar-simulacro', item.id]);
   }
 
   public navigateToDetailview = (
