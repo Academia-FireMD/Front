@@ -114,6 +114,8 @@ export class TestStatsFlashcardsComponent {
     );
   }
 
+  // Mantén las opciones montadas mientras PrimeNG gestiona el foco y el clic.
+  @Memoize()
   public getRepetirMenuItems(stat: any): MenuItem[] {
     const total = this.getTotalRepetible(stat);
     const mal = this.getEstadoCount(stat, EstadoFlashcard.MAL);
@@ -122,22 +124,22 @@ export class TestStatsFlashcardsComponent {
       {
         label: `Todas (${total})`,
         command: () => void this.repetir('TODAS'),
-        disabled: total === 0 || this.repitiendo,
+        disabled: total === 0,
       },
       {
         label: `Mal (${mal})`,
         command: () => void this.repetir('MAL'),
-        disabled: mal === 0 || this.repitiendo,
+        disabled: mal === 0,
       },
       {
         label: `Repasar (${revisar})`,
         command: () => void this.repetir('REVISAR'),
-        disabled: revisar === 0 || this.repitiendo,
+        disabled: revisar === 0,
       },
       {
         label: `Mal y repasar (${mal + revisar})`,
         command: () => void this.repetir('MAL_Y_REVISAR'),
-        disabled: mal + revisar === 0 || this.repitiendo,
+        disabled: mal + revisar === 0,
       },
     ];
   }

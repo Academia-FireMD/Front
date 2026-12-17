@@ -88,6 +88,8 @@ describe('TestStatsFlashcardsComponent', () => {
     await setup();
     expect(component.getTotalRepetible(stats)).toBe(6);
     const items = component.getRepetirMenuItems(stats);
+    fixture.detectChanges();
+    expect(component.getRepetirMenuItems(stats)).toBe(items);
     expect(items.map((item) => item.label)).toEqual([
       'Todas (6)',
       'Mal (1)',
