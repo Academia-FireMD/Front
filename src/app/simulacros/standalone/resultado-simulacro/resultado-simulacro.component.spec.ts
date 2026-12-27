@@ -84,4 +84,20 @@ describe('ResultadoSimulacroComponent', () => {
       jest.useRealTimers();
     }
   });
+
+  it('las tarjetas usan la penalización del examen, no la del perfil del alumno', () => {
+    const seguridad = {
+      CIEN_POR_CIENTO: { correctas: 36, incorrectas: 10, noRespondidas: 4 },
+    };
+    component.examen = { metodoCalificacion: 'A1_E1_4_B0' };
+
+    const [soloSeguras] = component.getCombinedConfidenceAnalysisFromSecurity(
+      seguridad,
+      50,
+    );
+    const [individual] = component.getConfidenceAnalysisForResult(seguridad);
+
+    expect(soloSeguras.score).toBeCloseTo(6.7, 2);
+    expect(individual.score).toBeCloseTo(6.7, 2);
+  });
 });

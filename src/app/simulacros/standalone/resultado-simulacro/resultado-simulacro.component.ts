@@ -86,6 +86,11 @@ export class ResultadoSimulacroComponent implements OnInit {
   private currentMetodoCalificacion: MetodoCalificacion =
     MetodoCalificacion.A1_E1_3_B0;
 
+  /** El método del examen manda sobre el del perfil, como en la nota final. */
+  private get metodoCalificacion(): MetodoCalificacion {
+    return this.examen?.metodoCalificacion ?? this.currentMetodoCalificacion;
+  }
+
   getColorClass = getColorClass;
   getNotaClass = getNotaClass;
 
@@ -287,7 +292,7 @@ export class ResultadoSimulacroComponent implements OnInit {
   getConfidenceAnalysisForResult(seguridad: any): ConfidenceAnalysis[] {
     return createConfidenceAnalysisForResult(
       seguridad,
-      this.currentMetodoCalificacion,
+      this.metodoCalificacion,
       this.getTotalPreguntasPorSeguridad.bind(this),
       this.getCorrectas.bind(this),
       this.getIncorrectas.bind(this),
@@ -394,7 +399,7 @@ export class ResultadoSimulacroComponent implements OnInit {
         score: calcular100(
           stats100 as any,
           totalPreguntas,
-          this.currentMetodoCalificacion,
+          this.metodoCalificacion,
         ),
       },
       {
@@ -406,7 +411,7 @@ export class ResultadoSimulacroComponent implements OnInit {
           stats100 as any,
           stats50 as any,
           totalPreguntas,
-          this.currentMetodoCalificacion,
+          this.metodoCalificacion,
         ),
       },
       {
@@ -423,7 +428,7 @@ export class ResultadoSimulacroComponent implements OnInit {
           stats75 as any,
           stats50 as any,
           totalPreguntas,
-          this.currentMetodoCalificacion,
+          this.metodoCalificacion,
         ),
       },
     ];

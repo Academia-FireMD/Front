@@ -169,4 +169,114 @@ describe('CompletarTestComponent · campaña CPBA', () => {
       5,
     ]);
   });
+
+  describe('entrega', () => {
+    const respuesta = (indicePregunta: number, estado: string) => ({
+      indicePregunta,
+      preguntaId: indicePregunta + 1,
+      estado,
+    });
+
+    beforeEach(() => {
+      const [pregunta] = createMockTest().preguntas;
+      component.esCampanaCpba = true;
+      component.modoSimulacro = true;
+      component.idExamenSimulacro = 5;
+      component.lastLoadedTest = createMockTest({
+        id: 42,
+        preguntas: [1, 2, 3].map((id) => ({ ...pregunta, id })),
+        respuestas: [
+          respuesta(0, 'RESPONDIDA'),
+          respuesta(1, 'OMITIDA'),
+          respuesta(2, 'RESPONDIDA'),
+        ],
+      } as any) as any;
+      (component.router.navigate as jest.Mock).mockClear();
+      // Sin la tarjeta real de PrimeNG no hay a dónde desplazarse.
+      jest
+        .spyOn(component as any, 'scrollToActiveBlock')
+        .mockImplementation(() => undefined);
+      fixture.detectChanges();
+    });
+
+    it('Finalizar pide confirmación y cuenta las preguntas en blanco', () => {
+      component.pedirFinalizar();
+
+      expect(component.displayFinalizarDialog).toBe(true);
+      expect(component.preguntasEnBlanco()).toBe(1);
+      expect(testServiceMock.finalizarTest).not.toHaveBeenCalled();
+    });
+
+    it('entrega al confirmar', async () => {
+      component.pedirFinalizar();
+      await component.confirmarFinalizar();
+
+      expect(component.displayFinalizarDialog).toBe(false);
+      expect(testServiceMock.finalizarTest).toHaveBeenCalledTimes(1);
+      expect(testServiceMock.finalizarTest).toHaveBeenCalledWith(42);
+    });
+
+    it('Continuar en la última pregunta ofrece entregar, sin salir del examen', () => {
+      component.indicePregunta.set(2);
+      component.siguiente();
+
+      expect(component.displayFinalizarDialog).toBe(true);
+      expect(component.router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('al agotarse el tiempo entrega sin esperar a la confirmación', async () => {
+      component.pedirFinalizar();
+      await (component as any).finalizarPorTiempoCampana();
+
+      expect(component.displayFinalizarDialog).toBe(false);
+      expect(testServiceMock.finalizarTest).toHaveBeenCalledTimes(1);
+    });
+
+    it('al retomar con todas las preguntas vistas abre la última', async () => {
+      const test = component.lastLoadedTest;
+      testServiceMock.getTestById.mockReturnValue(
+        of({ ...test, respuestasCount: 3 }),
+      );
+      (component as any).lastLoadedTest = undefined;
+      (component as any).loadTest('42').subscribe();
+      await new Promise((r) => setTimeout(r, 150));
+
+      expect(component.indicePregunta()).toBe(2);
+    });
+
+    it('reconoce el examen al abrirlo desde los tests pendientes', async () => {
+      const test = {
+        ...component.lastLoadedTest,
+        status: 'EMPEZADO',
+        endsAt: new Date(Date.now() + 30 * 60_000),
+        examenRealizado: {
+          id: 5,
+          woocommerceSku: 'CPBA-SIMULACRO-GRATIS-2026',
+        },
+      };
+      testServiceMock.getTestById.mockReturnValue(
+        of({ ...test, respuestasCount: 1 }),
+      );
+      component.esCampanaCpba = false;
+      component.modoSimulacro = false;
+      component.idExamenSimulacro = null;
+      (component as any).lastLoadedTest = undefined;
+      (component as any).loadTest('42').subscribe();
+      await new Promise((r) => setTimeout(r, 150));
+
+      expect(component.idExamenSimulacro).toBe(5);
+      expect(component.tiempoRestanteCampana()).toMatch(/^00:(29|30):/);
+      await component.pedirFinalizar();
+      expect(component.displayFinalizarDialog).toBe(true);
+      expect(testServiceMock.finalizarTest).not.toHaveBeenCalled();
+    });
+
+    it('los demás exámenes siguen entregando sin confirmación', async () => {
+      component.esCampanaCpba = false;
+      await component.pedirFinalizar();
+
+      expect(component.displayFinalizarDialog).toBe(false);
+      expect(testServiceMock.finalizarTest).toHaveBeenCalledTimes(1);
+    });
+  });
 });
