@@ -168,6 +168,54 @@
   </p-footer>
 </p-dialog>
 
+<p-dialog
+  [(visible)]="displayFinalizarDialog"
+  modal="modal"
+  header="¿Entregar el examen?"
+  [style]="{ width: 'min(92vw, 32rem)' }"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="true"
+  data-testid="finalizar-dialog"
+>
+  @if (displayFinalizarDialog) {
+    <p class="mt-0" data-testid="finalizar-resumen">
+      @if (preguntasEnBlanco(); as enBlanco) {
+        Tienes
+        <strong>{{ enBlanco }} de {{ lastLoadedTest.preguntas.length }}</strong>
+        preguntas en blanco.
+      } @else {
+        Has contestado las {{ lastLoadedTest.preguntas.length }} preguntas.
+      }
+    </p>
+    <p class="mb-0">
+      Solo hay un intento: si lo entregas, no podrás volver a entrar ni cambiar
+      respuestas.
+    </p>
+  }
+  <p-footer>
+    <div class="flex flex-wrap justify-content-end gap-3">
+      <button
+        type="button"
+        pButton
+        label="Seguir con el examen"
+        class="p-button-outlined m-0"
+        (click)="displayFinalizarDialog = false"
+        data-testid="finalizar-cancelar-btn"
+      ></button>
+      <button
+        type="button"
+        pButton
+        label="Sí, entregar"
+        icon="pi pi-check"
+        class="m-0"
+        (click)="confirmarFinalizar()"
+        data-testid="finalizar-confirmar-btn"
+      ></button>
+    </div>
+  </p-footer>
+</p-dialog>
+
 <ng-template #seguridadPicker let-control="control">
   <div class="flex flex-row gap-2 mt-2" data-testid="selector-confianza">
     <div
@@ -771,6 +819,7 @@
                           <p-button
                             label="{{
                               origenLibrillo ||
+                              esCampanaCpba ||
                               viewportService.screenWidth != 'xs'
                                 ? origenLibrillo?.modo === 'simulacro'
                                   ? 'Corregir simulacro'
@@ -789,7 +838,7 @@
                                 : 'Finalizar test'
                             "
                             icon="pi pi-flag"
-                            (click)="finalizarTest()"
+                            (click)="pedirFinalizar()"
                             data-testid="finalizar-test-btn"
                           />
                         </div>

@@ -141,6 +141,18 @@
               ></button>
             }
           }
+          @case ("CERRADO") {
+            @if (!autenticado()) {
+              <button
+                pButton
+                type="button"
+                icon="pi pi-sign-in"
+                label="Iniciar sesión"
+                data-testid="cpba-iniciar-sesion-btn"
+                (click)="iniciarSesion.emit()"
+              ></button>
+            }
+          }
           @case ("DISPONIBLE") {
             <button
               pButton

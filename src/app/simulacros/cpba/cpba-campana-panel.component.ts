@@ -209,6 +209,9 @@ export class CpbaCampanaPanelComponent implements OnInit, OnDestroy {
         }
         return `Hemos registrado tu entrega. Los resultados solo se mostrarán cuando cierre el examen, el ${this.fechaCierre()}.`;
       case 'CERRADO':
+        if (!this.autenticado() && !this.bloqueada()) {
+          return 'El examen ha cerrado. Si lo hiciste, inicia sesión para ver tus resultados.';
+        }
         return 'El plazo de realización ha finalizado. No es posible iniciar ni continuar el examen.';
       case 'RESULTADOS':
         return 'El examen ha cerrado. Tus resultados ya están disponibles.';

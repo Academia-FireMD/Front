@@ -124,6 +124,7 @@ export class CompletarTestComponent {
   public displayClonacion = false;
   public displayFalloDialog = false;
   public displayImpugnacionDialog = false;
+  public displayFinalizarDialog = false;
   public motivoImpugnacion = new FormControl('', [
     Validators.required,
     Validators.minLength(10),
@@ -902,6 +903,10 @@ export class CompletarTestComponent {
   public siguiente() {
     if (this.indicePregunta() == this.lastLoadedTest.preguntas.length - 1) {
       if (this.origenLibrillo) return;
+      if (this.esCampanaCpba) {
+        this.pedirFinalizar();
+        return;
+      }
       //completado
       // Contar solo respuestas REALES (excluir drafts con estado='NO_RESPONDIDA',
       // que son borradores de candidatas sin respuesta final). Si los
@@ -1027,6 +1032,28 @@ export class CompletarTestComponent {
     }
   }
 
+  public preguntasEnBlanco(): number {
+    const { preguntas, respuestas } = this.lastLoadedTest;
+    return (
+      preguntas.length -
+      (respuestas ?? []).filter((r: any) => r.estado === 'RESPONDIDA').length
+    );
+  }
+
+  /** El simulacro CPBA es de intento único: no se entrega sin confirmarlo. */
+  public async pedirFinalizar() {
+    if (this.esCampanaCpba) {
+      this.displayFinalizarDialog = true;
+      return;
+    }
+    await this.finalizarTest();
+  }
+
+  public async confirmarFinalizar() {
+    this.displayFinalizarDialog = false;
+    await this.finalizarTest();
+  }
+
   public async finalizarTest() {
     if (this.isProcessingAnswer || this.finalizando || this.resultadoEmitido)
       return;
@@ -1091,7 +1118,8 @@ export class CompletarTestComponent {
 
   private indiceInicial(test: Test & { respuestasCount: number }) {
     if (this.modoVerRespuestas || this.vistaPrevia) return 0;
-    if (!this.origenLibrillo) return test.respuestasCount;
+    if (!this.origenLibrillo)
+      return Math.min(test.respuestasCount, test.preguntas.length - 1);
 
     const resueltas = new Set(
       test.respuestas
@@ -1158,6 +1186,26 @@ export class CompletarTestComponent {
     }
   }
 
+  /**
+   * El intento también se puede abrir sin los datos del simulacro en la URL,
+   * por ejemplo desde los tests pendientes: lo identifica el propio test.
+   */
+  private reconocerCampana(examen: Examen | null, status: string): void {
+    if (
+      this.esCampanaCpba ||
+      this.modoVerRespuestas ||
+      this.vistaPrevia ||
+      status === 'FINALIZADO' ||
+      !examen ||
+      !esExamenCampanaCpba(examen)
+    ) {
+      return;
+    }
+    this.esCampanaCpba = true;
+    this.modoSimulacro = true;
+    this.idExamenSimulacro = examen.id;
+  }
+
   private iniciarRelojCampana(): void {
     if (!this.esCampanaCpba) return;
     this.detenerRelojCampana();
@@ -1193,6 +1241,7 @@ export class CompletarTestComponent {
   }
 
   private async finalizarPorTiempoCampana(): Promise<void> {
+    this.displayFinalizarDialog = false;
     if (this.finalizando) return;
     this.toast.info('El tiempo ha terminado. Se ha entregado tu examen.');
     try {
@@ -1235,6 +1284,7 @@ export class CompletarTestComponent {
         if (this.lastLoadedTest?.id !== parsedTest.id)
           this.indicePregunta.set(initialIndex);
         this.lastLoadedTest = parsedTest;
+        this.reconocerCampana(entry.examenRealizado, entry.status);
         if (this.esCampanaCpba && !this.tiempoAgotadoCampana()) {
           this.iniciarRelojCampana();
         }

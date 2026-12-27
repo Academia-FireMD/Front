@@ -183,4 +183,28 @@ describe('CpbaCampanaPanelComponent', () => {
       ),
     ).toBeNull();
   });
+
+  it('CERRADO sin sesión permite entrar para ver los resultados', async () => {
+    await setup(makeCpba({ estado: 'CERRADO' }));
+    const spy = jest.fn();
+    component.iniciarSesion.subscribe(spy);
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'inicia sesión para ver tus resultados',
+    );
+    fixture.nativeElement
+      .querySelector('[data-testid="cpba-iniciar-sesion-btn"]')
+      .click();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('CERRADO con sesión no vuelve a pedir que entre', async () => {
+    await setup(makeCpba({ estado: 'CERRADO' }), { autenticado: true });
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="cpba-iniciar-sesion-btn"]',
+      ),
+    ).toBeNull();
+  });
 });
