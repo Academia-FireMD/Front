@@ -1,0 +1,845 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--text-color);
+  --practica-acento: var(--campus-accent, var(--primary-color));
+  --practica-bien: #268457;
+  --practica-fallo: #b3353c;
+  --practica-repaso: #9d5f08;
+  --practica-blanca: #6d7888;
+}
+
+@media screen {
+  :host-context([data-campus-theme="dark"]) {
+    --practica-acento: var(
+      --campus-accent,
+      color-mix(in srgb, var(--primary-color) 48%, var(--text-color))
+    );
+    --practica-bien: #76c79f;
+    --practica-fallo: #ffa09e;
+    --practica-repaso: #e8bb67;
+    --practica-blanca: var(--text-color-secondary);
+
+    select {
+      color-scheme: dark;
+    }
+
+    .p-button.p-button-outlined {
+      color: var(--practica-acento);
+      border-color: var(--practica-acento);
+    }
+  }
+}
+
+.practica-librillo {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+.progreso-librillo {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--surface-ground);
+  font-size: 0.875rem;
+}
+
+.progreso-librillo dt {
+  font-weight: 600;
+}
+
+details summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+
+.opciones-practica {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.opciones-practica label {
+  margin-top: 0.35rem;
+  font-weight: 600;
+}
+
+.opciones-practica select,
+.filtro-historial select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.4rem;
+  background: var(--surface-card);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.opciones-practica button[type="submit"] {
+  margin-top: 0.65rem;
+}
+
+.conflicto-librillo,
+.resultado-librillo,
+.historial-librillo {
+  display: grid;
+  justify-items: start;
+  gap: 0.85rem;
+}
+
+.resultado-librillo > app-completar-test,
+.resumen-resultado,
+.historial-librillo > section {
+  width: 100%;
+}
+
+.resumen-resultado {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.indicador-resultado,
+.detalle-resultado,
+.metrica-tema,
+.sesion-historial {
+  min-width: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.75rem;
+  background: var(--surface-card);
+}
+
+.indicador-resultado {
+  --acento-resultado: var(--practica-acento);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1rem;
+  background: var(--surface-ground);
+}
+
+.indicador-tarjetas {
+  --acento-resultado: var(--practica-bien);
+}
+
+.anillo-resultado {
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  aspect-ratio: 1;
+  padding: 0.43rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--acento-resultado) var(--avance, 0%),
+    var(--surface-border) 0
+  );
+}
+
+.centro-anillo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 0.2rem;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--surface-card);
+  color: var(--text-color-secondary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.centro-anillo strong {
+  color: var(--text-color);
+  font-size: clamp(1.18rem, 3vw, 1.9rem);
+  letter-spacing: -0.045em;
+}
+
+.etiqueta-indicador {
+  font-weight: 650;
+}
+
+.detalle-resultado {
+  display: grid;
+  align-content: center;
+  gap: 0.85rem;
+  padding: 1.15rem;
+}
+
+.detalle-resultado h3 {
+  font-size: 1.1rem;
+}
+
+.resumen-resultado + button {
+  justify-self: end;
+}
+
+.distribucion-practica {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+[data-tono="bien"] {
+  --tono-grafico: var(--practica-bien);
+}
+
+[data-tono="fallo"] {
+  --tono-grafico: var(--practica-fallo);
+}
+
+[data-tono="repaso"] {
+  --tono-grafico: var(--practica-repaso);
+}
+
+[data-tono="blanca"] {
+  --tono-grafico: var(--practica-blanca);
+}
+
+.barra-distribucion,
+.medidor-tema {
+  display: flex;
+  min-width: 0;
+  height: 0.65rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-ground);
+}
+
+.barra-distribucion > span,
+.medidor-tema > span {
+  flex: 0 0 auto;
+  background: var(--tono-grafico, var(--practica-acento));
+}
+
+.leyenda-distribucion {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.valor-distribucion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--surface-ground);
+}
+
+.valor-distribucion dt {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--text-color-secondary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.valor-distribucion i {
+  flex: none;
+  color: var(--tono-grafico);
+  font-size: 0.8rem;
+}
+
+.valor-distribucion dd {
+  order: -1;
+  color: var(--text-color);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.historial-librillo {
+  gap: 1.25rem;
+}
+
+.progreso-historial,
+.sesiones-historial {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.metricas-tema {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.65rem;
+}
+
+.metrica-tema {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem;
+}
+
+.nombre-metrica,
+.cifras-metrica,
+.cabecera-sesiones,
+.filtro-historial,
+.datos-sesion,
+.alcance-sesion,
+.estado-historial {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.nombre-metrica,
+.fecha-sesion time {
+  font-weight: 650;
+}
+
+.nombre-metrica i {
+  color: var(--primary-color);
+}
+
+.cifras-metrica,
+.cabecera-sesiones {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.vistas-metrica {
+  color: var(--text-color-secondary);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vistas-metrica strong {
+  margin-right: 0.15rem;
+  color: var(--text-color);
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+}
+
+.logradas-metrica,
+.varios-temas {
+  padding: 0.22rem 0.48rem;
+  border-radius: 0.4rem;
+  background: var(--surface-ground);
+  color: var(--text-color-secondary);
+  font-size: 0.8rem;
+}
+
+.medidor-tema {
+  height: 0.4rem;
+}
+
+.filtro-historial {
+  color: var(--text-color-secondary);
+  font-size: 0.875rem;
+}
+
+.lista-sesiones {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sesion-historial {
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 0.85rem;
+}
+
+.icono-sesion {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.55rem;
+  background: var(--surface-ground);
+  color: var(--primary-color);
+}
+
+.fecha-sesion {
+  display: grid;
+  gap: 0.24rem;
+}
+
+.alcance-sesion {
+  flex-wrap: wrap;
+  color: var(--text-color-secondary);
+  font-size: 0.875rem;
+}
+
+.sesion-historial .barra-distribucion {
+  height: 0.45rem;
+}
+
+.sesion-historial .leyenda-distribucion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+}
+
+.sesion-historial .valor-distribucion {
+  flex-direction: row;
+  align-items: baseline;
+  padding: 0;
+  background: transparent;
+}
+
+.sesion-historial .valor-distribucion dd {
+  order: 0;
+  font-size: 0.9rem;
+}
+
+.estado-historial {
+  flex-wrap: wrap;
+  min-height: 3rem;
+  color: var(--text-color-secondary);
+}
+
+.alcance-intento {
+  margin-bottom: 0.75rem;
+  color: var(--text-color-secondary);
+}
+
+a,
+button {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--practica-acento);
+  outline-offset: 2px;
+}
+
+// PrimeNG mueve las ventanas al body para que el panel móvil pueda ocultarse.
+@media screen {
+  ::ng-deep [data-campus-theme="dark"] .dialogo-practica-librillo {
+    .p-inputgroup-addon {
+      color: inherit;
+    }
+
+    .respuesta-seleccionada {
+      background-color: color-mix(in srgb, #e8bb67 22%, var(--surface-card));
+    }
+
+    .respuesta-incorrecta {
+      color: #2c1618;
+    }
+  }
+}
+
+::ng-deep .dialogo-practica-librillo {
+  width: min(calc(100vw - 2rem), 1100px);
+  max-height: min(90dvh, calc(100dvh - 2rem));
+  overflow: hidden;
+
+  .p-dialog-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+::ng-deep .dialogo-conflicto-librillo {
+  width: min(calc(100vw - 2rem), 29rem);
+}
+
+::ng-deep .pestanas-sesion-librillo {
+  .p-tabview-nav {
+    width: max-content;
+    max-width: 100%;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: var(--surface-ground);
+  }
+
+  .p-tabview-nav li .p-tabview-nav-link {
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.55rem 1rem;
+    border: 0;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--text-color-secondary);
+    text-align: center;
+  }
+
+  .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+    background: var(--surface-card);
+    color: var(--text-color);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  }
+
+  .p-highlight .p-tabview-nav-link > i {
+    color: var(--primary-color);
+  }
+
+  .p-tabview-nav li .p-tabview-nav-link:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+  }
+
+  .p-tabview-nav .p-tabview-ink-bar {
+    display: none;
+  }
+
+  .p-tabview-panels {
+    padding: 1rem 0 0;
+  }
+}
+
+::ng-deep
+  :is(.dialogo-practica-librillo, .dialogo-conflicto-librillo)
+  .p-dialog-header-close {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 640px) {
+  .resumen-resultado,
+  .sesion-historial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .indicador-resultado {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+
+  .anillo-resultado {
+    width: 5rem;
+    padding: 0.35rem;
+  }
+
+  .detalle-resultado {
+    padding: 0.75rem;
+  }
+
+  .valor-distribucion {
+    padding: 0.5rem;
+  }
+
+  .valor-distribucion dt {
+    flex-wrap: wrap;
+  }
+
+  ::ng-deep .pestanas-sesion-librillo .p-tabview-nav {
+    width: 100%;
+
+    li:not(.p-tabview-ink-bar) {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    li .p-tabview-nav-link {
+      height: 100%;
+      padding-inline: 0.45rem;
+      font-size: 0.9rem;
+      white-space: normal;
+    }
+  }
+}
+
+@media (max-width: 1024px) {
+  ::ng-deep .dialogo-practica-librillo {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+
+    .p-dialog-header,
+    .p-dialog-content {
+      padding-inline: 1rem;
+      border-radius: 0;
+    }
+  }
+}
+
+.campos-practica {
+  display: grid;
+  gap: 0.35rem;
+}
+.practica-librillo:not(.vista-librillo) .ajustes-practica > summary {
+  display: none;
+}
+
+.vista-librillo,
+.tarjetas-estudio {
+  background: var(--surface-ground);
+  color: var(--text-color);
+  padding: 0.75rem;
+  font-size: 0.9rem;
+  gap: 0.55rem;
+  min-width: 0;
+  .panel-etiqueta {
+    border-inline-start: 4px solid #bd2327;
+    padding-inline-start: 0.45rem;
+    color: var(--text-color-secondary);
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+  .bloque-estudio {
+    min-width: 0;
+    > summary {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      gap: 0.35rem;
+      border: 1px solid var(--surface-border);
+      box-shadow: inset 4px 0 #bd2327;
+      border-radius: 0.3rem;
+      background: var(--surface-card);
+      padding: 0.5rem 0.55rem 0.5rem 0.8rem;
+      color: var(--text-color);
+      cursor: pointer;
+      text-transform: uppercase;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      &::before {
+        content: "";
+        flex: none;
+        width: 0.45em;
+        height: 0.45em;
+        border-right: 1px solid;
+        border-bottom: 1px solid;
+        transform: rotate(-45deg);
+      }
+      small {
+        margin-inline-start: auto;
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: normal;
+      }
+    }
+    &[open] > summary::before {
+      transform: rotate(45deg);
+    }
+  }
+  .alcance-estudio {
+    text-transform: uppercase;
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--text-color-secondary);
+    margin-block: 0.55rem;
+  }
+  .ficha-estudio {
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    border-top: 4px solid #289653;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 7%);
+    border-radius: 0.4rem;
+    padding: 0.75rem;
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    > strong {
+      font-size: 0.96rem;
+      line-height: 1.3;
+      font-weight: 750;
+    }
+    .dificultad-estudio {
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.07em;
+    }
+    .opciones-previa {
+      list-style: upper-alpha inside;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 0.35rem;
+      li {
+        padding: 0.5rem;
+        background: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 0.25rem;
+        line-height: 1.35;
+      }
+    }
+    &[data-dificultad="INTERMEDIO"] {
+      border-top-color: #d69b00;
+    }
+    &[data-dificultad="DIFICIL"] {
+      border-top-color: #ba2930;
+    }
+    &.ficha-tarjeta {
+      border-top-color: #d69b00;
+      > strong {
+        font-size: 1.1rem;
+        text-transform: uppercase;
+      }
+    }
+    .accion-estudio {
+      width: 100%;
+      border: 0;
+      border-radius: 0.25rem;
+      padding: 0.55rem;
+      background: #bd2327;
+      color: #fff;
+      font-weight: 750;
+      font-size: 0.83rem;
+      text-transform: uppercase;
+      cursor: pointer;
+      &:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    }
+  }
+  .aviso-estudio {
+    color: var(--text-color-secondary);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+}
+.vista-librillo {
+  min-height: 100%;
+  align-content: start;
+  .progreso-librillo {
+    border: 1px solid var(--surface-border);
+    padding: 0.5rem;
+    background: var(--surface-card);
+    font-size: 0.76rem;
+  }
+  .opciones-practica {
+    background: var(--surface-ground);
+    gap: 0.4rem;
+  }
+  .ajustes-practica > summary {
+    border: 1px solid var(--surface-border);
+    border-radius: 0.25rem;
+    padding: 0.5rem;
+    background: var(--surface-card);
+    font-weight: 650;
+  }
+  .opciones-practica button[type="submit"] {
+    order: -1;
+    background: #bd2327;
+    border-color: #bd2327;
+    color: #fff;
+    font-weight: 750;
+    text-transform: uppercase;
+    border-radius: 0.25rem;
+    margin-top: 0;
+  }
+}
+.tarjetas-estudio {
+  padding: 0 0 0.75rem;
+  background: transparent;
+  .metricas-tarjetas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-top: 0.55rem;
+    > div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 0.4rem 0.15rem;
+      border: 1px solid var(--surface-border);
+      border-radius: 0.25rem;
+      background: var(--surface-card);
+      min-width: 0;
+    }
+    dd {
+      order: -1;
+      font-size: 1.15rem;
+      font-weight: 750;
+    }
+    dt {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      color: var(--text-color-secondary);
+    }
+  }
+}
+
+.vista-librillo,
+.tarjetas-estudio {
+  .ficha-estudio .dificultad-estudio {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    &::before {
+      content: "";
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: #299653;
+    }
+  }
+  .ficha-estudio[data-dificultad="INTERMEDIO"] .dificultad-estudio::before,
+  .ficha-tarjeta .dificultad-estudio::before {
+    background: #d69b00;
+  }
+  .ficha-estudio[data-dificultad="DIFICIL"] .dificultad-estudio::before {
+    background: #ba2930;
+  }
+  .accion-estudio {
+    min-height: 40px;
+  }
+  button:focus-visible,
+  summary:focus-visible,
+  select:focus-visible {
+    outline: 2px solid
+      var(--practica-acento, var(--campus-accent, var(--primary-color)));
+    outline-offset: 2px;
+  }
+}
+
+.vista-librillo,
+.tarjetas-estudio {
+  .bloque-estudio > summary,
+  .ficha-tarjeta > strong {
+    font-family:
+      "Barlow Condensed", "Arial Narrow", "Open Sans", Arial, sans-serif;
+    font-weight: 800;
+  }
+  .bloque-estudio > summary {
+    font-size: 1.15rem;
+  }
+  .ficha-tarjeta > strong {
+    font-size: 1.4rem;
+    line-height: 1.08;
+  }
+}

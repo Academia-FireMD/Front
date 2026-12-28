@@ -1,0 +1,336 @@
+<header class="cabecera-editor">
+  @if (!integrado) {
+    <a
+      routerLink="/app/documentacion"
+      [queryParams]="parametrosLista"
+      pButton
+      class="p-button-text"
+    >
+      <i class="pi pi-arrow-left" aria-hidden="true"></i
+      ><span>Documentación</span>
+    </a>
+  }
+  <h1>Vínculos existentes</h1>
+  @if (documento(); as archivo) {
+    <span>{{ archivo.identificador }}</span>
+    @if (vistaPrevia()) {
+      <span class="estado-vista-previa">
+        Vista previa privada ·
+        {{
+          archivo.isPublicado === undefined
+            ? "Estado de publicación no disponible"
+            : archivo.isPublicado
+              ? "Publicado"
+              : "Sin publicar"
+        }}
+      </span>
+    }
+  }
+  <button
+    pButton
+    type="button"
+    #botonVistaPrevia
+    class="p-button-outlined"
+    [attr.aria-pressed]="vistaPrevia()"
+    [disabled]="
+      vistaPrevia() ? cargandoVistaPrevia() : accionesSuspendidas() || ocupado()
+    "
+    (click)="vistaPrevia() ? volverAEdicion() : abrirVistaPrevia()"
+  >
+    {{ vistaPrevia() ? "Volver a edición" : "Vista previa del Librillo" }}
+  </button>
+</header>
+@if (cargando()) {
+  <p class="mensaje-editor" role="status">Abriendo el PDF…</p>
+}
+@if (fallo()) {
+  <p class="mensaje-editor error-editor" role="alert">{{ fallo() }}</p>
+}
+@if (cargandoVistaPrevia()) {
+  <p class="mensaje-editor" role="status">Cargando referencias publicadas…</p>
+}
+@if (falloVistaPrevia()) {
+  <p class="mensaje-editor error-editor" role="alert">
+    {{ falloVistaPrevia() }}
+  </p>
+}
+@if (revisionCaducada()) {
+  <div class="mensaje-editor">
+    <button
+      pButton
+      type="button"
+      [disabled]="cargandoEdicion() || ocupado()"
+      (click)="recargarRevision()"
+    >
+      Recargar revisión
+    </button>
+  </div>
+}
+@if (!revisionCaducada() && !edicionValidada() && !cargandoEdicion()) {
+  @if (edicion(); as actual) {
+    <div class="mensaje-editor">
+      <button pButton type="button" (click)="abrirEdicion(actual)">
+        Reintentar carga de referencias
+      </button>
+    </div>
+  }
+}
+@if (documento(); as archivo) {
+  <div
+    class="editor-librillo"
+    [class.sin-formulario]="
+      vistaPrevia() || (!edicionValidada() && !seleccion())
+    "
+  >
+    <app-previa-librillos-pdf
+      [documento]="archivo"
+      [editor]="true"
+      [referenciasEditor]="referencias()"
+      [referenciasVistaPrevia]="referenciasVistaPrevia()"
+      [vistaPreviaEditorial]="vistaPrevia()"
+      [edicionSuspendida]="!edicionValidada() || ocupado()"
+      (edicionCargada)="abrirEdicion($event)"
+      (fragmentoEditorial)="seleccionar($event)"
+    />
+    @if (!vistaPrevia() && (edicionValidada() || seleccion())) {
+      <aside aria-label="Referencias del PDF">
+        <section class="formulario-editor">
+          @if (seleccion(); as fragmento) {
+            <h2>{{ editando() ? "Editar referencia" : "Nueva referencia" }}</h2>
+            <p>Página {{ fragmento.pagina }}</p>
+            @if (!formularioVigente()) {
+              <p role="status">
+                Estos cambios corresponden a la revisión anterior. Puedes copiar
+                el texto antes de seleccionar un área del PDF actual.
+              </p>
+            }
+            <label for="tipo-ref">Tipo</label>
+            <select
+              id="tipo-ref"
+              [disabled]="ocupado()"
+              [ngModel]="tipo()"
+              (ngModelChange)="seleccionarTipo($event)"
+            >
+              @for (opcion of tipos; track opcion.tipo) {
+                @if (opcion.tipo !== "SUGERIDO" || puedeEditarSugerencia()) {
+                  <option [value]="opcion.tipo">{{ opcion.nombre }}</option>
+                }
+              }
+            </select>
+            @if (usaBanco()) {
+              <label for="buscar-ref">Buscar en el banco de este tema</label>
+              <div class="busqueda-editor">
+                <input
+                  id="buscar-ref"
+                  type="search"
+                  [disabled]="
+                    ocupado() || !formularioVigente() || !edicionValidada()
+                  "
+                  [ngModel]="buscar()"
+                  (ngModelChange)="buscar.set($event)"
+                  (keydown.enter)="buscarMaterial()"
+                />
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text"
+                  [disabled]="
+                    ocupado() || !formularioVigente() || !edicionValidada()
+                  "
+                  (click)="buscarMaterial()"
+                >
+                  Buscar
+                </button>
+              </div>
+              <label for="item-ref">{{
+                tipo() === "PREGUNTA" ? "Pregunta" : "Flashcard"
+              }}</label>
+              <select
+                id="item-ref"
+                [disabled]="
+                  ocupado() || !formularioVigente() || !edicionValidada()
+                "
+                [ngModel]="materialId()"
+                (ngModelChange)="materialId.set($event)"
+              >
+                <option [ngValue]="null">Elige del banco</option>
+                @if (materialId(); as id) {
+                  @if (!materialVinculadoEnOpciones()) {
+                    <option [ngValue]="id">Material vinculado</option>
+                  }
+                }
+                @for (item of opciones(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.nombre }}</option>
+                }
+              </select>
+            }
+            <label for="texto-ref">Texto de la referencia</label>
+            <textarea
+              #campoTexto
+              id="texto-ref"
+              rows="3"
+              maxlength="4000"
+              [disabled]="ocupado()"
+              [ngModel]="texto()"
+              (ngModelChange)="texto.set($event)"
+            ></textarea>
+            <label for="color-ref">Color</label>
+            <input
+              id="color-ref"
+              type="color"
+              [disabled]="ocupado()"
+              [ngModel]="color()"
+              (ngModelChange)="color.set($event)"
+            />
+            <div class="acciones-editor">
+              @if (fragmento.fragmento && !editando()) {
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text"
+                  [disabled]="
+                    ocupado() || !formularioVigente() || !edicionValidada()
+                  "
+                  (click)="sugerir()"
+                >
+                  Buscar coincidencia
+                </button>
+              }
+              @if (!publicada()) {
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-outlined"
+                  [disabled]="ocupado() || !puedeGuardar()"
+                  (click)="guardar('borrador')"
+                >
+                  Guardar borrador
+                </button>
+              }
+              @if (tipo() !== "SUGERIDO") {
+                <button
+                  pButton
+                  type="button"
+                  [disabled]="
+                    ocupado() ||
+                    !puedeGuardar() ||
+                    (publicada() && !hayCambios())
+                  "
+                  (click)="guardar('publicada')"
+                >
+                  {{
+                    publicada() ? "Actualizar referencia publicada" : "Publicar"
+                  }}
+                </button>
+              }
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                [disabled]="ocupado()"
+                (click)="cancelarEdicion()"
+              >
+                Cancelar
+              </button>
+            </div>
+          } @else {
+            <p>
+              Selecciona texto o marca un área del PDF para crear una
+              referencia.
+            </p>
+          }
+          @if (aviso()) {
+            <p role="status">{{ aviso() }}</p>
+          }
+        </section>
+        <section>
+          <h2>Referencias</h2>
+          @if (edicionValidada() && !referencias().length) {
+            <p>Todavía no hay referencias para esta versión.</p>
+          }
+          <ul class="lista-editor">
+            @for (ref of referencias(); track ref.id) {
+              <li>
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text goto-ref"
+                  [disabled]="ocupado() || !edicionValidada()"
+                  (click)="editar(ref)"
+                >
+                  <strong>{{ nombre(ref.tipo) }}</strong>
+                  <small>Página {{ ref.pagina }} · {{ ref.estado }}</small>
+                  @if (ref.texto) {
+                    <span>{{ ref.texto }}</span>
+                  }
+                </button>
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text"
+                  [disabled]="ocupado() || !edicionValidada()"
+                  [attr.aria-label]="
+                    'Retirar ' +
+                    nombre(ref.tipo) +
+                    ' de la página ' +
+                    ref.pagina
+                  "
+                  (click)="retirar(ref)"
+                >
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      </aside>
+    }
+  </div>
+}
+
+<p-dialog
+  header="Cambios sin guardar"
+  [visible]="confirmarCambios()"
+  [modal]="true"
+  [closable]="false"
+  [closeOnEscape]="false"
+  (keydown.escape)="!ocupado() && resolverCambios(false)"
+  (onHide)="enfocarEdicion()"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '29rem', maxWidth: 'calc(100vw - 2rem)' }"
+>
+  <p>¿Qué quieres hacer con los cambios de esta referencia?</p>
+  <div class="acciones-editor">
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      [disabled]="ocupado()"
+      (click)="resolverCambios(false)"
+    >
+      Seguir editando
+    </button>
+    <button
+      pButton
+      type="button"
+      class="p-button-outlined"
+      [disabled]="ocupado()"
+      (click)="resolverCambios(true)"
+    >
+      Descartar cambios
+    </button>
+    @if (puedeGuardar()) {
+      <button
+        pButton
+        type="button"
+        [disabled]="ocupado()"
+        (click)="guardarYContinuar()"
+      >
+        {{
+          publicada() ? "Actualizar referencia publicada" : "Guardar borrador"
+        }}
+      </button>
+    }
+  </div>
+</p-dialog>

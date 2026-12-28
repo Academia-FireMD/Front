@@ -1,0 +1,807 @@
+<div
+  class="fotograma-pdf"
+  [class.ver-notas]="vistaAnotaciones()"
+  [class.panel-derecho-oculto]="!panelDerecho()"
+  [class.editor-pdf]="editor()"
+  [class.lector-comun-pdf]="vistaLibrillo()"
+  [class.previa-admin-pdf]="previaAdmin()"
+  [class.colores-originales]="coloresOriginales()"
+>
+  @if (!editor() && !vistaLibrillo()) {
+    <nav class="pestanas-pdf" aria-label="Vista del documento">
+      <button
+        type="button"
+        [attr.aria-pressed]="lectura()"
+        (click)="mostrarLectura()"
+      >
+        Lectura
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="!lectura()"
+        (click)="mostrarAnotaciones()"
+      >
+        Anotaciones
+      </button>
+    </nav>
+  }
+
+  <section
+    #visor
+    class="lectura-pdf"
+    tabindex="-1"
+    [attr.aria-label]="'PDF de ' + documento().identificador"
+  >
+    <div class="barra-pdf">
+      @if (!editor()) {
+        <button
+          pButton
+          type="button"
+          class="p-button-text anotaciones-pdf-escritorio"
+          [attr.aria-pressed]="vistaAnotaciones()"
+          aria-controls="anotaciones-del-pdf"
+          (click)="vistaAnotaciones() ? mostrarLectura() : mostrarAnotaciones()"
+        >
+          Anotaciones
+        </button>
+      }
+      @if (!navegacionEnCabecera()) {
+        <ng-container *ngTemplateOutlet="navegacionPdf" />
+      }
+      @if (edicion() || vistaLibrillo()) {
+        <div class="herramientas-pdf">
+          <button
+            pButton
+            type="button"
+            class="p-button-text"
+            aria-label="Reducir zoom"
+            pTooltip="Alejar el documento"
+            tooltipEvent="both"
+            tooltipPosition="bottom"
+            [disabled]="zoom() <= 0.8"
+            (click)="cambiarZoom(-0.2)"
+          >
+            <i class="pi pi-minus" aria-hidden="true"></i>
+          </button>
+          <button
+            pButton
+            type="button"
+            class="p-button-text"
+            aria-label="Ampliar zoom"
+            pTooltip="Acercar el documento"
+            tooltipEvent="both"
+            tooltipPosition="bottom"
+            [disabled]="zoom() >= 2"
+            (click)="cambiarZoom(0.2)"
+          >
+            <i class="pi pi-plus" aria-hidden="true"></i>
+          </button>
+          @if (vistaLibrillo()) {
+            <span class="nivel-zoom" aria-live="polite"
+              >{{ zoom() * 100 | number: "1.0-0" }}%</span
+            >
+          }
+          <button
+            pButton
+            type="button"
+            class="p-button-text"
+            aria-label="Girar página"
+            pTooltip="Girar la página 90°"
+            tooltipEvent="both"
+            tooltipPosition="bottom"
+            (click)="girarPagina()"
+          >
+            <i class="pi pi-refresh" aria-hidden="true"></i>
+          </button>
+          @if (edicion() && !soloLecturaEditorial()) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text"
+              [attr.aria-pressed]="herramienta() === 'area'"
+              aria-label="Marcar un área"
+              [pTooltip]="
+                editor()
+                  ? 'Seleccionar una zona del PDF para vincular contenido'
+                  : 'Seleccionar una zona del PDF para resaltarla'
+              "
+              tooltipEvent="both"
+              tooltipPosition="bottom"
+              (click)="activarHerramienta('area')"
+            >
+              <i class="pi pi-stop" aria-hidden="true"></i>
+              @if (vistaLibrillo()) {
+                <span class="etiqueta-herramienta">Recortar</span>
+              }
+            </button>
+          }
+          @if (edicion() && !editor() && !previaAdmin()) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text"
+              [attr.aria-pressed]="herramienta() === 'escribir'"
+              aria-label="Escribir en la hoja"
+              pTooltip="Dibujar o escribir a mano sobre el PDF"
+              tooltipEvent="both"
+              tooltipPosition="bottom"
+              (click)="activarHerramienta('escribir')"
+            >
+              <i class="pi pi-pencil" aria-hidden="true"></i>
+              @if (vistaLibrillo()) {
+                <span class="etiqueta-herramienta">Escribir</span>
+              }
+            </button>
+            @if (herramienta() === "escribir") {
+              <label class="tinta-pdf">
+                <span class="sr-only">Color del lápiz</span>
+                <input
+                  type="color"
+                  [value]="tinta()"
+                  (input)="tinta.set($any($event.target).value)"
+                />
+              </label>
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                aria-label="Deshacer último trazo en la hoja"
+                pTooltip="Deshacer el último trazo"
+                tooltipEvent="both"
+                tooltipPosition="bottom"
+                [disabled]="!anotacion().trazos.length"
+                (click)="deshacerTrazo(false)"
+              >
+                <i class="pi pi-undo" aria-hidden="true"></i>
+              </button>
+            }
+          }
+          @if (vistaLibrillo() && !previaAdmin()) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text seleccion-texto-pdf"
+              aria-label="Subrayar texto"
+              pTooltip="Selecciona texto y elige un color de subrayado"
+              tooltipEvent="both"
+              tooltipPosition="bottom"
+              [attr.aria-pressed]="herramienta() === 'leer'"
+              (click)="activarHerramienta('leer')"
+            >
+              <span class="indicador-subrayar" aria-hidden="true"></span>
+              <span class="etiqueta-herramienta">Subrayar</span>
+            </button>
+          }
+          @if (vistaLibrillo()) {
+            <button
+              type="button"
+              class="restaurar-pdf"
+              aria-label="Restaurar vista"
+              (click)="restaurarVista()"
+            >
+              Restaurar
+            </button>
+          }
+        </div>
+      }
+      <button
+        pButton
+        type="button"
+        class="p-button-text papel-original-pdf"
+        [attr.aria-pressed]="coloresOriginales()"
+        (click)="coloresOriginales.set(!coloresOriginales())"
+      >
+        Ver colores originales
+      </button>
+    </div>
+    @if (
+      (!editor() || vistaPreviaEditorial()) &&
+      (referencias().length || (vistaLibrillo() && !previaAdmin()))
+    ) {
+      <nav class="capas-pdf" aria-label="Capas de lectura">
+        @if (vistaLibrillo()) {
+          <strong class="etiqueta-capas">Ver</strong>
+          @if (!previaAdmin()) {
+            <button
+              type="button"
+              [attr.aria-pressed]="mostrarSubrayados()"
+              (click)="mostrarSubrayados.set(!mostrarSubrayados())"
+            >
+              Míos
+            </button>
+          }
+        }
+        @for (capa of capasDisponibles(); track capa.tipo) {
+          @if (hayCapa(capa.tipo)) {
+            <button
+              type="button"
+              [attr.aria-pressed]="capas().includes(capa.tipo)"
+              (click)="cambiarCapa(capa.tipo)"
+            >
+              {{ capa.etiqueta }}
+            </button>
+          }
+        }
+      </nav>
+    }
+    <div
+      #espacio
+      class="espacio-pdf"
+      data-testid="visor-librillo"
+      (scroll)="cerrarPaleta()"
+    >
+      @if (fallo()) {
+        <div class="aviso-pdf" role="alert">
+          <p>{{ fallo() }}</p>
+          <button pButton type="button" (click)="abrir()">Reintentar</button>
+        </div>
+      } @else if (cargando()) {
+        <p class="aviso-pdf" role="status">Abriendo el PDF de Documentación…</p>
+      }
+      <div #hoja class="hoja-pdf" [hidden]="cargando() || !!fallo()">
+        <canvas #imagen aria-hidden="true"></canvas>
+        <div class="marcas-pdf" aria-hidden="true">
+          @for (rectangulo of marcas(); track $index) {
+            <span
+              [attr.data-color]="colorEtiqueta(rectangulo.color)"
+              [style.--marca-color]="rectangulo.color"
+              [style.left.%]="rectangulo.x * 100"
+              [style.top.%]="rectangulo.y * 100"
+              [style.width.%]="rectangulo.ancho * 100"
+              [style.height.%]="rectangulo.alto * 100"
+            ></span>
+          }
+        </div>
+        <div
+          #texto
+          class="texto-pdf"
+          [attr.aria-label]="'Texto de la página ' + pagina()"
+        ></div>
+        @if (edicion()) {
+          <div class="referencias-pdf">
+            @for (ref of capasPagina(); track $index) {
+              @if (
+                (!editor() || vistaPreviaEditorial()) &&
+                (ref.tipo === "HUECO" || ref.tipo === "DATO")
+              ) {
+                <button
+                  type="button"
+                  class="referencia-pdf hueco-pdf"
+                  [class.revelado]="datosRevelados().includes(ref.id)"
+                  [attr.aria-label]="
+                    datosRevelados().includes(ref.id)
+                      ? 'Ocultar dato'
+                      : 'Mostrar dato'
+                  "
+                  [style.left.%]="ref.rectangulo.x * 100"
+                  [style.top.%]="ref.rectangulo.y * 100"
+                  [style.width.%]="ref.rectangulo.ancho * 100"
+                  [style.height.%]="ref.rectangulo.alto * 100"
+                  (click)="revelarDato(ref.id)"
+                >
+                  {{ datosRevelados().includes(ref.id) ? "" : "⋯" }}
+                </button>
+              } @else {
+                <span
+                  class="referencia-pdf"
+                  [class.referencia-activa]="
+                    !vistaPreviaEditorial() && ref.id === referenciaActiva()
+                  "
+                  [class.trampa-pdf]="ref.tipo === 'TRAMPA'"
+                  [attr.title]="ref.texto"
+                  [style.--marca-color]="ref.color"
+                  [style.left.%]="ref.rectangulo.x * 100"
+                  [style.top.%]="ref.rectangulo.y * 100"
+                  [style.width.%]="ref.rectangulo.ancho * 100"
+                  [style.height.%]="ref.rectangulo.alto * 100"
+                ></span>
+              }
+            }
+          </div>
+          @if (!soloLecturaEditorial()) {
+            <svg
+              class="tinta-hoja-pdf"
+              [class.herramienta-activa]="herramienta() !== 'leer'"
+              viewBox="0 0 1000 1000"
+              preserveAspectRatio="none"
+              aria-label="Superficie para dibujar en la página"
+              (pointerdown)="iniciarTrazo($event)"
+              (pointermove)="continuarTrazo($event)"
+              (pointerup)="terminarTrazo($event)"
+              (pointercancel)="cancelarTrazo()"
+            >
+              @for (trazo of anotacion().trazos; track trazo.id) {
+                <polyline
+                  [attr.points]="puntosParaDibujar(trazo.puntos, true)"
+                  [attr.stroke]="trazo.color"
+                  [attr.stroke-width]="trazo.grosor"
+                />
+              }
+              @if (area(); as seleccionArea) {
+                <rect
+                  class="area-pdf"
+                  [attr.x]="seleccionArea.x * 1000"
+                  [attr.y]="seleccionArea.y * 1000"
+                  [attr.width]="seleccionArea.ancho * 1000"
+                  [attr.height]="seleccionArea.alto * 1000"
+                />
+              } @else {
+                @if (borradorTrazo(); as trazo) {
+                  @if (!trazo.aparte && herramienta() === "escribir") {
+                    <polyline
+                      [attr.points]="puntosParaDibujar(trazo.puntos)"
+                      [attr.stroke]="tinta()"
+                      stroke-width="2"
+                    />
+                  }
+                }
+              }
+            </svg>
+          }
+        }
+      </div>
+    </div>
+    @if (soloLecturaEditorial() ? null : seleccion(); as seleccionActual) {
+      <div
+        #paleta
+        class="paleta-pdf"
+        [class.encima]="seleccionActual.arriba"
+        [style.--paleta-x]="seleccionActual.izquierda + 'px'"
+        [style.--paleta-y]="seleccionActual.superior + 'px'"
+        role="group"
+        aria-label="Subrayar la selección"
+        (pointerdown)="$event.preventDefault()"
+      >
+        @if (editor()) {
+          <button
+            type="button"
+            class="accion-paleta"
+            (click)="usarSeleccion('editor')"
+          >
+            Vincular fragmento
+          </button>
+        } @else {
+          <span class="paleta-etiqueta">Subrayar</span>
+          @for (color of colores; track color) {
+            <button
+              type="button"
+              class="color-pdf"
+              [attr.data-color]="color"
+              [attr.title]="'Subrayar en ' + color"
+              [attr.aria-label]="'Subrayar en ' + color"
+              (click)="subrayar(color)"
+            >
+              <span aria-hidden="true"></span>
+            </button>
+          }
+          @if (edicion() && seleccionActual.fragmento && documento().temaId) {
+            @if (testActivo()) {
+              <button
+                type="button"
+                aria-label="Crear pregunta con la selección"
+                title="Crear pregunta"
+                (click)="usarSeleccion('test')"
+              >
+                <i class="pi pi-question-circle" aria-hidden="true"></i>
+              </button>
+            }
+            @if (tarjetasActivas()) {
+              <button
+                type="button"
+                aria-label="Crear tarjeta con la selección"
+                title="Crear tarjeta"
+                (click)="usarSeleccion('flashcards')"
+              >
+                <i class="pi pi-clone" aria-hidden="true"></i>
+              </button>
+            }
+          }
+        }
+        <button
+          type="button"
+          class="cerrar-paleta-pdf"
+          aria-label="Cerrar colores"
+          (click)="cerrarPaleta()"
+        >
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (!editor()) {
+    <aside
+      id="anotaciones-del-pdf"
+      class="notas-pdf"
+      aria-label="Anotaciones del documento"
+    >
+      @if (panelTarjetas(); as tarjetas) {
+        <ng-container [ngTemplateOutlet]="tarjetas" />
+      } @else if (vistaLibrillo()) {
+        <p class="panel-titulo-pdf">Memoriza y anota</p>
+      }
+      @if (previaAdmin()) {
+        <details class="panel-notas-lectura" open>
+          <summary>Notas</summary>
+          <p>
+            Cuaderno personal no disponible en la vista previa administrativa.
+          </p>
+        </details>
+        <details class="panel-notas-lectura">
+          <summary>Mis subrayados</summary>
+          <p>
+            Los subrayados personales no se cargan ni se guardan en esta vista.
+          </p>
+        </details>
+      } @else {
+        <details
+          class="panel-notas-lectura"
+          [open]="!vistaLibrillo() || vistaAnotaciones()"
+          aria-labelledby="titulo-notas-librillo"
+        >
+          <summary>
+            <div class="anotaciones-titulo">
+              <h2 id="titulo-notas-librillo">Notas</h2>
+              @if (total()) {
+                <span>Página {{ pagina() }}</span>
+              }
+            </div>
+          </summary>
+          @if (edicion()) {
+            <nav class="capas-pdf modos-nota-pdf" aria-label="Modo de notas">
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'teclado'"
+                (click)="elegirModoNota('teclado')"
+              >
+                A teclado
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'hoja'"
+                (click)="elegirModoNota('hoja')"
+              >
+                En la hoja
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="modoNota() === 'aparte'"
+                (click)="elegirModoNota('aparte')"
+              >
+                Aparte
+              </button>
+            </nav>
+          }
+          @if (modoNota() === "teclado" || !edicion()) {
+            <label class="sr-only" for="nota-librillo"
+              >Tu nota para esta página</label
+            >
+            <textarea
+              id="nota-librillo"
+              [value]="anotacion().nota"
+              [disabled]="
+                cargando() ||
+                !!fallo() ||
+                perfil.estado() === 'reiniciado' ||
+                perfil.estado() === 'cargando'
+              "
+              maxlength="20000"
+              (input)="editarNota($any($event.target).value)"
+              placeholder="Escribe una nota sobre esta página"
+            ></textarea>
+          } @else if (modoNota() === "aparte") {
+            <svg
+              class="nota-aparte-pdf"
+              viewBox="0 0 1000 1000"
+              preserveAspectRatio="none"
+              aria-label="Hoja aparte para escribir a mano"
+              (pointerdown)="iniciarTrazo($event, true)"
+              (pointermove)="continuarTrazo($event)"
+              (pointerup)="terminarTrazo($event)"
+              (pointercancel)="cancelarTrazo()"
+            >
+              @for (trazo of anotacion().aparte; track trazo.id) {
+                <polyline
+                  [attr.points]="puntosParaDibujar(trazo.puntos)"
+                  [attr.stroke]="trazo.color"
+                  [attr.stroke-width]="trazo.grosor"
+                />
+              }
+              @if (borradorTrazo(); as trazo) {
+                @if (trazo.aparte) {
+                  <polyline
+                    [attr.points]="puntosParaDibujar(trazo.puntos)"
+                    [attr.stroke]="tinta()"
+                    stroke-width="2"
+                  />
+                }
+              }
+            </svg>
+            <button
+              pButton
+              type="button"
+              class="p-button-text"
+              [disabled]="!anotacion().aparte.length"
+              (click)="deshacerTrazo(true)"
+            >
+              Deshacer último trazo
+            </button>
+          } @else {
+            <p>Escribe con el dedo, lápiz o ratón sobre el PDF.</p>
+          }
+          @if (perfil.conflictos()[pagina()]; as cambio) {
+            <div role="alert" class="cuaderno-conflicto">
+              <p>
+                Esta página cambió en otro dispositivo. Elige la versión que
+                quieres conservar.
+              </p>
+              @if (cambio.valor.nota) {
+                <blockquote>{{ cambio.valor.nota }}</blockquote>
+              }
+              <button
+                type="button"
+                pButton
+                class="p-button-text"
+                (click)="perfil.resolver(pagina(), true)"
+              >
+                Usar la del perfil
+              </button>
+              <button
+                type="button"
+                pButton
+                class="p-button-text"
+                (click)="perfil.resolver(pagina(), false)"
+              >
+                Guardar la de este dispositivo
+              </button>
+            </div>
+          }
+        </details>
+        <details
+          [open]="!vistaLibrillo() || vistaAnotaciones()"
+          class="subrayados-pdf panel-notas-lectura"
+          aria-labelledby="titulo-subrayados-librillo"
+        >
+          <summary>
+            <div class="anotaciones-titulo">
+              <h2 id="titulo-subrayados-librillo">Mis subrayados</h2>
+              @if (subrayados().length) {
+                <span>{{ subrayados().length }}</span>
+              }
+            </div>
+          </summary>
+          @if (subrayados().length) {
+            <ul>
+              @for (
+                marca of subrayados();
+                track marca.pagina + "-" + marca.id
+              ) {
+                <li
+                  [attr.data-color]="colorEtiqueta(marca.color)"
+                  [style.--marca-color]="marca.color"
+                >
+                  <button
+                    type="button"
+                    class="abrir-marca"
+                    (click)="irAPagina(marca.pagina)"
+                    [attr.aria-label]="
+                      'Ir a la página ' +
+                      marca.pagina +
+                      ' de ' +
+                      marca.fragmento
+                    "
+                  >
+                    <span class="muestra-marca" aria-hidden="true"></span>
+                    <span
+                      >{{ marca.fragmento
+                      }}<small>Página {{ marca.pagina }}</small></span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="quitar-marca"
+                    (click)="quitarSubrayado(marca.pagina, marca.id)"
+                    [attr.aria-label]="'Quitar subrayado ' + marca.fragmento"
+                  >
+                    <i class="pi pi-times" aria-hidden="true"></i>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (!cargando() && !fallo()) {
+            <p>Selecciona texto y elige un color para subrayarlo.</p>
+          }
+        </details>
+        @if (edicion()) {
+          <p class="estado-anotaciones" role="status">
+            @switch (perfil.estado()) {
+              @case ("guardado") {
+                Anotaciones guardadas en tu perfil.
+              }
+              @case ("cargando") {
+                Cargando tus anotaciones…
+              }
+              @case ("reiniciado") {
+                El cuaderno se reinició en otro dispositivo.
+              }
+              @case ("conflicto") {
+                Hay cambios que revisar antes de guardar.
+              }
+              @default {
+                Guardado en tu perfil pendiente.
+              }
+            }
+            {{ perfil.aviso() }}
+          </p>
+          @if (
+            perfil.estado() === "pendiente" || perfil.estado() === "reiniciado"
+          ) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text"
+              (click)="reintentarPerfil()"
+            >
+              {{
+                perfil.estado() === "reiniciado"
+                  ? "Cargar cuaderno actualizado"
+                  : "Reintentar guardado"
+              }}
+            </button>
+          }
+          @if (legado(); as anterior) {
+            <button
+              pButton
+              type="button"
+              class="p-button-text"
+              (click)="previoLegado.set(!previoLegado())"
+            >
+              {{
+                previoLegado()
+                  ? "Cerrar vista previa"
+                  : "Ver anotaciones anteriores"
+              }}
+            </button>
+            @if (previoLegado()) {
+              <ul class="legado-pdf">
+                @for (parte of anterior.partes; track parte.pagina) {
+                  <li>
+                    <strong>Página {{ parte.pagina }}</strong>
+                    <p>{{ parte.valor.nota }}</p>
+                    <span>{{ parte.valor.subrayados.length }} subrayados</span>
+                  </li>
+                }
+              </ul>
+              <button pButton type="button" (click)="importarLegado()">
+                Importar a esta versión
+              </button>
+            }
+          }
+          @if (
+            subrayados().length ||
+            anotacion().nota ||
+            anotacion().trazos.length ||
+            anotacion().aparte.length
+          ) {
+            @if (!confirmarBorrado()) {
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                (click)="confirmarBorrado.set(true)"
+              >
+                Borrar cuaderno de esta versión
+              </button>
+            } @else {
+              <p>
+                Se borrarán las notas, trazos y subrayados de esta versión del
+                PDF.
+              </p>
+              <button
+                pButton
+                type="button"
+                class="p-button-text"
+                (click)="confirmarBorrado.set(false)"
+              >
+                Cancelar
+              </button>
+              <button pButton type="button" (click)="reiniciarCuaderno()">
+                Borrar cuaderno
+              </button>
+            }
+          }
+        } @else {
+          <p class="estado-anotaciones" role="status">
+            {{
+              falloGuardado()
+                ? "El navegador no pudo guardar los cambios."
+                : "Las anotaciones se guardan en este navegador."
+            }}
+          </p>
+        }
+      }
+    </aside>
+  }
+</div>
+@if (materialPersonal(); as material) {
+  <p-dialog
+    [visible]="true"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [header]="
+      material.tipo === 'test'
+        ? 'Crear pregunta privada'
+        : 'Crear tarjeta privada'
+    "
+    [style]="{ width: 'min(56rem, 96vw)' }"
+    (onHide)="materialPersonal.set(null)"
+  >
+    @if (material.tipo === "test") {
+      <app-preguntas-dashboard-admin-detailview
+        [desdeTextoLibrillo]="material"
+        (preguntaCreada)="materialCreado()"
+      />
+    } @else {
+      <app-flashcard-detailview-admin
+        [desdeTextoLibrillo]="material"
+        (flashcardCreada)="materialCreado()"
+      />
+    }
+  </p-dialog>
+}
+
+<ng-template #navegacionPdf>
+  <div
+    class="navegacion-paginas-pdf"
+    role="group"
+    aria-label="Navegación de páginas"
+  >
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      aria-label="Página anterior"
+      [disabled]="pagina() <= 1 || cargando()"
+      (click)="cambiarPagina(-1)"
+    >
+      <i class="pi pi-chevron-left" aria-hidden="true"></i>
+    </button>
+    @if (total()) {
+      @if (vistaLibrillo()) {
+        <select
+          aria-label="Ir a página"
+          class="selector-pagina-pdf"
+          [value]="pagina()"
+          (change)="irAPagina(+$any($event.target).value)"
+          [disabled]="cargando()"
+        >
+          @for (numero of paginas(); track numero) {
+            <option [value]="numero">
+              Página {{ numero }} de {{ total() }}
+            </option>
+          }
+        </select>
+      }
+      <span
+        [class.sr-only]="vistaLibrillo()"
+        data-testid="pagina-librillo"
+        aria-live="polite"
+        >Página {{ pagina() }} de {{ total() }}</span
+      >
+    }
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      aria-label="Página siguiente"
+      [disabled]="pagina() >= total() || cargando()"
+      (click)="cambiarPagina(1)"
+    >
+      <i class="pi pi-chevron-right" aria-hidden="true"></i>
+    </button>
+    @if (vistaLibrillo() && !previaAdmin()) {
+      <app-appearance-toggle />
+    }
+  </div>
+</ng-template>

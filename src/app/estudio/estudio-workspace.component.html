@@ -1,18 +1,44 @@
-@if (desdeGestion() || mostrarEstado()) {
+@if (
+  (!activeR12() &&
+    (tipo === "librillo" || desdeGestion() || mostrarEstado())) ||
+  (tipo === "librillo" && !enPrevia && !integrado && !logoInternoDisponible())
+) {
   <header class="visor-header">
-    @if (desdeGestion()) {
+    @if (tipo === "librillo" && !enPrevia && !integrado) {
+      <button
+        #volverButton
+        type="button"
+        class="campus-logo-salida"
+        aria-label="Técnika Fire — Volver al campus"
+        title="Volver al campus"
+        (click)="volver()"
+        [disabled]="saliendo()"
+        data-testid="estudio-volver"
+      >
+        <img src="/white_logo.png" alt="" />
+      </button>
+    } @else if (desdeGestion() && tipo !== "librillo") {
       <button
         #volverButton
         type="button"
         pButton
         class="p-button-text visor-volver"
+        [attr.aria-label]="etiquetaVolver()"
         (click)="volver()"
         [disabled]="saliendo()"
         data-testid="estudio-volver"
       >
         <i class="pi pi-arrow-left" aria-hidden="true"></i>
-        Volver a gestión
+        {{ desdeBiblioteca() ? "Mis documentos" : etiquetaVolver() }}
       </button>
+    }
+    @if (tipo === "librillo") {
+      <h1>
+        {{ titulo() }}
+        @if (edicion()) {
+          <span>{{ edicion() }}</span>
+        }
+      </h1>
     }
     @if (mostrarEstado()) {
       <div class="visor-sync">
@@ -29,19 +55,35 @@
             class="p-button-outlined"
             (click)="reintentar()"
           >
-            Reintentar
+            @if (borradorReiniciado()) {
+              Volver a abrir
+            } @else {
+              {{ edicionCambiada() ? "Abrir edición" : "Reintentar" }}
+            }
           </button>
         }
       </div>
     }
+    @if (visorInmersivo) {
+      <app-appearance-toggle class="visor-appearance" />
+    }
   </header>
+}
+@if (avisoLegacy()) {
+  <p
+    [class.visor-aviso]="!activeR12()"
+    [class.p-sr-only]="activeR12()"
+    role="status"
+  >
+    Motor común no disponible; se ha abierto la edición anterior compatible.
+  </p>
 }
 <main class="visor-cuerpo">
   @if (url(); as src) {
     <iframe
       #frame
       [src]="src"
-      [title]="titulo"
+      [title]="titulo()"
       sandbox="allow-scripts allow-modals"
       referrerpolicy="no-referrer"
       allow="clipboard-write"
@@ -50,22 +92,171 @@
   } @else if (fallo()) {
     <div class="visor-mensaje">
       <p role="alert">{{ fallo() }}</p>
+      @if (alternativaPdf() && !integrado) {
+        <button
+          type="button"
+          pButton
+          class="p-button-outlined"
+          (click)="abrirAlternativaPdf()"
+        >
+          Abrir visor PDF clásico
+        </button>
+      }
+      @if (!(edicionCambiada() && activeR12())) {
+        <button
+          type="button"
+          pButton
+          class="p-button-outlined"
+          (click)="cargar()"
+        >
+          Reintentar
+        </button>
+      }
+    </div>
+  } @else {
+    <p class="visor-mensaje" role="status">Abriendo {{ titulo() }}…</p>
+  }
+</main>
+@if (activeR12() && !enPrevia && mostrarEstado()) {
+  <div
+    class="r12-estado visor-sync"
+    [class.r12-estado-discreto]="
+      estado() !== 'limited' && !edicionCambiada() && !borradorReiniciado()
+    "
+  >
+    <span
+      role="status"
+      [attr.aria-hidden]="
+        !edicionCambiada() && !borradorReiniciado() && estado() !== 'limited'
+          ? 'true'
+          : null
+      "
+      [attr.data-estado]="estado()"
+      data-testid="estudio-estado"
+      >{{ texto() }}</span
+    >
+    @if (reintentarVisible() && (borradorReiniciado() || edicionCambiada())) {
       <button
         type="button"
         pButton
         class="p-button-outlined"
-        (click)="cargar()"
+        (click)="reintentar()"
       >
-        Reintentar
+        {{
+          borradorReiniciado()
+            ? "Volver a abrir"
+            : edicionCambiada()
+              ? "Abrir edición"
+              : "Reintentar"
+        }}
       </button>
-    </div>
-  } @else {
-    <p class="visor-mensaje" role="status">Abriendo {{ titulo }}…</p>
-  }
-</main>
+    }
+  </div>
+}
 @if (borradorNoDisponible()) {
   <p class="visor-aviso" role="alert">
     El navegador no ha podido guardar el borrador. Mantén el visor abierto hasta
     sincronizar.
   </p>
+}
+@if (historialTextual() || hayCopiasAnteriores()) {
+  <aside
+    class="visor-aviso visor-recuperacion"
+    [class.visor-recuperacion-consulta]="!hayCopiasAnteriores()"
+    aria-label="Trabajo personal anterior"
+  >
+    @if (hayCopiasAnteriores()) {
+      <p>
+        Hay trabajo personal de una versión o visor anterior. Puedes consultar
+        su texto y copiar lo que siga siendo aplicable.
+      </p>
+    }
+    @if (historialTextual()) {
+      <button
+        pButton
+        class="p-button-sm p-button-text"
+        type="button"
+        [disabled]="cargandoHistorialTextual()"
+        (click)="consultarHistorialTextual()"
+      >
+        Consultar trabajo anterior en el servidor
+      </button>
+      @if (estadoHistorialTextual()) {
+        <p role="status">{{ estadoHistorialTextual() }}</p>
+      }
+    }
+    @if (hayCopiasAnteriores()) {
+      <button
+        type="button"
+        (click)="mostrarRecuperacion.set(!mostrarRecuperacion())"
+      >
+        {{
+          mostrarRecuperacion()
+            ? "Ocultar trabajo anterior"
+            : "Recuperar trabajo anterior"
+        }}
+      </button>
+    }
+    @if (hayCopiasAnteriores() && mostrarRecuperacion()) {
+      <p>
+        La tinta, las imágenes y las respuestas anteriores se conservan en la
+        copia descargable. No se asignan automáticamente al texto nuevo.
+      </p>
+      @for (copia of recuperaciones(); track $index) {
+        <p>
+          {{
+            copia.fecha
+              ? "Guardado " + (copia.fecha | date: "short")
+              : "Copia anterior"
+          }}
+        </p>
+        @for (texto of textosRecuperables(copia); track $index) {
+          <blockquote>{{ texto }}</blockquote>
+        }
+        <button type="button" (click)="descargarRecuperacion(copia)">
+          Descargar copia del trabajo personal
+        </button>
+      }
+      @for (copia of borradoresPdfClasicos(); track copia.revision) {
+        <p>
+          Borrador del PDF clásico de este dispositivo · edición
+          {{ copia.revision.slice(0, 12) }}
+        </p>
+        @for (nota of notasCuadernoPdf(copia.datos.partes); track $index) {
+          <blockquote>{{ nota }}</blockquote>
+        }
+        <button type="button" (click)="descargarBorradorPdfClasico(copia)">
+          Descargar borrador del PDF clásico
+        </button>
+      }
+      @for (anterior of cuadernosPdfAnteriores(); track anterior.revision) {
+        <p>
+          Cuaderno guardado · edición {{ anterior.revision.slice(0, 12) }} ·
+          {{ anterior.paginas }} páginas
+        </p>
+        <button
+          type="button"
+          [disabled]="cargandoCuadernoAnterior()"
+          (click)="consultarCuadernoPdfAnterior(anterior.revision)"
+        >
+          Consultar cuaderno anterior
+        </button>
+        @if (cuadernoPdfAnterior(); as copia) {
+          @if (copia.revision === anterior.revision) {
+            @for (nota of notasCuadernoPdf(copia.partes); track $index) {
+              <blockquote>{{ nota }}</blockquote>
+            }
+            <button type="button" (click)="descargarCuadernoPdfAnterior(copia)">
+              Descargar cuaderno anterior
+            </button>
+          }
+        }
+      }
+      @if (errorCuadernoAnterior()) {
+        <p role="alert">
+          No se pudo recuperar el cuaderno. Vuelve a intentarlo.
+        </p>
+      }
+    }
+  </aside>
 }

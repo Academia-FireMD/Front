@@ -1,0 +1,520 @@
+<header class="editor-bar" aria-label="Edición del Librillo">
+  @if (!logoMotorDisponible()) {
+    <button
+      type="button"
+      class="campus-logo-salida"
+      aria-label="Técnika Fire — Volver al campus"
+      title="Volver al campus"
+      (click)="volver()"
+    >
+      <img src="/white_logo.png" alt="" />
+    </button>
+  }
+  <strong class="editor-titulo">{{ titulo() }}</strong>
+  <div class="modo" role="group" aria-label="Modo editorial">
+    <button
+      pButton
+      type="button"
+      label="Editar"
+      icon="pi pi-pencil"
+      class="p-button-sm"
+      [class.p-button-outlined]="modo() !== 'borrador'"
+      [disabled]="ocupado() || !!formulario() || vinculos()"
+      (click)="vista('borrador')"
+    ></button>
+    <button
+      pButton
+      type="button"
+      label="Vista alumno"
+      icon="pi pi-eye"
+      class="p-button-sm"
+      [class.p-button-outlined]="modo() !== 'publicada'"
+      [disabled]="ocupado() || !!formulario() || vinculos()"
+      (click)="vista('publicada')"
+    ></button>
+  </div>
+  @if (modo() === "borrador" && !vinculos()) {
+    <div class="agregar">
+      <select
+        aria-label="Tipo de material"
+        [ngModel]="tipo()"
+        (ngModelChange)="tipo.set($event)"
+        [disabled]="ocupado() || conflicto() || !!formulario()"
+      >
+        <option value="test">Pregunta</option>
+        <option value="cards">Flashcard</option>
+        <option value="datos">Dato clave</option>
+        <option value="marca">Marca</option>
+      </select>
+      <button
+        pButton
+        type="button"
+        label="Añadir"
+        icon="pi pi-plus"
+        class="p-button-sm p-button-text"
+        (click)="agregar()"
+        [disabled]="!revision() || ocupado() || conflicto() || !!formulario()"
+      ></button>
+      <button
+        pButton
+        type="button"
+        [label]="
+          pendientes()
+            ? 'Material · ' + pendientes() + ' pendientes'
+            : 'Material'
+        "
+        icon="pi pi-list"
+        class="p-button-sm p-button-text"
+        (click)="lista.set(true)"
+        [disabled]="!revision() || ocupado() || !!formulario()"
+      ></button>
+    </div>
+  }
+  <span class="estado" role="status">{{
+    aviso() ||
+      (ocupado()
+        ? revision()
+          ? "Guardando…"
+          : "Cargando…"
+        : publicado()
+          ? "Publicado"
+          : "Borrador guardado")
+  }}</span>
+  <div class="acciones">
+    @if (!vinculos()) {
+      <button
+        pButton
+        class="p-button-sm p-button-text"
+        type="button"
+        label="Comprobar"
+        icon="pi pi-check-square"
+        (click)="verificar()"
+        [disabled]="!revision() || ocupado()"
+      ></button>
+      <button
+        pButton
+        class="p-button-sm"
+        type="button"
+        label="Publicar"
+        icon="pi pi-upload"
+        (click)="guardar('publicar')"
+        [disabled]="
+          !revision() ||
+          publicado() ||
+          ocupado() ||
+          conflicto() ||
+          !!formulario() ||
+          modo() !== 'borrador'
+        "
+      ></button>
+    }
+    @if (formato() === "pdf" && modo() === "borrador") {
+      <button
+        pButton
+        type="button"
+        class="p-button-sm p-button-outlined"
+        [label]="vinculos() ? 'Volver al material' : 'Vínculos existentes'"
+        (click)="abrirVinculos()"
+        [disabled]="ocupado() || conflicto() || !!formulario()"
+      ></button>
+    }
+  </div>
+</header>
+@if (error()) {
+  <div class="mensaje" role="alert">
+    <span>{{ error() }}</span>
+    @if (!formulario()) {
+      <button
+        pButton
+        type="button"
+        class="p-button-text"
+        label="Recargar"
+        (click)="recargar()"
+      ></button>
+    }
+  </div>
+}
+@if (eligiendoReferencia()) {
+  <div class="mensaje" role="status">
+    Selecciona un literal o zona del documento y pulsa Usar selección.
+    @if (formato() === "r12") {
+      <button
+        pButton
+        type="button"
+        class="p-button-text"
+        [label]="auxiliarTexto() ? 'Ocultar texto auxiliar' : 'Texto auxiliar'"
+        (click)="mostrarAuxiliarTexto()"
+      ></button>
+    }
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      label="Volver al formulario"
+      (click)="cancelarReferencia()"
+    ></button>
+  </div>
+} @else if (seleccion() && modo() === "borrador") {
+  <div class="mensaje" role="status">
+    {{ textoAncla(seleccion()!) }}
+    <button
+      pButton
+      type="button"
+      class="p-button-text"
+      label="Quitar selección"
+      (click)="seleccion.set(null)"
+    ></button>
+  </div>
+}
+@if (vinculos()) {
+  <section class="panel-vinculos" aria-label="Vínculos existentes">
+    <p class="mensaje">
+      Los vínculos al banco se guardan y publican individualmente. No forman
+      parte del borrador de material del documento.
+    </p>
+    <app-librillo-editor [integrado]="true"></app-librillo-editor>
+  </section>
+} @else if (formato()) {
+  <app-estudio-workspace
+    class="librillo-r12-integrado"
+    [documentoIntegrado]="id"
+    [formatoIntegrado]="formato()!"
+    [tituloIntegrado]="titulo()"
+    [previaAdmin]="true"
+    [vistaEditorial]="modo()"
+    [paginasEditorial]="paginas()"
+    (edicionPdfCargada)="edicionCargada($event)"
+    (seleccionPdf)="recibirSeleccion($event)"
+    (seleccionTextual)="recibirSeleccionTextual($event)"
+    (seleccionTextualVacia)="
+      aviso.set('Selecciona un literal del texto antes de usar la referencia.')
+    "
+    (editarItemPdf)="editarItem($event)"
+    (navegacionR12)="volver()"
+  />
+}
+@if (auxiliarTexto() && eligiendoReferencia() && formato() === "r12") {
+  <section class="hoja-textual" aria-label="Hoja del documento">
+    <nav class="hoja-nav" aria-label="Navegación de hojas">
+      <button
+        pButton
+        type="button"
+        label="Anterior"
+        icon="pi pi-chevron-left"
+        (click)="cargarTexto(pagina() - 1)"
+        [disabled]="pagina() <= 1 || cargandoTexto()"
+      ></button>
+      <strong>Hoja {{ pagina() }} de {{ paginas() }}</strong>
+      <button
+        pButton
+        type="button"
+        label="Siguiente"
+        icon="pi pi-chevron-right"
+        (click)="cargarTexto(pagina() + 1)"
+        [disabled]="pagina() >= paginas() || cargandoTexto()"
+      ></button>
+    </nav>
+    @if (texto(); as hoja) {
+      <p class="seleccion-ayuda">
+        Selecciona un literal dentro del texto y usa «Vincular fragmento» (sin
+        selección se vincula el bloque completo).
+      </p>
+      @for (segmento of hoja.segmentos; track segmento.id; let i = $index) {
+        <article class="bloque-textual">
+          <p #fragmento>{{ segmento.texto }}</p>
+          <button
+            pButton
+            type="button"
+            class="p-button-text"
+            label="Vincular fragmento"
+            (pointerdown)="$event.preventDefault()"
+            (click)="seleccionarTexto(segmento, fragmento)"
+            [disabled]="conflicto() || cargandoTexto()"
+          ></button>
+        </article>
+      }
+      @if (desde() || hoja.total > desde() + hoja.segmentos.length) {
+        <div class="hoja-nav">
+          <button
+            pButton
+            type="button"
+            label="Bloques anteriores"
+            (click)="cargarTexto(pagina(), desde() - 100)"
+            [disabled]="!desde() || cargandoTexto()"
+          ></button>
+          <button
+            pButton
+            type="button"
+            label="Más bloques"
+            (click)="cargarTexto(pagina(), desde() + 100)"
+            [disabled]="
+              hoja.total <= desde() + hoja.segmentos.length || cargandoTexto()
+            "
+          ></button>
+        </div>
+      }
+    } @else if (cargandoTexto()) {
+      <p role="status">Cargando hoja…</p>
+    }
+  </section>
+}
+
+<p-dialog
+  header="Material del documento"
+  [modal]="true"
+  [visible]="lista()"
+  (visibleChange)="lista.set($event)"
+  [style]="{ width: 'min(48rem, 94vw)' }"
+  appendTo="body"
+>
+  @if (!material().items.length && !material().marcas.length) {
+    <p>
+      No hay material propio del documento. Selecciona una zona o añade un
+      ejercicio para todo el documento.
+    </p>
+  }
+  <ul class="material-list">
+    @for (item of material().items; track item.id) {
+      <li>
+        <span
+          >{{ etiquetas[item.tipo] }} · {{ tituloItem(item) }}
+          @if (item.pendiente) {
+            <strong class="pendiente"> · Pendiente de anclar</strong>
+          }
+        </span>
+        <button
+          pButton
+          type="button"
+          class="p-button-text"
+          icon="pi pi-pencil"
+          label="Editar"
+          (click)="editarItem({ tipo: item.tipo, id: item.id! })"
+        ></button>
+      </li>
+    }
+    @for (m of material().marcas; track m.id) {
+      <li>
+        <span
+          >{{ m.tipo }} · {{ m.ancla ? textoAncla(m.ancla) : "Sin referencia" }}
+          @if (m.pendiente) {
+            <strong class="pendiente"> · Pendiente de anclar</strong>
+          }
+        </span>
+        <button
+          pButton
+          type="button"
+          class="p-button-text"
+          icon="pi pi-pencil"
+          label="Editar"
+          (click)="editarItem({ tipo: 'marca', id: m.id! })"
+        ></button>
+      </li>
+    }
+  </ul>
+</p-dialog>
+<p-dialog
+  [header]="
+    formulario()
+      ? (formulario()!.id ? 'Editar ' : 'Añadir ') +
+        etiquetas[formulario()!.tipo]
+      : 'Material'
+  "
+  [modal]="true"
+  [visible]="dialogo()"
+  (visibleChange)="cambioDialogo($event)"
+  [style]="{ width: 'min(72rem,96vw)', maxHeight: '94dvh' }"
+  [closable]="!ocupado()"
+  appendTo="body"
+>
+  @if (formulario(); as f) {
+    @if (errorFormulario()) {
+      <p class="error-formulario" role="alert">{{ errorFormulario() }}</p>
+    }
+    <div class="contexto-documento">
+      <i class="pi pi-book" aria-hidden="true"></i>
+      <div>
+        <strong>{{ titulo() }}</strong>
+        <span>{{
+          f.anclas.length
+            ? f.anclas.length + " referencias"
+            : "Material de todo el documento"
+        }}</span>
+      </div>
+    </div>
+    <div class="campos material">
+      <fieldset
+        class="campos contenido-material"
+        [disabled]="ocupado() || conflicto()"
+      >
+        @if (f.tipo === "test" || f.tipo === "cards") {
+          @if (dialogo() && !ocupado() && !conflicto()) {
+            <app-dictado-material [campos]="camposDictado(f)" />
+          }
+          @if (f.tipo === "test") {
+            <app-formulario-pregunta
+              [enunciado]="f.q"
+              [solucion]="f.exp"
+              [respuestas]="f.opciones"
+              [correcta]="f.ok"
+              formato="texto"
+              etiquetaSolucion="Explicación"
+              [minRespuestas]="2"
+              [maxRespuestas]="8"
+              [deshabilitado]="ocupado() || conflicto()"
+            />
+            <label
+              >Trampa (opcional)<textarea
+                pInputTextarea
+                rows="2"
+                [(ngModel)]="f.contenido.trampa"
+              ></textarea>
+            </label>
+          } @else {
+            <app-formulario-flashcard
+              [anverso]="f.f"
+              [reverso]="f.b"
+              formato="texto"
+              [etiquetaAnverso]="'Anverso'"
+              [etiquetaReverso]="'Reverso'"
+              [deshabilitado]="ocupado() || conflicto()"
+            />
+          }
+          <label
+            >Dificultad<select [(ngModel)]="f.dificultad">
+              <option [ngValue]="1">Fácil</option>
+              <option [ngValue]="2">Media</option>
+              <option [ngValue]="3">Difícil</option>
+            </select></label
+          >
+        } @else if (f.tipo === "datos") {
+          <label
+            >Enunciado<textarea
+              pInputTextarea
+              rows="3"
+              [(ngModel)]="f.contenido.q"
+            ></textarea>
+          </label>
+          <label
+            >Valor correcto<textarea
+              pInputTextarea
+              rows="2"
+              [(ngModel)]="f.contenido.v"
+            ></textarea>
+          </label>
+          <label
+            >Grupo<select [(ngModel)]="f.contenido.g">
+              <option value="c">Cifras y plazos</option>
+              <option value="l">Normas y fechas</option>
+            </select></label
+          >
+          <label
+            >Alternativas (una por línea)<textarea
+              pInputTextarea
+              rows="3"
+              [(ngModel)]="f.alternativas"
+            ></textarea>
+          </label>
+        } @else {
+          <label
+            >Tipo de marca<select [(ngModel)]="f.marca">
+              <option value="SUGERIDO">Subrayado sugerido</option>
+              <option value="HUECO">Hueco</option>
+              <option value="TRAMPA">Trampa</option>
+            </select></label
+          >
+          <label>Color<input type="color" [(ngModel)]="f.color" /></label>
+          <label
+            >Dificultad<select [(ngModel)]="f.dificultad">
+              <option [ngValue]="1">Fácil</option>
+              <option [ngValue]="2">Media</option>
+              <option [ngValue]="3">Difícil</option>
+            </select></label
+          >
+        }
+      </fieldset>
+      <aside class="panel-referencias referencias">
+        <h3>Referencias al documento</h3>
+        @if (!f.anclas.length) {
+          <p>
+            Sin referencia: se muestra en la práctica de todo el documento, no
+            en una página concreta.
+          </p>
+        }
+        @if (f.pendiente) {
+          <p class="pendiente">
+            Referencia pendiente. Selecciona una nueva ubicación para reparar
+            este elemento.
+          </p>
+        }
+        @for (a of f.anclas; track $index) {
+          <div class="referencia">
+            <span
+              >{{ textoAncla(a) }}
+              @if (!anclaVigente(a)) {
+                <strong class="pendiente"> · Histórica / pendiente</strong>
+              }</span
+            ><button
+              pButton
+              type="button"
+              class="p-button-text"
+              icon="pi pi-times"
+              aria-label="Quitar referencia"
+              (click)="quitarAncla($index)"
+              [disabled]="ocupado() || conflicto()"
+            ></button>
+          </div>
+        }
+        <button
+          pButton
+          type="button"
+          label="Seleccionar referencia"
+          icon="pi pi-crosshairs"
+          class="p-button-outlined"
+          (click)="elegirReferencia()"
+          [disabled]="ocupado() || conflicto()"
+        ></button>
+      </aside>
+    </div>
+    @if (conflicto()) {
+      <p>
+        Conserva los cambios del formulario antes de recargar. Puedes copiar sus
+        datos:
+      </p>
+      <textarea
+        class="copia"
+        pInputTextarea
+        rows="4"
+        readonly
+        [value]="copiaLocal()"
+      ></textarea>
+    }
+  }
+  <ng-template pTemplate="footer">
+    @if (formulario()?.id) {
+      <button
+        pButton
+        type="button"
+        class="p-button-text p-button-danger"
+        label="Retirar del borrador"
+        (click)="retirar()"
+        [disabled]="ocupado() || conflicto()"
+      ></button>
+    }
+    <button
+      pButton
+      type="button"
+      class="p-button-outlined"
+      label="Cancelar"
+      (click)="cerrarFormulario()"
+      [disabled]="ocupado()"
+    ></button>
+    <button
+      pButton
+      type="button"
+      label="Guardar borrador"
+      icon="pi pi-check"
+      (click)="guardarFormulario()"
+      [disabled]="ocupado() || conflicto()"
+    ></button>
+  </ng-template>
+</p-dialog>

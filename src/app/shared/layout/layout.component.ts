@@ -1,10 +1,26 @@
+import { Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRoute,
+  IsActiveMatchOptions,
+  NavigationEnd,
+  Router,
+  UrlTree,
+} from '@angular/router';
 import { Store } from '@ngrx/store';
 import { ToastrService } from 'ngx-toastr';
 import { MenuItem } from 'primeng/api';
-import { firstValueFrom, Observable } from 'rxjs';
+import { filter, firstValueFrom, map, Observable, startWith } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import {
+  parametrosVistaLibrillo,
+  puedeAbrirTemario,
+  RetornoBiblioteca,
+  retornoDePracticaLibrillo,
+  RUTA_PREVIA_LIBRILLOS,
+} from '../../estudio/previa/previa-librillos';
+import { usuarioIdDeSubject } from '../../cursos/services/hidraulica-interactivo.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -75,6 +91,7 @@ function getHighestSubscriptionTier(
   styleUrl: './layout.component.scss',
 })
 export class LayoutComponent {
+  private readonly location = inject(Location);
   viewportService = inject(ViewportService);
   authService = inject(AuthService);
   appConfigService = inject(AppConfigService);
@@ -84,6 +101,26 @@ export class LayoutComponent {
   toast = inject(ToastrService);
   store = inject(Store);
   aulaInmersiva = inject(AulaInmersivaService);
+
+  readonly rutaPreviaLibrillo = RUTA_PREVIA_LIBRILLOS;
+  readonly opcionesTemarioActivo: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    fragment: 'ignored',
+    matrixParams: 'ignored',
+  };
+  readonly parametrosVistaLibrillo = parametrosVistaLibrillo;
+  readonly retornoLibrillo = environment.librillosMenu
+    ? toSignal(
+        this.router.events.pipe(
+          filter((evento) => evento instanceof NavigationEnd),
+          startWith(null),
+          map(() =>
+            retornoDePracticaLibrillo(this.router.parseUrl(this.router.url)),
+          ),
+        ),
+      )
+    : signal(undefined);
 
   readonly fallbackLogo = FALLBACK_LOGO;
   /** Snapshot del usuario actual para el computed `items` (D11). */
@@ -136,7 +173,53 @@ export class LayoutComponent {
     }
   }
 
+  retornoMenuR12(): { url: UrlTree; state: RetornoBiblioteca } | undefined {
+    if (!document.querySelector('app-estudio-workspace.visor-r12')) return;
+    const actual = this.router.parseUrl(this.router.url);
+    const ruta =
+      actual.root.children['primary']?.segments.map(({ path }) => path) ?? [];
+    const lectorComun = ruta.join('/') === 'app/librillos';
+    const lectorAnterior =
+      ruta.length === 5 &&
+      ruta.slice(0, 4).join('/') === 'app/documentacion/alumno/librillo';
+    if (!lectorComun && !lectorAnterior) return;
+    const id = usuarioIdDeSubject(
+      lectorComun ? actual.queryParamMap.get('doc') : ruta[4],
+    );
+    const historial = this.location.getState() as RetornoBiblioteca | null;
+    const guardado = historial?.misDocumentos;
+    const candidato =
+      typeof guardado?.url === 'string'
+        ? this.router.parseUrl(guardado.url)
+        : null;
+    const rutaGuardada = candidato?.root.children['primary']?.segments
+      .map(({ path }) => path)
+      .join('/');
+    const url =
+      rutaGuardada === 'app/librillos'
+        ? candidato!
+        : this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
+            queryParams: {
+              vista: 'documentos',
+              tema: actual.queryParamMap.get('tema'),
+            },
+          });
+    return {
+      url,
+      state: {
+        misDocumentos: guardado,
+        enfocarDocumentoBiblioteca: id ?? undefined,
+      },
+    };
+  }
+
   handleMenuItemClick(event: Event, item: MenuItem): void {
+    if (item.routerLink === RUTA_PREVIA_LIBRILLOS) {
+      // RouterLink ya navega y ejecuta la guarda de salida.
+      this.isMenuVisible = false;
+      event.stopPropagation();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
 
@@ -188,8 +271,12 @@ export class LayoutComponent {
       });
   }
 
-  public navigateToPath(path: string) {
-    this.router.navigate([path]);
+  public navigateToPath(path: string, queryParams?: MenuItem['queryParams']) {
+    const retorno =
+      path === RUTA_PREVIA_LIBRILLOS ? this.retornoMenuR12() : undefined;
+    if (retorno)
+      void this.router.navigateByUrl(retorno.url, { state: retorno.state });
+    else void this.router.navigate([path], { queryParams });
     this.isMenuVisible = false;
   }
 
@@ -468,12 +555,20 @@ export class LayoutComponent {
 
     if (hasValidSubscription) {
       menu.push(
-        {
-          label: 'Documentos',
-          icon: 'pi pi-file',
-          routerLink: '/app/documentacion/alumno',
-          modulo: ModuloApp.DOCUMENTACION,
-        },
+        puedeAbrirTemario(user, this.appConfigService.estadoModulos())
+          ? {
+              label: 'Temario',
+              icon: 'pi pi-book',
+              routerLink: RUTA_PREVIA_LIBRILLOS,
+              queryParams: { vista: 'documentos' },
+              modulo: ModuloApp.LIBRILLOS,
+            }
+          : {
+              label: 'Documentos',
+              icon: 'pi pi-file',
+              routerLink: '/app/documentacion/alumno',
+              modulo: ModuloApp.DOCUMENTACION,
+            },
         {
           label: 'Test',
           modulo: ModuloApp.TEST,

@@ -250,6 +250,20 @@
         </div>
       </div>
       <div class="flex justify-content-end gap-2">
+        @if (documentoEditando; as documento) {
+          @if (puedeEditarLibrillo(documento)) {
+            <a
+              pButton
+              class="p-button-text"
+              [routerLink]="[
+                '/app/documentacion/librillo/editor',
+                documento.id,
+              ]"
+            >
+              <span>Editar Librillo</span>
+            </a>
+          }
+        }
         <p-button
           label="Cancelar"
           styleClass="p-button-outlined"
@@ -451,6 +465,22 @@
               confirmarDespublicacion(document)
             "
           ></p-button>
+          @if (
+            expectedRole == "ADMIN" &&
+            mode === "overview" &&
+            puedeEditarLibrillo(document)
+          ) {
+            <a
+              pButton
+              class="p-button-outlined"
+              [routerLink]="['/app/documentacion/librillo/editor', document.id]"
+              [attr.aria-label]="'Editar Librillo de ' + document.identificador"
+              pTooltip="Editar Librillo"
+              (click)="$event.stopPropagation()"
+            >
+              <i class="pi pi-book" aria-hidden="true"></i>
+            </a>
+          }
           <p-button
             *ngIf="expectedRole == 'ADMIN' && mode === 'overview'"
             icon="pi pi-pencil"

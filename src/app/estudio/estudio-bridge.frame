@@ -1,13 +1,17 @@
 // Se serializa para ejecutarse dentro del iframe opaco. Todas sus dependencias son locales.
 function iniciarPuenteEstudio(config) {
   let seq = 0;
+  const host = parent;
   const drafts = config.drafts;
   const writes = new Set();
   const requests = new Map();
+  const interactivoR12 = config.edition === 'R12' && !config.preview;
+  const esGlobal = key => key === 'r12:tf-librillo:exam' || key === 'r12:tf-librillo:soc';
+  let listenerVoz, ultimoResumen;
   let actions;
   const send = (message) =>
-    parent.postMessage(
-      { instance: config.instance, ...message },
+    host?.postMessage(
+      { instance: config.instance, ...(config.versionMotor ? {versionMotor: config.versionMotor} : {}), ...message },
       config.origin,
     );
   const colores = Object.keys(config.apariencia.colores);
@@ -24,7 +28,19 @@ function iniciarPuenteEstudio(config) {
       return;
     for (const token of colores)
       estiloTema.setProperty(token, apariencia.colores[token]);
-    document.documentElement.dataset.campusTheme = apariencia.tema;
+    const raiz = document.documentElement.dataset;
+    if (config.edition === 'R12') {
+      const asignar = (key, value) => { if (raiz[key] !== value) raiz[key] = value; };
+      asignar('campusPreference', ['light', 'dark', 'system'].includes(apariencia.preferencia) ? apariencia.preferencia : 'system');
+      const original = ['#bb292a', '#bc2626', ...(apariencia.tema === 'dark' ? ['#e2504b'] : [])];
+      asignar('campusR12Marca', original.includes(apariencia.colores['--primary-color']?.toLowerCase()) ? 'original' : 'personalizada');
+      // Las superficies nocturnas propias de Raúl prevalecen sobre los
+      // defaults genéricos del campus. Los valores white-label explícitos no.
+      const personalizado = (token, fallback) => apariencia.tema === 'dark' && apariencia.colores[token]?.toLowerCase() !== fallback;
+      asignar('campusR12Fondo', personalizado('--campus-fondo', '#151e2b') ? 'personalizado' : 'original');
+      asignar('campusR12Superficie', personalizado('--campus-superficie', '#202b3b') ? 'personalizada' : 'original');
+    }
+    if (raiz.campusTheme !== apariencia.tema) raiz.campusTheme = apariencia.tema;
   }
   aplicarApariencia(config.apariencia);
   function call(type, args) {
@@ -38,7 +54,7 @@ function iniciarPuenteEstudio(config) {
           }),
         );
       };
-      const timer = setTimeout(timedOut, 20000);
+      const timer = setTimeout(timedOut, type === 'capability' ? 60000 : 20000);
       requests.set(id, ({ status, result }) => {
         clearTimeout(timer);
         if (status >= 200 && status < 300) resolve(result);
@@ -62,11 +78,26 @@ function iniciarPuenteEstudio(config) {
     );
     return done;
   }
+  async function adoptarBorradoR12(borrado) {
+    await Promise.all([...writes]);
+    const anterior = drafts.reinicio ?? null;
+    const contenido = drafts['r12:contenido'];
+    const marca = { borrado, pendiente: false };
+    await seguirEscritura(call('draft-reset', { anterior, ...marca, estado: 'null' }));
+    for (const key of Object.keys(drafts)) if (!esGlobal(key)) delete drafts[key];
+    ultimoResumen = undefined;
+    drafts.reinicio = JSON.stringify(marca);
+    if (contenido !== undefined) {
+      drafts['r12:contenido'] = contenido;
+      await seguirEscritura(call('draft', { key: 'r12:contenido', value: contenido, reinicio: drafts.reinicio }));
+    }
+  }
   addEventListener("message", (event) => {
     if (
-      event.source !== parent ||
+      event.source !== host ||
       event.origin !== config.origin ||
-      event.data?.instance !== config.instance
+      event.data?.instance !== config.instance ||
+      (config.versionMotor && event.data?.versionMotor !== config.versionMotor)
     )
       return;
     const message = event.data;
@@ -78,15 +109,27 @@ function iniciarPuenteEstudio(config) {
       aplicarApariencia(message.apariencia);
     } else if (message.type === "retry") {
       actions?.retry();
+    } else if (message.type === 'voz' && interactivoR12) {
+      listenerVoz?.(message);
     } else if (message.type === "flush") {
-      actions?.flush();
-      void Promise.allSettled([...writes]).then(() =>
-        send({ type: "flushed" }),
-      );
+      void (async () => {
+        try { await actions?.flush(); } catch {}
+        while (writes.size) await Promise.allSettled([...writes]);
+        send({ type: "flushed" });
+      })();
     }
   });
   send({ type: "appearance-ready" });
   return {
+    navegacionR12: accion => {
+      if (config.edition === 'R12' && accion === 'volver') send({type:'r12-navegacion',accion});
+    },
+    navegacionExtraR12: accion => {
+      if (config.edition === 'R12' && config.versionMotor === 2 && config.accionesExtra?.includes(accion)) send({type:'r12-extra',accion});
+    },
+    aparienciaR12: preferencia => {
+      if (config.edition === 'R12' && ['light','dark','system'].includes(preferencia)) send({type:'r12-apariencia',preferencia});
+    },
     request: (args) => call("api", args),
     read: (key) => {
       try {
@@ -95,13 +138,72 @@ function iniciarPuenteEstudio(config) {
         return null;
       }
     },
+    readRaw: (key) => drafts['r12:' + key] ?? null,
+    rawKeys: () => Object.keys(drafts).filter(k => k.startsWith('r12:') && !esGlobal(k) && k !== 'r12:resumen').map(k => k.slice(4)),
+    writeRaw: (key, value, pendienteR12) => {
+      key = 'r12:' + key;
+      if (esGlobal(key) && interactivoR12) {
+        if (value === null) return Promise.resolve();
+        const at = v => { try { return JSON.parse(v)?.at ?? -1; } catch { return -1; } };
+        if (at(drafts[key]) > at(value)) return Promise.resolve();
+        drafts[key] = value;
+        return seguirEscritura(call('global-r12', {key:key.slice(4),value}).then(guardado => {
+          if (typeof guardado === 'string' && at(guardado) >= at(drafts[key])) drafts[key] = guardado;
+        }));
+      }
+      if (value === null) delete drafts[key]; else drafts[key] = value;
+      if (pendienteR12 !== undefined) drafts['r12:pendiente'] = pendienteR12;
+      return seguirEscritura(call('draft', { key, value, reinicio: drafts.reinicio ?? null, pendienteR12 }));
+    },
+    resumenR12: resumen => {
+      if (!interactivoR12) return Promise.resolve();
+      const serial = JSON.stringify(resumen);
+      if (serial === ultimoResumen) return Promise.resolve();
+      ultimoResumen = serial;
+      return seguirEscritura(call('resumen-r12', {resumen, reinicio:drafts.reinicio ?? null}).catch(e => {
+        if (ultimoResumen === serial) ultimoResumen = undefined;
+        throw e;
+      }));
+    },
+    capacidadR12: args => (interactivoR12 || (config.formato === 'pdf' && (args?.op === 'pdf-pagina' || (config.editorialPdf === 'borrador' && ['pdf-seleccion','pdf-editar-item'].includes(args?.op))))) ? call('capability', args) : Promise.reject(new Error('unavailable')),
+    vozR12: callback => { if (interactivoR12) listenerVoz = callback; },
+    resetR12: async (borrado) => {
+      await Promise.all([...writes]);
+      const resultado = await call('api', { op: 'borrar', borrado });
+      if (!Number.isSafeInteger(resultado?.borrado) || resultado.borrado <= borrado)
+        throw new Error('El perfil no confirmó el borrado');
+      await adoptarBorradoR12(resultado.borrado);
+      return resultado;
+    },
+    adoptR12: adoptarBorradoR12,
     write: (key, value) => {
       const serialized = value === null ? null : JSON.stringify(value);
       if (serialized === null) delete drafts[key];
       else drafts[key] = serialized;
       return seguirEscritura(
-        call("draft", { key, value: serialized }),
+        call("draft", { key, value: serialized, reinicio: drafts.reinicio ?? null }),
       );
+    },
+    reiniciarLibrillo: ({ borrado, pendiente }, estado) => {
+      const anterior = drafts.reinicio ?? null;
+      const args = { anterior, borrado, pendiente };
+      if (estado !== undefined) {
+        args.estado = JSON.stringify(estado);
+        for (const key of Object.keys(drafts)) if (!esGlobal(key)) delete drafts[key];
+        ultimoResumen = undefined;
+        drafts.estado = args.estado;
+      }
+      drafts.reinicio = JSON.stringify({ borrado, pendiente });
+      let done;
+      const guardar = () => {
+        if (!done) {
+          done = seguirEscritura(call("draft-reset", args));
+          void done.catch(() => { done = undefined; });
+        }
+        return done;
+      };
+      guardar();
+      return guardar;
     },
     status: (estado, canal = "progreso") =>
       send({ type: "status", estado, canal }),
@@ -112,5 +214,9 @@ function iniciarPuenteEstudio(config) {
       Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
         n.toString(16).padStart(2, "0"),
       ).join(""),
+    edition: config.edition,
+    versionMotor: config.versionMotor ?? 1,
+    editorialPdf: config.editorialPdf ?? null,
+    capacidades: config.capacidades ?? null,
   };
 }

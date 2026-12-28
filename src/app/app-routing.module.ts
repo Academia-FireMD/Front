@@ -1,8 +1,13 @@
 import { alumnoNavigationGuard } from './guards/alumno-navigation.guard';
 import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { CanDeactivateFn, RouterModule, Routes } from '@angular/router';
 import { roleGuard } from './guards/auth/role.guard';
 import type { EstudioWorkspaceComponent } from './estudio/estudio-workspace.component';
+import type { PreviaLibrillosComponent } from './estudio/previa/previa-librillos.component';
+import {
+  previaAdminResolver,
+  previaLibrillosGuard,
+} from './estudio/previa/previa-librillos.guard';
 import { campusSessionGuard } from './guards/campus-session.guard';
 import { moduloGuard } from './guards/modulo.guard';
 import { SubscriptionGuard } from './guards/subscription.guard';
@@ -12,6 +17,46 @@ import { PublicAppearanceLayoutComponent } from './shared/components/appearance-
 import { LayoutComponent } from './shared/layout/layout.component';
 import { ModuloApp } from './shared/models/modulo-app.enum';
 import { SuscripcionTipo } from './shared/models/subscription.model';
+import { environment } from '../environments/environment';
+
+const guardarSalidaTemario: CanDeactivateFn<PreviaLibrillosComponent> = (
+  visor,
+  _ruta,
+  _actual,
+  siguiente,
+) => visor.guardarAntesDeSalir(siguiente.url);
+
+const librillosRoutes: Routes = environment.librillosMenu
+  ? [
+      {
+        path: 'librillos',
+        canActivate: [
+          roleGuard,
+          moduloGuard,
+          SubscriptionGuard,
+          previaLibrillosGuard,
+        ],
+        canDeactivate: [guardarSalidaTemario],
+        resolve: { previaAdmin: previaAdminResolver },
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        data: {
+          expectedRole: 'ALUMNO',
+          modulo: ModuloApp.LIBRILLOS,
+          requiereFlag: true,
+          allowedSubscriptions: [
+            SuscripcionTipo.BASIC,
+            SuscripcionTipo.ADVANCED,
+            SuscripcionTipo.PREMIUM,
+          ],
+        },
+        title: 'Temario',
+        loadComponent: () =>
+          import('./estudio/previa/previa-librillos.component').then(
+            (m) => m.PreviaLibrillosComponent,
+          ),
+      },
+    ]
+  : [];
 
 export const routes: Routes = [
   {
@@ -33,6 +78,7 @@ export const routes: Routes = [
     component: LayoutComponent,
     canActivateChild: [campusSessionGuard],
     children: [
+      ...librillosRoutes,
       {
         path: 'profile',
         component: ProfileComponent,
@@ -87,6 +133,7 @@ export const routes: Routes = [
           modulo: ModuloApp.PSICOTECNICOS,
           requiereFlag: true,
           cualquierSuscripcionVigente: true,
+          recurso: 'psico',
         },
         title: 'Psicotécnicos',
         loadComponent: () =>

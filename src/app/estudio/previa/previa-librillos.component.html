@@ -1,0 +1,565 @@
+@let vista = seleccion();
+@let tema = vista.tema;
+@let muestraPractica =
+  practicaDisponible() || (previaAdmin() && lectorPdfActivo());
+
+<header
+  class="cabecera"
+  [class.cabecera-estudio]="!esBiblioteca() && lectorPdfActivo()"
+  [class.cabecera-r12]="!esBiblioteca() && lectorMotorActivo()"
+  [class.cabecera-motor-sin-controles]="
+    !esBiblioteca() && logoMotorDisponible() && !previaAdmin()
+  "
+  aria-labelledby="titulo-temario"
+>
+  @if (!esBiblioteca() && !logoMotorDisponible()) {
+    <button
+      type="button"
+      class="campus-logo-salida"
+      aria-label="Técnika Fire — Volver al campus"
+      title="Volver al campus"
+      (click)="salirAlCampus()"
+    >
+      <img src="/white_logo.png" alt="" />
+    </button>
+  }
+  <h1
+    #tituloTemario
+    id="titulo-temario"
+    class="titulo-temario"
+    [class.sr-only]="!esBiblioteca() && lectorMotorActivo()"
+    tabindex="-1"
+  >
+    @if (esBiblioteca()) {
+      <i class="pi pi-book" aria-hidden="true"></i>
+      Mis documentos
+    } @else {
+      {{ tituloLectura() }}
+    }
+  </h1>
+  @if (lectorPdfActivo() && plantillaNavegacion(); as navegacion) {
+    <div class="navegacion-cabecera-pdf">
+      <ng-container [ngTemplateOutlet]="navegacion" />
+    </div>
+  }
+  @if (!esBiblioteca() && puedeEditarReferencias()) {
+    <a
+      pButton
+      class="p-button-outlined accion-edicion accion-edicion-cabecera"
+      [routerLink]="['/app/documentacion/librillo/editor', vista.documento?.id]"
+      [queryParams]="parametrosRetornoAdmin()"
+      aria-label="Editar Librillo"
+    >
+      <i class="pi pi-pencil" aria-hidden="true"></i
+      ><span>Editar Librillo</span>
+    </a>
+  }
+  @if (!esBiblioteca() && lectorPdfActivo()) {
+    <div
+      class="controles-paneles-pdf"
+      role="group"
+      aria-label="Paneles de estudio"
+    >
+      @if (muestraPractica) {
+        <button
+          type="button"
+          [attr.aria-pressed]="panelIzquierdo()"
+          aria-label="Panel de práctica"
+          (click)="panelIzquierdo.set(!panelIzquierdo())"
+        >
+          <i class="pi pi-list" aria-hidden="true"></i>
+        </button>
+      }
+      <button
+        type="button"
+        [attr.aria-pressed]="panelDerecho()"
+        aria-label="Panel de tarjetas y notas"
+        (click)="panelDerecho.set(!panelDerecho())"
+      >
+        <i class="pi pi-book" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+  @if (!esBiblioteca() && previaAdmin()) {
+    <span class="indicador-previa-admin">Vista previa administrativa</span>
+  }
+</header>
+
+@if (esBiblioteca()) {
+  <section class="biblioteca-documentos" aria-labelledby="titulo-temario">
+    @if (estado() === "sesion") {
+      <p class="aviso" role="alert">
+        Tu sesión ha cambiado. Vuelve a abrir Mis documentos desde tu cuenta.
+      </p>
+    } @else if (arbolCargando()) {
+      <p class="aviso" role="status">Cargando tus documentos…</p>
+    } @else if (!arbolDisponible()) {
+      <div class="aviso aviso-con-accion">
+        <p role="alert">No se pudieron cargar tus documentos.</p>
+        <button
+          pButton
+          type="button"
+          class="p-button-outlined p-button-sm"
+          (click)="recargar('arbol')"
+        >
+          Reintentar documentos
+        </button>
+      </div>
+    } @else if (!biblioteca().size) {
+      <p class="aviso" role="status">
+        Todavía no hay documentos publicados para tu cuenta.
+      </p>
+    } @else {
+      <div class="busqueda-biblioteca">
+        <input
+          pInputText
+          #buscar
+          type="search"
+          aria-label="Buscar documentos"
+          aria-controls="biblioteca-resultados"
+          placeholder="Buscar documentos"
+          [value]="busquedaBiblioteca()"
+          (input)="buscarEnBiblioteca(buscar.value)"
+        />
+      </div>
+      <div
+        #resultadosBiblioteca
+        id="biblioteca-resultados"
+        class="biblioteca-resultados"
+      >
+        @if (
+          !busquedaBiblioteca().trim() &&
+          !oposicionSeleccionada() &&
+          gruposOposicion()[0]?.id
+        ) {
+          <div class="portada-catalogo">
+            <p>Librillo de estudio</p>
+            <h2>Elige tu temario</h2>
+            <span
+              >Cada documento reúne su texto, preguntas y tarjetas. Tu progreso
+              se guarda por documento.</span
+            >
+          </div>
+          <div class="oposiciones-catalogo" aria-label="Elige tu oposición">
+            @for (grupo of gruposOposicion(); track grupo.id) {
+              <button
+                type="button"
+                class="oposicion-tarjeta"
+                (click)="elegirOposicion(grupo.id)"
+              >
+                <app-oposicion-identidad
+                  class="portada"
+                  [oposiciones]="[grupo.id]"
+                >
+                  <strong>{{ grupo.nombre }}</strong>
+                  <div class="pie-tarjeta">
+                    <span
+                      >{{ grupo.temas }}
+                      {{ grupo.temas === 1 ? "tema" : "temas" }} ·
+                      {{ grupo.documentos }}
+                      {{
+                        grupo.documentos === 1 ? "documento" : "documentos"
+                      }}</span
+                    ><b
+                      >Entrar
+                      <i class="pi pi-arrow-right" aria-hidden="true"></i
+                    ></b>
+                  </div>
+                </app-oposicion-identidad>
+              </button>
+            }
+          </div>
+        }
+        @if (oposicionSeleccionada() && !busquedaBiblioteca().trim()) {
+          <button
+            type="button"
+            class="volver-oposiciones"
+            (click)="elegirOposicion('')"
+          >
+            ← Mis oposiciones
+          </button>
+          @for (grupo of gruposVisibles(); track grupo.id) {
+            <h2 class="titulo-oposicion">{{ grupo.nombre }}</h2>
+          }
+        }
+        @for (grupo of gruposVisibles(); track grupo.id) {
+          <div>
+            @for (modulo of grupo.modulos; track modulo.id) {
+              @let claveModulo = "modulo-" + modulo.id;
+              @let moduloAbierto = ramaAbierta(claveModulo);
+              <section class="modulo-biblioteca">
+                <h2 class="cabecera-rama">
+                  <button
+                    type="button"
+                    class="rama-biblioteca"
+                    [attr.aria-label]="modulo.nombre"
+                    [attr.aria-describedby]="'total-' + claveModulo"
+                    [attr.aria-expanded]="moduloAbierto"
+                    [attr.aria-controls]="'biblioteca-' + claveModulo"
+                    (click)="alternarRama(claveModulo)"
+                  >
+                    <i
+                      class="pi"
+                      [class.pi-folder-open]="moduloAbierto"
+                      [class.pi-folder]="!moduloAbierto"
+                      aria-hidden="true"
+                    ></i>
+                    <span>{{ modulo.nombre }}</span>
+                    <small [id]="'total-' + claveModulo">
+                      {{ modulo.temas.length }}
+                      {{ modulo.temas.length === 1 ? "tema" : "temas" }}
+                      ·
+                      {{ modulo.cantidad }}
+                      {{ modulo.cantidad === 1 ? "documento" : "documentos" }}
+                    </small>
+                    <i
+                      class="pi"
+                      [class.pi-chevron-down]="moduloAbierto"
+                      [class.pi-chevron-right]="!moduloAbierto"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                </h2>
+                <div
+                  class="temas-biblioteca"
+                  [id]="'biblioteca-' + claveModulo"
+                  [hidden]="!moduloAbierto"
+                >
+                  @if (moduloAbierto) {
+                    @for (tema of modulo.temas; track tema.id) {
+                      @let claveTema = "tema-" + modulo.id + "-" + tema.id;
+                      @let temaAbierto = ramaAbierta(claveTema);
+                      <section>
+                        <h3 class="cabecera-rama">
+                          <button
+                            type="button"
+                            class="rama-biblioteca rama-tema"
+                            [id]="'rama-' + claveTema"
+                            [attr.aria-label]="tema.titulo"
+                            [attr.aria-describedby]="'total-' + claveTema"
+                            [attr.aria-expanded]="temaAbierto"
+                            [attr.aria-controls]="'biblioteca-' + claveTema"
+                            (click)="alternarRama(claveTema)"
+                          >
+                            <i
+                              class="pi"
+                              [class.pi-folder-open]="temaAbierto"
+                              [class.pi-folder]="!temaAbierto"
+                              aria-hidden="true"
+                            ></i>
+                            <span>{{ tema.titulo }}</span>
+                            <small [id]="'total-' + claveTema"
+                              >{{ tema.documentos.length }}
+                              {{
+                                tema.documentos.length === 1
+                                  ? "documento"
+                                  : "documentos"
+                              }}</small
+                            >
+                            <i
+                              class="pi"
+                              [class.pi-chevron-down]="temaAbierto"
+                              [class.pi-chevron-right]="!temaAbierto"
+                              aria-hidden="true"
+                            ></i>
+                          </button>
+                        </h3>
+                        <div
+                          class="documentos-biblioteca"
+                          [id]="'biblioteca-' + claveTema"
+                          [hidden]="!temaAbierto"
+                        >
+                          @if (temaAbierto) {
+                            <app-documentos-del-tema
+                              [documentos]="tema.documentos"
+                              [temaId]="tema.id"
+                              [biblioteca]="biblioteca()"
+                              [resumenesR12]="resumenesR12()"
+                              [conteos]="conteos()"
+                              [modoTemario]="true"
+                              [librillosActivos]="librillosActivos()"
+                              (abrirLibrillo)="abrirDocumento($event)"
+                            />
+                          }
+                        </div>
+                      </section>
+                    }
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        } @empty {
+          @if (busquedaBiblioteca().trim()) {
+            <p class="aviso" role="status">
+              No hay documentos que coincidan con la búsqueda.
+            </p>
+          }
+        }
+      </div>
+    }
+  </section>
+} @else {
+  @for (fuente of fallos(); track fuente) {
+    <div class="aviso aviso-con-accion">
+      <p role="alert">
+        {{
+          fuente === "arbol"
+            ? "No se pudieron cargar los documentos del temario."
+            : "No se pudo cargar el banco de temas para practicar."
+        }}
+      </p>
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined p-button-sm"
+        (click)="recargar(fuente)"
+      >
+        {{
+          fuente === "arbol"
+            ? "Reintentar documentos"
+            : "Reintentar banco de temas"
+        }}
+      </button>
+    </div>
+  }
+
+  @if (salidaPendiente()) {
+    <div class="aviso aviso-con-accion">
+      <p role="alert">
+        No se pudieron guardar los cambios. Reintenta antes de salir del PDF.
+      </p>
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined p-button-sm"
+        (click)="reintentarSalida()"
+      >
+        Reintentar guardado
+      </button>
+    </div>
+  }
+
+  @if (estado() === "sesion") {
+    <p class="aviso" role="alert">
+      Tu sesión ha cambiado. Vuelve a abrir el Temario desde tu cuenta.
+    </p>
+  } @else if (estado() === "cargando") {
+    <p class="aviso" role="status">Cargando tu temario…</p>
+  } @else if (estado() === "disponible" && !tema) {
+    @if (arbolCargando() && vista.temaInaccesible) {
+      <p class="aviso" role="status">Cargando documentos…</p>
+    } @else if (vista.temaInaccesible) {
+      <p class="aviso" role="alert">
+        Este tema o documento no está disponible en tu temario.
+      </p>
+    }
+  }
+
+  <section class="panel-lectura" aria-labelledby="titulo-temario">
+    @if (tema) {
+      @for (recurso of recursosMontados(); track recurso) {
+        @if (lectorMotorActivo() && vista.documento; as documentoR12) {
+          <app-estudio-workspace
+            class="librillo-r12-integrado"
+            [documentoIntegrado]="documentoR12.id"
+            [previaAdmin]="previaAdmin()"
+            [tituloIntegrado]="tituloLectura()"
+            [formatoIntegrado]="lectorPdfMotorActivo() ? 'pdf' : 'r12'"
+            [accionesExtra]="accionesMotor()"
+            (accionDocumentoR12)="navegarAccionMotor($event)"
+            (pdfClasico)="usarVisorClasico()"
+            (navegacionR12)="salirAlCampus()"
+          />
+        } @else {
+          @if (!practicaDisponible() && parametrosPractica(); as parametros) {
+            <div class="practica" aria-label="Práctica del tema en el campus">
+              @if (testActivo()) {
+                <a
+                  pButton
+                  class="p-button-sm p-button-outlined"
+                  routerLink="/app/test/alumno/realizar-test"
+                  [queryParams]="parametros"
+                >
+                  <i class="pi pi-list" aria-hidden="true"></i>
+                  <span>Hacer test</span>
+                </a>
+              }
+              @if (flashcardsActivas()) {
+                <a
+                  pButton
+                  class="p-button-sm"
+                  routerLink="/app/test/alumno/realizar-flash-cards-test"
+                  [queryParams]="parametros"
+                >
+                  <i class="pi pi-clone" aria-hidden="true"></i>
+                  <span>Repasar flashcards</span>
+                </a>
+              }
+            </div>
+          }
+          @if (panelPractica()?.regreso(); as regreso) {
+            <div class="regreso-practica">
+              <button
+                #botonRegreso
+                pButton
+                type="button"
+                class="p-button-outlined p-button-sm"
+                (click)="volverAPractica()"
+              >
+                <i class="pi pi-arrow-left" aria-hidden="true"></i>
+                {{ regreso }}
+              </button>
+              @if (errorReferencia()) {
+                <span role="alert">No se pudo abrir el fragmento.</span>
+              }
+            </div>
+          }
+
+          <div
+            class="contenido-librillo"
+            [class.lector-comun]="lectorPdfActivo()"
+            [class.con-pdf-y-practica]="muestraPractica && lectorPdfActivo()"
+            [class.panel-izquierdo-oculto]="!panelIzquierdo()"
+            [class.con-practica]="muestraPractica"
+            [class.pestana-practica]="pestana() === 'practica'"
+            [class.pestana-anotaciones]="pestana() === 'anotaciones'"
+          >
+            <div id="librillo-lectura" class="lectura-librillo">
+              @if (arbolCargando()) {
+                <p class="aviso" role="status">Cargando documentos…</p>
+              } @else if (vista.documentoInaccesible && arbolDisponible()) {
+                <p class="aviso" role="alert">
+                  Este documento no está disponible en el tema seleccionado.
+                </p>
+              } @else if (vista.documento) {
+                @for (documento of [vista.documento]; track documento.id) {
+                  @if (
+                    !previaAdmin() &&
+                    !documento.isDownloadable &&
+                    !(
+                      librillosActivos() &&
+                      documento.librillo?.edicion === "R12"
+                    )
+                  ) {
+                    <p class="aviso">
+                      Tu suscripción permite consultar el tema. Este documento
+                      está bloqueado.
+                    </p>
+                  } @else if (lectorPdfActivo()) {
+                    <app-previa-librillos-pdf
+                      [documento]="documento"
+                      [vistaLibrillo]="true"
+                      [panelTarjetas]="plantillaTarjetas()"
+                      [navegacionEnCabecera]="true"
+                      (navegacionDisponible)="plantillaNavegacion.set($event)"
+                      [panelDerecho]="panelDerecho()"
+                      (abrirPanelDerecho)="panelDerecho.set(true)"
+                      [previaAdmin]="previaAdmin()"
+                      [attr.data-practica-disponible]="
+                        muestraPractica ? true : null
+                      "
+                    />
+                  } @else if (documento.isDownloadable) {
+                    <div class="aviso">
+                      <p>
+                        {{ documento.identificador }} está disponible para
+                        descargar.
+                      </p>
+                    </div>
+                  } @else {
+                    <p class="aviso">
+                      Este documento está disponible en su edición interactiva.
+                    </p>
+                  }
+                }
+              } @else if (arbolDisponible()) {
+                <p class="aviso" role="status">
+                  Este tema todavía no tiene un PDF disponible.
+                </p>
+              }
+            </div>
+            @if (muestraPractica) {
+              <app-librillo-practica
+                id="librillo-practica"
+                [temaId]="tema.id"
+                [vistaLibrillo]="lectorPdfActivo()"
+                [tarjetasEnPdf]="lectorPdfActivo()"
+                (tarjetasDisponibles)="plantillaTarjetas.set($event)"
+                [previaAdmin]="previaAdmin()"
+                [temas]="temasDePractica()"
+                [documentoId]="
+                  vista.documento?.isDownloadable
+                    ? vista.documento?.id
+                    : undefined
+                "
+                [pdf]="contextoPractica()"
+                [testActivo]="previaAdmin() || testActivo()"
+                [flashcardsActivas]="previaAdmin() || flashcardsActivas()"
+                (verEnTexto)="verEnTexto($event)"
+                (enfocarLectura)="enfocarLectura()"
+              />
+            }
+          </div>
+          @if (lectorPdfActivo()) {
+            <nav
+              class="pestanas-librillo navegacion-movil"
+              aria-label="Vista del Temario"
+            >
+              @if (muestraPractica) {
+                <button
+                  type="button"
+                  class="pestana-movil pestana-test"
+                  aria-label="Práctica"
+                  [attr.aria-pressed]="pestana() === 'practica'"
+                  aria-controls="librillo-practica"
+                  (click)="pestana.set('practica')"
+                >
+                  Test y datos
+                  @if (
+                    plantillaTarjetas() &&
+                      panelPractica()?.cantidadPanel("test");
+                    as cantidad
+                  ) {
+                    <small>{{ cantidad }}</small>
+                  }
+                </button>
+              }
+              <button
+                #tabLectura
+                type="button"
+                class="pestana-movil"
+                aria-label="Lectura"
+                [attr.aria-pressed]="pestana() === 'lectura'"
+                aria-controls="librillo-lectura"
+                (click)="pestana.set('lectura')"
+              >
+                Texto
+              </button>
+              <button
+                type="button"
+                aria-label="Anotaciones"
+                [attr.aria-pressed]="pestana() === 'anotaciones'"
+                aria-controls="librillo-lectura"
+                (click)="
+                  pestana.set(
+                    pestana() === 'anotaciones' ? 'lectura' : 'anotaciones'
+                  )
+                "
+              >
+                {{ muestraPractica ? "Tarjetas y notas" : "Anotaciones" }}
+                @if (
+                  plantillaTarjetas() &&
+                    panelPractica()?.cantidadPanel("flashcards");
+                  as cantidad
+                ) {
+                  <small>{{ cantidad }}</small>
+                }
+              </button>
+            </nav>
+          }
+        }
+      }
+    }
+  </section>
+}

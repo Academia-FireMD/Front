@@ -1,0 +1,844 @@
+<section
+  class="practica-librillo"
+  [class.vista-librillo]="vistaLibrillo()"
+  aria-labelledby="titulo-practica-librillo"
+>
+  <h2 id="titulo-practica-librillo" [class.sr-only]="vistaLibrillo()">
+    Práctica
+  </h2>
+  @if (vistaLibrillo()) {
+    <p class="panel-etiqueta">Ponte a prueba</p>
+    <details class="bloque-estudio" open>
+      <summary>
+        <strong>Test</strong>
+        @if (previaAdmin()) {
+          @if (muestraAdmin()?.preguntas; as banco) {
+            <small>{{ banco.pagination.count }}</small>
+          }
+        } @else if (resumen()) {
+          <small>{{ cantidadPanel("test") }}</small>
+        }
+      </summary>
+      @if (previaAdmin()) {
+        <p class="alcance-estudio">
+          {{ muestraAdmin()?.preguntasPagina ? "De esta página" : "Del tema" }}
+          · Vista previa
+        </p>
+        @if (muestraAdmin()?.pregunta; as pregunta) {
+          <article
+            class="ficha-estudio"
+            [attr.data-dificultad]="pregunta.dificultad"
+          >
+            <p class="dificultad-estudio">
+              {{ dificultadEstudio(pregunta.dificultad) }}
+            </p>
+            <strong [innerHTML]="pregunta.descripcion"></strong>
+            <ol class="opciones-previa">
+              @for (respuesta of pregunta.respuestas; track $index) {
+                <li [innerHTML]="respuesta"></li>
+              }
+            </ol>
+          </article>
+        } @else if (muestraAdmin()?.preguntas) {
+          <p>No hay preguntas disponibles en este tema.</p>
+        } @else {
+          <p role="status">Banco académico no disponible.</p>
+        }
+      } @else if (testActivo()) {
+        <p class="alcance-estudio">
+          {{
+            alcancePanel("test") === "pagina" ? "De esta página" : "Del tema"
+          }}
+        </p>
+        @if (resumen(); as datos) {
+          @if (datos.muestra?.pregunta; as pregunta) {
+            <article
+              class="ficha-estudio"
+              [attr.data-dificultad]="pregunta.dificultad"
+            >
+              <p class="dificultad-estudio">
+                {{ dificultadEstudio(pregunta.dificultad) }}
+              </p>
+              <strong [innerHTML]="pregunta.descripcion"></strong>
+              <ol class="opciones-previa">
+                @for (respuesta of pregunta.respuestas; track $index) {
+                  <li [innerHTML]="respuesta"></li>
+                }
+              </ol>
+            </article>
+          } @else {
+            <div class="ficha-estudio">
+              <strong
+                >{{ cantidadPanel("test") }}
+                {{
+                  cantidadPanel("test") === 1
+                    ? "pregunta disponible"
+                    : "preguntas disponibles"
+                }}</strong
+              >
+              <p>Inicia la actividad para consultar las preguntas.</p>
+            </div>
+          }
+        }
+      } @else {
+        <p>Los test no están disponibles para este temario.</p>
+      }
+    </details>
+  }
+
+  @if (previaAdmin()) {
+    <p class="aviso-estudio">
+      Vista previa administrativa. No se crean sesiones de estudio.
+    </p>
+  } @else {
+    @if (errorAccion()) {
+      <p role="alert">{{ errorAccion() }}</p>
+    }
+
+    @if (resumen(); as datos) {
+      @if (
+        (testActivo() && datos.test) ||
+        (flashcardsActivas() && datos.flashcards)
+      ) {
+        <form class="opciones-practica" (ngSubmit)="iniciar()">
+          <details
+            #ajustes
+            class="ajustes-practica"
+            [open]="!vistaLibrillo() || ajustesAbiertos()"
+            (toggle)="ajustesAbiertos.set(ajustes.open)"
+          >
+            <summary>Opciones de práctica</summary>
+            <div class="campos-practica">
+              <label for="tipo-practica">Actividad</label>
+              <select
+                id="tipo-practica"
+                name="tipo"
+                [ngModel]="tipo()"
+                (ngModelChange)="tipoElegido.set($event)"
+              >
+                @if (testActivo()) {
+                  <option value="test">Test ({{ datos.test }})</option>
+                }
+                @if (flashcardsActivas()) {
+                  <option value="flashcards">
+                    Flashcards ({{ datos.flashcards }})
+                  </option>
+                }
+              </select>
+
+              @if (tipo() === "test") {
+                <label for="modo-practica">Modo</label>
+                <select
+                  id="modo-practica"
+                  name="modo"
+                  [ngModel]="modo()"
+                  (ngModelChange)="modo.set($event)"
+                >
+                  <option value="practica">Práctica</option>
+                  <option value="simulacro">Simulacro</option>
+                </select>
+              }
+
+              @if (pdf()) {
+                <label for="alcance-practica">Alcance</label>
+                <select
+                  id="alcance-practica"
+                  name="alcance"
+                  [ngModel]="alcanceActual()"
+                  (ngModelChange)="alcance.set($event)"
+                >
+                  <option value="tema">
+                    Todo el tema ({{ disponiblesTema() }})
+                  </option>
+                  <option value="pagina">
+                    Página {{ pdf()?.pagina }} ({{ disponiblesPagina() }})
+                  </option>
+                </select>
+              }
+
+              <label for="repaso-practica">Selección</label>
+              <select
+                id="repaso-practica"
+                name="repaso"
+                [ngModel]="repasoActual()"
+                (ngModelChange)="repaso.set($event)"
+              >
+                <option value="todo">Todas</option>
+                <option value="fallos">Fallos</option>
+                @if (tipo() === "test") {
+                  <option value="dudas">Dudas</option>
+                }
+              </select>
+
+              <label for="cantidad-practica">Cantidad</label>
+              <select
+                id="cantidad-practica"
+                name="cantidad"
+                [ngModel]="cantidad()"
+                (ngModelChange)="cantidad.set($event)"
+              >
+                <option [ngValue]="5">Hasta 5</option>
+                <option [ngValue]="10">Hasta 10</option>
+                <option [ngValue]="20">Hasta 20</option>
+                <option [ngValue]="0">Todas</option>
+              </select>
+
+              @if (tipo() === "test" && modo() === "simulacro") {
+                <label for="tiempo-practica">Tiempo por pregunta</label>
+                <select
+                  id="tiempo-practica"
+                  name="tiempo"
+                  [ngModel]="segundosPorPregunta()"
+                  (ngModelChange)="segundosPorPregunta.set($event)"
+                >
+                  <option [ngValue]="0">Sin límite</option>
+                  <option [ngValue]="45">45 segundos</option>
+                  <option [ngValue]="60">60 segundos</option>
+                </select>
+                <label for="penalizacion-practica"
+                  >Penalización por fallo</label
+                >
+                <select
+                  id="penalizacion-practica"
+                  name="penalizacion"
+                  [ngModel]="penalizacion()"
+                  (ngModelChange)="penalizacion.set($event)"
+                >
+                  <option [ngValue]="0">Sin penalización</option>
+                  <option [ngValue]="2">½ de un acierto</option>
+                  <option [ngValue]="3">⅓ de un acierto</option>
+                  <option [ngValue]="4">¼ de un acierto</option>
+                </select>
+              }
+            </div>
+          </details>
+          @if (!disponibles()) {
+            <p class="mensaje" role="status">
+              Esta selección no tiene actividad disponible.
+            </p>
+          }
+          <button
+            #botonInicio
+            pButton
+            type="submit"
+            [disabled]="ocupado() || !disponibles()"
+          >
+            {{ ocupado() ? "Abriendo…" : accion() }}
+          </button>
+        </form>
+      } @else {
+        <p role="status">Este tema aún no tiene actividad disponible.</p>
+      }
+    }
+
+    @if (estado().tipo === "error") {
+      <p role="alert">No se pudo cargar la práctica del tema.</p>
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined"
+        (click)="recargar()"
+      >
+        Reintentar
+      </button>
+    } @else if (!resumen()) {
+      <p role="status">Cargando la práctica…</p>
+    }
+
+    @if (progreso(); as progresoTema) {
+      <ng-container
+        *ngTemplateOutlet="
+          indicadores;
+          context: { $implicit: progresoTema, etiqueta: 'Progreso del tema' }
+        "
+      />
+    }
+
+    @if (resumen()?.progresoPagina; as progresoPagina) {
+      @if (pdf()?.pagina; as pagina) {
+        <details>
+          <summary>Progreso de la página {{ pagina }}</summary>
+          <ng-container
+            *ngTemplateOutlet="
+              indicadores;
+              context: {
+                $implicit: progresoPagina,
+                etiqueta: 'Progreso de la página ' + pagina,
+              }
+            "
+          />
+        </details>
+      }
+    }
+
+    <button
+      #botonHistorial
+      pButton
+      type="button"
+      class="p-button-outlined"
+      [disabled]="ocupado()"
+      (click)="abrirHistorial()"
+    >
+      Ver historial del tema
+    </button>
+  }
+</section>
+
+@if (vistaLibrillo() && !tarjetasEnPdf()) {
+  <ng-container *ngTemplateOutlet="panelTarjetas" />
+}
+
+<ng-template #panelTarjetas>
+  <aside class="tarjetas-estudio" aria-labelledby="titulo-tarjetas-estudio">
+    <p class="panel-etiqueta">Memoriza y anota</p>
+    <details class="bloque-estudio" open>
+      <summary>
+        <strong id="titulo-tarjetas-estudio">Tarjetas</strong>
+        @if (previaAdmin()) {
+          @if (muestraAdmin()?.tarjetas; as banco) {
+            <small>{{ banco.pagination.count }}</small>
+          }
+        } @else if (resumen()) {
+          <small>{{ cantidadPanel("flashcards") }}</small>
+        }
+      </summary>
+      @if (previaAdmin()) {
+        <p class="alcance-estudio">
+          {{ muestraAdmin()?.tarjetasPagina ? "De esta página" : "Del tema" }} ·
+          Vista previa
+        </p>
+        @if (muestraAdmin()?.tarjeta; as tarjeta) {
+          <article class="ficha-estudio ficha-tarjeta">
+            <p class="dificultad-estudio">
+              {{ dificultadEstudio(tarjeta.dificultad) }}
+            </p>
+            <strong [innerHTML]="tarjeta.descripcion"></strong>
+            <button
+              type="button"
+              class="accion-estudio"
+              [attr.aria-expanded]="solucionAdminVisible()"
+              (click)="solucionAdminVisible.set(!solucionAdminVisible())"
+            >
+              {{
+                solucionAdminVisible() ? "Ocultar respuesta" : "Ver respuesta"
+              }}
+            </button>
+            @if (solucionAdminVisible()) {
+              <div class="solucion-previa" [innerHTML]="tarjeta.solucion"></div>
+            }
+          </article>
+        } @else if (muestraAdmin()?.tarjetas) {
+          <p>No hay tarjetas disponibles en este tema.</p>
+        } @else {
+          <p role="status">Banco académico no disponible.</p>
+        }
+      } @else if (flashcardsActivas()) {
+        <p class="alcance-estudio">
+          {{
+            alcancePanel("flashcards") === "pagina"
+              ? "De esta página"
+              : "Del tema"
+          }}
+        </p>
+        @if (resumen(); as datos) {
+          <article class="ficha-estudio ficha-tarjeta">
+            @if (datos.muestra?.tarjeta; as tarjeta) {
+              <p class="dificultad-estudio">
+                {{ dificultadEstudio(tarjeta.dificultad) }}
+              </p>
+              <strong [innerHTML]="tarjeta.descripcion"></strong>
+            } @else {
+              <strong
+                >{{ cantidadPanel("flashcards") }}
+                {{
+                  cantidadPanel("flashcards") === 1
+                    ? "tarjeta disponible"
+                    : "tarjetas disponibles"
+                }}</strong
+              >
+            }
+            @if (cantidadPanel("flashcards")) {
+              <button
+                #botonTarjetas
+                type="button"
+                class="accion-estudio"
+                [disabled]="ocupado() || dialogoVisible()"
+                (click)="iniciarTarjetas()"
+              >
+                Repasar flashcards
+              </button>
+            }
+            @if (errorAccion()) {
+              <p role="alert">{{ errorAccion() }}</p>
+            }
+          </article>
+          @if (
+            (alcancePanel("flashcards") === "pagina"
+              ? datos.progresoPagina
+              : datos.progreso
+            )?.tarjetas;
+            as avance
+          ) {
+            <dl class="metricas-tarjetas">
+              <div>
+                <dt>Vistas</dt>
+                <dd>{{ avance.vistas }}</dd>
+              </div>
+              <div>
+                <dt>Dominadas</dt>
+                <dd>{{ avance.dominadas }}</dd>
+              </div>
+              <div>
+                <dt>Sin ver</dt>
+                <dd>{{ avance.total - avance.vistas }}</dd>
+              </div>
+            </dl>
+          }
+        } @else {
+          <p role="status">
+            {{
+              estado().tipo === "error"
+                ? "No se pudo cargar la práctica."
+                : "Cargando la práctica…"
+            }}
+          </p>
+        }
+      } @else {
+        <p>Las tarjetas no están disponibles para este temario.</p>
+      }
+    </details>
+  </aside>
+</ng-template>
+
+<ng-template #indicadores let-progreso let-etiqueta="etiqueta">
+  <dl class="progreso-librillo" [attr.aria-label]="etiqueta">
+    @if (testActivo()) {
+      <div>
+        <dt>Preguntas</dt>
+        <dd>
+          {{ progreso.preguntas.vistas }}/{{ progreso.preguntas.total }} vistas
+          · {{ progreso.preguntas.acertadas }} acertadas
+        </dd>
+      </div>
+    }
+    @if (flashcardsActivas()) {
+      <div>
+        <dt>Tarjetas</dt>
+        <dd>
+          {{ progreso.tarjetas.vistas }}/{{ progreso.tarjetas.total }} vistas ·
+          {{ progreso.tarjetas.dominadas }} dominadas
+        </dd>
+      </div>
+    }
+  </dl>
+</ng-template>
+
+<p-dialog
+  appendTo="body"
+  [visible]="dialogoVisible()"
+  (visibleChange)="!$event && cerrarDialogo()"
+  (onShow)="enfocarDialogo()"
+  (onHide)="enfocarAlCerrar()"
+  [header]="tituloDialogo()"
+  [styleClass]="
+    conflictoActual()
+      ? 'dialogo-conflicto-librillo'
+      : 'dialogo-practica-librillo'
+  "
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closeOnEscape]="false"
+  [focusOnShow]="false"
+  closeAriaLabel="Cerrar"
+>
+  @if (conflictoActual(); as conflicto) {
+    <div class="conflicto-librillo" [attr.aria-busy]="ocupado()">
+      <p>
+        <strong>{{ temaPendiente() }}</strong>
+      </p>
+      @if (conflicto.pendiente.reemplazable) {
+        <p>
+          Si cancelas la sesión pendiente, perderás lo que hayas hecho en ella.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            pButton
+            type="button"
+            class="p-button-outlined"
+            data-foco-conflicto
+            [disabled]="ocupado()"
+            (click)="cerrarDialogo()"
+          >
+            Conservar pendiente
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            [disabled]="ocupado()"
+            (click)="confirmarReemplazo()"
+          >
+            {{ ocupado() ? "Empezando…" : "Cancelar y empezar" }}
+          </button>
+        </div>
+      } @else {
+        <p>Puedes gestionar las sesiones pendientes desde el campus.</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            pButton
+            type="button"
+            class="p-button-outlined"
+            data-foco-conflicto
+            (click)="cerrarDialogo()"
+          >
+            Volver
+          </button>
+          <a
+            pButton
+            [routerLink]="campus()"
+            [queryParams]="parametrosRegreso()"
+          >
+            Ver pendientes en el campus
+          </a>
+        </div>
+      }
+    </div>
+  }
+
+  @if (vista(); as vistaActual) {
+    <div [hidden]="!!conflictoActual()">
+      @if (intentoActual(); as intento) {
+        @if (intento.origenLibrillo.alcance === "pagina") {
+          <p class="alcance-intento">
+            Página {{ intento.origenLibrillo.pagina }}
+          </p>
+        }
+
+        @if (resultado(); as estadoResultado) {
+          <p-tabView
+            styleClass="pestanas-sesion-librillo"
+            [activeIndex]="vistaActual === 'historial' ? 1 : 0"
+            [selectOnFocus]="true"
+            [autoHideButtons]="false"
+            (activeIndexChange)="
+              $event === 1 ? mostrarHistorial() : vista.set('resultado')
+            "
+          >
+            <p-tabPanel>
+              <ng-template pTemplate="header">
+                <i class="pi pi-chart-pie" aria-hidden="true"></i>
+                <span>Resultado</span>
+              </ng-template>
+              <div class="resultado-librillo">
+                @switch (estadoResultado.tipo) {
+                  @case ("cargando") {
+                    <p role="status">Cargando el resultado…</p>
+                  }
+                  @case ("error") {
+                    <p role="alert">No se pudo cargar el resultado.</p>
+                    <button
+                      pButton
+                      type="button"
+                      class="p-button-outlined"
+                      (click)="cargarResultado(intento)"
+                    >
+                      Reintentar
+                    </button>
+                  }
+                  @case ("disponible") {
+                    @let indicador = estadoResultado.indicador;
+                    <div class="resumen-resultado">
+                      <div
+                        class="indicador-resultado"
+                        [class.indicador-tarjetas]="
+                          intento.tipo === 'flashcards'
+                        "
+                        data-testid="indicador-resultado"
+                      >
+                        <div
+                          class="anillo-resultado"
+                          [style.--avance]="
+                            porcentaje(indicador.valor ?? 0, indicador.maximo) +
+                            '%'
+                          "
+                        >
+                          <div class="centro-anillo">
+                            @if (indicador.valor === null) {
+                              <span>Sin nota</span>
+                            } @else {
+                              <strong>{{
+                                indicador.valor | number: "1.0-2"
+                              }}</strong>
+                              <span>/ {{ indicador.maximo }}</span>
+                            }
+                          </div>
+                        </div>
+                        @if (indicador.valor !== null) {
+                          <span class="etiqueta-indicador">
+                            {{ indicador.etiqueta }}
+                          </span>
+                        }
+                      </div>
+                      <section class="detalle-resultado">
+                        <h3>
+                          {{ estadoResultado.total }}
+                          @if (intento.tipo === "test") {
+                            {{
+                              estadoResultado.total === 1
+                                ? "pregunta"
+                                : "preguntas"
+                            }}
+                          } @else {
+                            {{
+                              estadoResultado.total === 1
+                                ? "tarjeta"
+                                : "tarjetas"
+                            }}
+                          }
+                        </h3>
+                        <ng-container
+                          *ngTemplateOutlet="
+                            desglose;
+                            context: {
+                              segmentos: estadoResultado.segmentos,
+                              total: estadoResultado.total,
+                            }
+                          "
+                        />
+                      </section>
+                    </div>
+                    @if (intento.tipo === "test") {
+                      <button
+                        pButton
+                        type="button"
+                        class="p-button-outlined flex gap-2"
+                        [attr.aria-expanded]="correccion()"
+                        (click)="correccion.set(!correccion())"
+                      >
+                        <i class="pi pi-list-check" aria-hidden="true"></i>
+                        {{
+                          correccion() ? "Ocultar corrección" : "Ver corrección"
+                        }}
+                      </button>
+                      @if (correccion()) {
+                        <app-completar-test
+                          [embedded]="true"
+                          [testId]="intento.id"
+                          [origenLibrillo]="intento.origenLibrillo"
+                          [revisarLibrillo]="true"
+                          [referenciasLibrillo]="referencias()"
+                          (verReferenciaLibrillo)="abrirReferencia($event)"
+                        />
+                      }
+                    }
+                  }
+                }
+              </div>
+            </p-tabPanel>
+            <p-tabPanel>
+              <ng-template pTemplate="header">
+                <i class="pi pi-history" aria-hidden="true"></i>
+                <span>Historial del tema</span>
+              </ng-template>
+              <ng-container *ngTemplateOutlet="panelHistorial" />
+            </p-tabPanel>
+          </p-tabView>
+        } @else if (intento.tipo === "test") {
+          <app-completar-test
+            [embedded]="true"
+            [testId]="intento.id"
+            [origenLibrillo]="intento.origenLibrillo"
+            [referenciasLibrillo]="referencias()"
+            (verReferenciaLibrillo)="abrirReferencia($event)"
+            (finalizado)="finalizar(intento, $event.testId)"
+          />
+        } @else {
+          <app-completar-flash-card-test
+            [embedded]="true"
+            [testId]="intento.id"
+            [referenciasLibrillo]="referencias()"
+            (verReferenciaLibrillo)="abrirReferencia($event)"
+            (finalizado)="finalizar(intento, $event.testId)"
+          />
+        }
+      }
+
+      @if (!intentoActual() && vistaActual === "historial") {
+        <ng-container *ngTemplateOutlet="panelHistorial" />
+      }
+    </div>
+  }
+</p-dialog>
+
+<ng-template #desglose let-segmentos="segmentos" let-total="total">
+  <div class="distribucion-practica">
+    <div
+      class="barra-distribucion"
+      data-testid="distribucion-practica"
+      aria-hidden="true"
+    >
+      @for (segmento of segmentos; track segmento.tono) {
+        @if (segmento.cantidad > 0) {
+          <span
+            [attr.data-tono]="segmento.tono"
+            [style.width.%]="porcentaje(segmento.cantidad, total)"
+          ></span>
+        }
+      }
+    </div>
+    <dl class="leyenda-distribucion">
+      @for (segmento of segmentos; track segmento.tono) {
+        <div class="valor-distribucion" [attr.data-tono]="segmento.tono">
+          <dt>
+            <i class="pi" [class]="segmento.icono" aria-hidden="true"></i>
+            {{ segmento.etiqueta }}
+          </dt>
+          <dd>{{ segmento.cantidad }}</dd>
+        </div>
+      }
+    </dl>
+  </div>
+</ng-template>
+
+<ng-template #panelHistorial>
+  <div class="historial-librillo">
+    @if (progresoHistorial().length) {
+      <section class="progreso-historial">
+        <h3>Progreso del tema</h3>
+        <div class="metricas-tema">
+          @for (metrica of progresoHistorial(); track metrica.tipo) {
+            <div class="metrica-tema">
+              <div class="nombre-metrica">
+                <i class="pi" [class]="metrica.icono" aria-hidden="true"></i>
+                <span>{{ metrica.nombre }}</span>
+              </div>
+              <div class="cifras-metrica">
+                <span class="vistas-metrica">
+                  <strong>{{ metrica.vistas }}</strong
+                  ><span>/{{ metrica.total }} vistas</span>
+                </span>
+                <span class="logradas-metrica">
+                  {{ metrica.logradas }} {{ metrica.etiquetaLogradas }}
+                </span>
+              </div>
+              <div class="medidor-tema" aria-hidden="true">
+                <span
+                  [style.width.%]="porcentaje(metrica.vistas, metrica.total)"
+                ></span>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    }
+    @if (historial(); as historial) {
+      <section class="sesiones-historial">
+        <div class="cabecera-sesiones">
+          <h3>Sesiones</h3>
+          @if (tipos().length > 1) {
+            <label class="filtro-historial">
+              <span>Actividad</span>
+              <select
+                [ngModel]="historial.filtro"
+                (ngModelChange)="cambiarFiltro($event)"
+              >
+                @for (filtro of tipos(); track filtro) {
+                  <option [ngValue]="filtro">
+                    {{ filtro === "test" ? "Tests" : "Flashcards" }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        @if (filasHistorial().length) {
+          <ul class="lista-sesiones" aria-label="Sesiones finalizadas">
+            @for (fila of filasHistorial(); track fila.item.id) {
+              <li class="sesion-historial">
+                <div class="datos-sesion">
+                  <i
+                    class="pi icono-sesion"
+                    [class.pi-list]="fila.tipo === 'test'"
+                    [class.pi-clone]="fila.tipo === 'flashcards'"
+                    aria-hidden="true"
+                  ></i>
+                  <div class="fecha-sesion">
+                    <time [attr.datetime]="fila.item.fecha">
+                      {{ fila.item.fecha | date: "d MMM y, HH:mm" }}
+                    </time>
+                    <div class="alcance-sesion">
+                      <span>
+                        {{ fila.item.total }}
+                        @if (fila.tipo === "test") {
+                          {{ fila.item.total === 1 ? "pregunta" : "preguntas" }}
+                        } @else {
+                          {{ fila.item.total === 1 ? "tarjeta" : "tarjetas" }}
+                        }
+                      </span>
+                      @if (fila.item.mixto) {
+                        <span class="varios-temas">Varios temas</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <ng-container
+                  *ngTemplateOutlet="
+                    desglose;
+                    context: {
+                      segmentos: fila.segmentos,
+                      total: fila.item.total,
+                    }
+                  "
+                />
+              </li>
+            }
+          </ul>
+        }
+        @switch (historial.tipo) {
+          @case ("cargando") {
+            <p class="estado-historial" role="status">
+              <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+              Cargando el historial…
+            </p>
+          }
+          @case ("error") {
+            <div class="estado-historial">
+              <p role="alert">No se pudo cargar el historial.</p>
+              <button
+                pButton
+                type="button"
+                class="p-button-outlined"
+                (click)="
+                  cargarHistorial(historial.filtro, historial.siguienteCursor)
+                "
+              >
+                Reintentar
+              </button>
+            </div>
+          }
+          @case ("disponible") {
+            @if (!historial.items.length) {
+              <p class="estado-historial" role="status">
+                <i class="pi pi-history" aria-hidden="true"></i>
+                Aún no hay sesiones finalizadas de esta actividad en el tema.
+              </p>
+            }
+            @if (historial.siguienteCursor !== null) {
+              <button
+                pButton
+                type="button"
+                class="p-button-outlined"
+                (click)="
+                  cargarHistorial(historial.filtro, historial.siguienteCursor)
+                "
+              >
+                Ver más
+              </button>
+            }
+          }
+        }
+      </section>
+    }
+  </div>
+</ng-template>

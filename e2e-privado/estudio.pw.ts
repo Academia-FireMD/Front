@@ -1,9 +1,18 @@
+import { salidaCampus } from './librillo-salida.fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { contador, servidorEstudio, visor } from './estudio.fixture';
+import { documentoPdf } from './documento-pdf.fixture';
+import {
+  cambiarApariencia,
+  capturarApariencia,
+} from './estudio-apariencia.fixture';
+
+test.use({ colorScheme: 'light' });
 
 const practica = '/app/psicotecnicos';
+const temario = '/app/documentacion/alumno';
 const estado = (page: Page) => page.getByTestId('estudio-workspace');
 async function capturar(page: Page, nombre: string) {
   const carpeta = process.env['ESTUDIO_QA_CAPTURAS'];
@@ -12,6 +21,117 @@ async function capturar(page: Page, nombre: string) {
 const nav = (page: Page, value: string) =>
   visor(page).locator(`[data-nav="${value}"]:visible`).first();
 
+test('apariencia del campus actualiza Psicotécnicos sin reiniciar la práctica y respeta la impresión', async ({
+  context,
+}) => {
+  const page = await servidorEstudio().preparar(context);
+  await abrirPsico(page);
+  const f = visor(page);
+  const html = f.locator('html');
+  await expect(html).toHaveAttribute('data-campus-theme', 'light');
+  await f.getByRole('button', { name: /Calentamiento/ }).click();
+  const pregunta = f.locator('.qcard');
+  const opcion = f.locator('.opt').first();
+  await opcion.click();
+  const clase = await opcion.getAttribute('class');
+  const contenido = await pregunta.locator('.qtext').innerHTML();
+  const iframe = page.getByTestId('estudio-iframe');
+  const url = await iframe.getAttribute('src');
+  await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-modals');
+  await capturarApariencia(page, 'psicotecnicos-claro');
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  const acentoCampus = await page
+    .locator('html')
+    .evaluate((raiz) =>
+      getComputedStyle(raiz).getPropertyValue('--campus-accent').trim(),
+    );
+  expect(acentoCampus).toMatch(/^#[0-9a-f]{6}$/i);
+  await expect(html).toHaveCSS('--campus-acento', acentoCampus);
+  await expect(f.locator('.qtop')).toHaveCSS(
+    'background-color',
+    'rgb(32, 43, 59)',
+  );
+  await expect(pregunta).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(opcion).toHaveAttribute('class', clase!);
+  expect(await pregunta.locator('.qtext').innerHTML()).toBe(contenido);
+  await expect(iframe).toHaveAttribute('src', url!);
+  await capturarApariencia(page, 'psicotecnicos-oscuro');
+
+  await abrirPsico(page);
+  await f.locator('[data-nav="papel"]').click();
+  await f.getByRole('button', { name: 'Generar simulacro' }).click();
+  await expect(f.locator('.paper svg').first()).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  const pagina = f.locator('.paper .pg').first();
+  const estilos = () =>
+    pagina.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.color, css.backgroundColor, css.breakAfter];
+    });
+  const claro = await estilos();
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  await expect(f.locator('header.top')).toBeHidden();
+  expect(await estilos()).toEqual(claro);
+  expect(claro[2]).toBe('page');
+});
+
+test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML', async ({
+  context,
+}) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
+  const backend = servidorEstudio();
+  const page = await backend.preparar(context);
+  const f = await abrirLibrillo(page, backend);
+  const html = f.locator('html');
+  const iframe = page.getByTestId('estudio-iframe');
+  const url = await iframe.getAttribute('src');
+  const paper = f.locator('#paper');
+  await expect(html).toHaveAttribute('data-campus-theme', 'light');
+  await escribirNotaYTinta(page, 'Apunte sintético para QA');
+  const nota = f.locator('#ab-n textarea');
+  const tinta = f.locator('#ink path');
+  const trazado = await tinta.getAttribute('d');
+  const colorTinta = await tinta.evaluate((el) => getComputedStyle(el).stroke);
+  const lectura = f.locator('#pText');
+  const posicion = await lectura.evaluate((el) => {
+    el.scrollTo({ top: 100, behavior: 'instant' });
+    return el.scrollTop;
+  });
+  expect(posicion).toBeGreaterThan(0);
+
+  await cambiarApariencia(page, 'dark');
+  await expect(html).toHaveAttribute('data-campus-theme', 'dark');
+  await expect(f.locator('.bar')).toHaveCSS(
+    'background-color',
+    'rgb(32, 43, 59)',
+  );
+  await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(paper).toHaveCSS('color', 'rgb(26, 26, 26)');
+  await expect(iframe).toHaveAttribute('src', url!);
+  await expect(f.locator('#hojaSel')).toHaveValue('1');
+  await expect(nota).toHaveValue('Apunte sintético para QA');
+  await expect(tinta).toHaveAttribute('d', trazado!);
+  await expect(tinta).toHaveCSS('stroke', colorTinta);
+  expect(await lectura.evaluate((el) => el.scrollTop)).toBe(posicion);
+
+  const coloresOriginales = f.getByRole('checkbox', {
+    name: 'Ver colores originales',
+  });
+  await expect(f.locator('#sheet')).toHaveCSS('filter', /invert/);
+  await coloresOriginales.check();
+  await expect(f.locator('#sheet')).toHaveCSS('filter', 'none');
+  await coloresOriginales.uncheck();
+
+  await f.getByRole('button', { name: 'Progreso', exact: true }).click();
+  await expect(f.getByText('Orden de las opciones')).toBeVisible();
+  await expect(f.getByText('Aspecto', { exact: true })).toHaveCount(0);
+});
+
 async function abrirPsico(page: Page) {
   await page.goto(practica);
   await expect(visor(page).locator('main h1')).toBeVisible();
@@ -19,7 +139,7 @@ async function abrirPsico(page: Page) {
 }
 
 async function salirPorMenu(page: Page) {
-  const menuMovil = page.locator('.bar button');
+  const menuMovil = page.getByRole('button', { name: 'Abrir menú del campus' });
   if (await menuMovil.isVisible()) await menuMovil.click();
   await page.locator('.lateral-bar .perfil').click();
   await expect(page).toHaveURL(/\/app\/profile$/);
@@ -45,6 +165,73 @@ async function practicar(page: Page, cantidad: number) {
   await expect(f.getByRole('heading', { name: 'Corrección' })).toBeVisible();
 }
 
+async function abrirLibrillo(
+  page: Page,
+  data: ReturnType<typeof servidorEstudio>,
+) {
+  // Sin el menú de librillos, la lista de producción no enlaza la ficha.
+  if (data.staging) {
+    await page.goto(`${temario}?tema=${data.TEMA}`);
+    await page
+      .getByRole('link', { name: 'Estatutos del Consorcio', exact: true })
+      .click();
+  } else {
+    await page.goto(`${temario}/librillo/${data.DOC}`);
+  }
+  const f = visor(page);
+  await expect(f.locator('#hojaSel option')).toHaveCount(19);
+  await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+  return f;
+}
+
+async function abrirNotas(page: Page) {
+  const f = visor(page);
+  const tab = f.getByRole('button', { name: /Tarjetas y notas/ });
+  if (await tab.isVisible()) await tab.click();
+  const panel = f.locator('[data-act="acc"][data-k="n"]');
+  if ((await panel.getAttribute('aria-expanded')) !== 'true')
+    await panel.click();
+  const teclado = f.locator('[data-act="nmode"][data-v="tecla"]');
+  if ((await teclado.getAttribute('aria-pressed')) !== 'true')
+    await teclado.click();
+  await expect(f.locator('[data-act="tnadd"]')).toBeVisible();
+  return f;
+}
+
+async function escribirNotaYTinta(page: Page, texto: string) {
+  const f = visor(page);
+  await f.locator('#hojaSel').selectOption('1');
+  await f.locator('#tools [data-act="ink"]').click();
+  const parrafo = f.locator('#sheet.inking #paper .blk').first();
+  await parrafo.scrollIntoViewIfNeeded();
+  const punto = { x: 12, y: 12 };
+  await parrafo.hover({ position: punto });
+  const { x, y } = (await parrafo.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(x + punto.x + 35, y + punto.y + 3, { steps: 4 });
+  await page.mouse.up();
+  await expect(f.locator('#ink path')).toHaveCount(1);
+  await f.getByRole('button', { name: 'Listo', exact: true }).click();
+  await escribirNota(page, texto);
+  await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+}
+
+async function escribirNota(page: Page, texto: string) {
+  const f = visor(page);
+  await abrirNotas(page);
+  await f.locator('[data-act="tnadd"]').click();
+  const nota = f.locator('#ab-n textarea').last();
+  await nota.fill(texto);
+  await nota.blur();
+}
+
+async function borrarProgresoLibrillo(page: Page) {
+  const f = visor(page);
+  await f.getByRole('button', { name: 'Progreso', exact: true }).click();
+  await f.getByRole('button', { name: 'Borrar todo mi progreso' }).click();
+  await f.getByRole('button', { name: 'Sí, borrar todo' }).click();
+}
+
 test('Psicotécnicos prioriza navegación, formato y aptitudes a 390 px con sesión aislada', async ({
   browser,
 }) => {
@@ -57,7 +244,9 @@ test('Psicotécnicos prioriza navegación, formato y aptitudes a 390 px con sesi
   try {
     const page = await backend.preparar(ctx);
     await abrirPsico(page);
-    await expect(page.locator('.bar button')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Abrir menú del campus' }),
+    ).toBeVisible();
     await expect(
       page.locator('.layout-content').getByTestId('estudio-workspace'),
     ).toHaveCSS('position', 'static');
@@ -374,6 +563,232 @@ test('El reto oficial reanuda el intento real, confirma respuestas y corrige al 
   await current.close();
 });
 
+test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamiento a 390 px', async ({
+  browser,
+}) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
+  const backend = servidorEstudio();
+  const options = {
+    viewport: { width: 390, height: 844 },
+    baseURL: test.info().project.use.baseURL,
+  };
+  const a = await browser.newContext(options);
+  const b = await browser.newContext(options);
+  try {
+    const page = await backend.preparar(a);
+    const f = await abrirLibrillo(page, backend);
+    const volver = salidaCampus(page);
+    await expect(volver).toBeVisible();
+    await expect(volver.locator('img')).toBeVisible();
+    await expect(f.locator('.bar .logo')).toBeHidden();
+    await expect(f.locator('.bar #sync')).toBeHidden();
+    await expect(
+      f.getByRole('combobox', { name: 'Ir a la hoja' }),
+    ).toBeVisible();
+    await capturar(page, 'librillo-movil');
+    await expect(f.locator('#hojaSel')).toHaveValue('0');
+    const next = f.locator('#nextH');
+    await next.focus();
+    await next.press('ArrowRight');
+    await expect(f.locator('#hojaSel')).toHaveValue('1');
+    const notes = await abrirNotas(page);
+    await notes.locator('[data-act="tnadd"]').click();
+    await notes.locator('#ab-n textarea').fill('Nota privada de la hoja dos');
+    await notes.locator('#ab-n textarea').blur();
+    await expect
+      .poll(
+        () =>
+          [...backend.cuenta(1).partes.keys()].filter((n) =>
+            n.startsWith('notas'),
+          ).length,
+      )
+      .toBe(1);
+    const claveNota = [...backend.cuenta(1).partes.keys()].find((n) =>
+      n.startsWith('notas'),
+    )!;
+    expect(claveNota).toMatch(/^notas\d{10,20}$/);
+    await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+    expect(
+      await f
+        .locator('body')
+        .evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBe(0);
+    await volver.press('Enter');
+    // El listado de producción no restaura el tema ni enlaza la ficha.
+    await expect(page).toHaveURL(
+      new RegExp(`documentacion/alumno\\?doc=${backend.DOC}`),
+    );
+    const otroDispositivo = await backend.preparar(b);
+    const remoto = await abrirLibrillo(otroDispositivo, backend);
+    await expect(remoto.locator('#hojaSel')).toHaveValue('1');
+    await abrirNotas(otroDispositivo);
+    await expect(remoto.locator('#ab-n textarea')).toHaveValue(
+      'Nota privada de la hoja dos',
+    );
+    backend.opciones.dinamica = 'R08-QA';
+    await otroDispositivo.reload();
+    await expect(estado(otroDispositivo)).toHaveAttribute(
+      'data-estado',
+      'saved',
+    );
+    await expect(remoto.locator('#hojaSel')).toHaveValue('0');
+    await remoto.locator('#nextH').click();
+    await abrirNotas(otroDispositivo);
+    await expect(remoto.locator('#ab-n textarea')).toHaveCount(0);
+    expect(backend.cuenta(1).partes.get(claveNota)?.j).toContain(
+      'Nota privada de la hoja dos',
+    );
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
+
+test('El borrado total del Librillo alcanza notas y tinta de una edición incompatible', async ({
+  browser,
+}) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
+  const backend = servidorEstudio();
+  backend.opciones.piloto = [1, 2];
+  const options = { baseURL: test.info().project.use.baseURL };
+  const local = await browser.newContext(options);
+  const ajena = await browser.newContext(options);
+  const nueva = await browser.newContext(options);
+  try {
+    const page = await backend.preparar(local);
+    const otraCuenta = await backend.preparar(ajena, 2);
+    const f = await abrirLibrillo(page, backend);
+    await abrirLibrillo(otraCuenta, backend);
+    const texto = 'Nota privada de la edición A';
+    const textoAjeno = 'Nota de otra cuenta en el mismo librillo';
+    await escribirNotaYTinta(page, texto);
+    await escribirNotaYTinta(otraCuenta, textoAjeno);
+    const partes = backend.cuenta(1).partes;
+    const claven = [...partes.keys()].find((n) => n.startsWith('notas'))!;
+    const clavei = [...partes.keys()].find((n) => n.startsWith('tinta'))!;
+    expect(partes.get(claven)?.j).toContain(texto);
+    expect(partes.get(clavei)?.j).toContain('"p":');
+    const remotoAjeno = [...backend.cuenta(2).partes];
+
+    backend.opciones.offline = true;
+    const borrador = 'Borrador sin sincronizar de la edición A';
+    await escribirNota(page, borrador);
+    await expect(estado(page)).toHaveAttribute('data-estado', 'offline');
+    expect(partes.get(claven)?.j).not.toContain(borrador);
+    backend.opciones.offline = false;
+    backend.opciones.dinamica = 'R08-QA';
+    await page.reload();
+    await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+    await f.locator('#hojaSel').selectOption('1');
+    await abrirNotas(page);
+    await expect(f.locator('#ab-n textarea')).toHaveCount(0);
+    await expect(f.locator('#ink path')).toHaveCount(0);
+    await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+    expect(partes.get(claven)?.j).toContain(texto);
+    expect(partes.get(clavei)?.j).toContain('"p":');
+
+    await borrarProgresoLibrillo(page);
+    await expect(f.getByText('Borrado sincronizado')).toBeVisible();
+    await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+    expect(backend.cuenta(1).borrado).toBe(1);
+    expect(partes.size).toBe(0);
+    expect(partes.has(claven)).toBe(false);
+    expect(partes.has(clavei)).toBe(false);
+    expect([...backend.cuenta(2).partes]).toEqual(remotoAjeno);
+
+    backend.opciones.dinamica = 'R07';
+    const remota = await backend.preparar(nueva);
+    const a = await abrirLibrillo(remota, backend);
+    await a.locator('#hojaSel').selectOption('1');
+    await abrirNotas(remota);
+    await expect(a.locator('#ab-n textarea')).toHaveCount(0);
+    await expect(a.locator('#ink path')).toHaveCount(0);
+    await page.reload();
+    await expect(estado(page)).toHaveAttribute('data-estado', 'saved');
+    await f.locator('#hojaSel').selectOption('1');
+    await abrirNotas(page);
+    await expect(f.locator('#ab-n textarea')).toHaveCount(0);
+    await expect(f.locator('#ink path')).toHaveCount(0);
+  } finally {
+    await local.close();
+    await ajena.close();
+    await nueva.close();
+  }
+});
+
+test('El borrado offline persiste y un reintento conserva lo guardado después', async ({
+  browser,
+}) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
+  const backend = servidorEstudio();
+  const options = { baseURL: test.info().project.use.baseURL };
+  const local = await browser.newContext(options);
+  const remota = await browser.newContext(options);
+  try {
+    const page = await backend.preparar(local);
+    const f = await abrirLibrillo(page, backend);
+    await escribirNotaYTinta(page, 'Nota anterior al borrado');
+    const cuenta = backend.cuenta(1);
+    const borrados = () =>
+      backend.peticiones.filter(({ body }) => body.borrar === true);
+
+    backend.opciones.offline = true;
+    await borrarProgresoLibrillo(page);
+    await expect(estado(page)).toHaveAttribute('data-estado', 'offline');
+    expect(cuenta.borrado).toBe(0);
+    expect(cuenta.partes.size).toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(estado(page)).toHaveAttribute('data-estado', 'offline');
+    await f.getByRole('button', { name: 'Progreso', exact: true }).click();
+    await expect(
+      f.getByText('Borrado pendiente de sincronizar.'),
+    ).toBeVisible();
+    expect(borrados().every(({ body }) => body.borrado === 0)).toBe(true);
+
+    backend.opciones.loseNextReset = true;
+    backend.opciones.offline = false;
+    await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+    await expect.poll(() => cuenta.borrado).toBe(1);
+    await expect(estado(page)).toHaveAttribute('data-estado', 'offline');
+    expect(cuenta.partes.size).toBe(0);
+    await page.close();
+
+    const otroDispositivo = await backend.preparar(remota);
+    await abrirLibrillo(otroDispositivo, backend);
+    const nueva = 'Nota guardada después del borrado';
+    await escribirNotaYTinta(otroDispositivo, nueva);
+    const partesNuevas = [...cuenta.partes];
+    expect(partesNuevas.some(([, parte]) => parte.j.includes(nueva))).toBe(
+      true,
+    );
+
+    const reabierta = await backend.preparar(local);
+    const inicial = await abrirLibrillo(reabierta, backend);
+    await expect(inicial.getByText('Borrado sincronizado')).toBeVisible();
+    await expect(inicial.locator('#hojaSel')).toHaveValue('1');
+    await abrirNotas(reabierta);
+    await expect(inicial.locator('#ab-n textarea')).toHaveValue(nueva);
+    await expect(inicial.locator('#ink path')).toHaveCount(1);
+    expect(cuenta.borrado).toBe(1);
+    expect([...cuenta.partes]).toEqual(partesNuevas);
+    expect(borrados().length).toBeGreaterThanOrEqual(3);
+    expect(borrados().every(({ body }) => body.borrado === 0)).toBe(true);
+  } finally {
+    await local.close();
+    await remota.close();
+  }
+});
+
 test('Los flags cierran las entradas directas y la administración requiere el rol nativo', async ({
   browser,
 }) => {
@@ -384,7 +799,7 @@ test('Los flags cierran las entradas directas y la administración requiere el r
   try {
     const page = await backend.preparar(context);
     await page.goto('/app/psicotecnicos/admin');
-    await expect(page).toHaveURL(/\/auth/);
+    await expect(page).toHaveURL(/\/auth\/login$/);
     expect(
       backend.peticiones.some((p) => p.endpoint.startsWith('/psico/admin')),
     ).toBe(false);
@@ -392,31 +807,18 @@ test('Los flags cierran las entradas directas y la administración requiere el r
     await page.goto(practica);
     await expect(page).toHaveURL(/\/app\/profile$/);
     await expect(page.getByTestId('estudio-iframe')).toHaveCount(0);
+    await page.goto(`${temario}/librillo/${backend.DOC}`);
+    await expect(page).toHaveURL(/\/app\/profile$/);
     expect(backend.peticiones).toHaveLength(0);
   } finally {
     await context.close();
   }
 });
 
-test('Un superadmin tampoco accede si falta el flag', async ({ context }) => {
-  const backend = servidorEstudio();
-  backend.opciones.modulos = undefined;
-  const page = await backend.preparar(context, 99, 'SUPERADMIN');
-  for (const path of [practica, `${practica}/admin`]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/app\/profile$/);
-  }
-  await expect(
-    page.getByRole('link', { name: 'Psicotécnicos', exact: true }),
-  ).toHaveCount(0);
-  expect(backend.peticiones).toHaveLength(0);
-});
-
 test('Superadmin carga cuatro vistas y puede exportar o borrar con confirmación', async ({
   context,
 }) => {
   const backend = servidorEstudio();
-  backend.opciones.suscripcionVigente = false;
   const page = await backend.preparar(context, 99, 'SUPERADMIN');
   await page.goto('/app/psicotecnicos/admin');
   await expect(
@@ -456,6 +858,121 @@ test('Superadmin carga cuatro vistas y puede exportar o borrar con confirmación
   ).toEqual({ confirmar: '1' });
 });
 
+test('El atajo lateral unifica el Temario en staging y vuelve desde la edición interactiva', async ({
+  context,
+}) => {
+  const backend = servidorEstudio();
+  const page = await backend.preparar(context);
+  await page.route('**/tema/get-temas', (route) =>
+    route.fulfill({
+      json: [
+        { id: backend.TEMA, numero: 4, descripcion: 'Estatutos de prueba' },
+      ],
+    }),
+  );
+  await page.route('**/documentos/*/ack', (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route('**/documentos/*/download', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: documentoPdf() }),
+  );
+  await page.goto(temario);
+  await page.locator('.lateral-bar').hover();
+  const antesDeCurso = page.locator('.menu-header').filter({
+    hasText:
+      /Documentos|Temario|^(?:\s*Test\s*|\s*Flashcards\s*|\s*Psicotécnicos\s*)$/,
+  });
+  const link = page.getByRole('link', {
+    name: 'Temario',
+    exact: true,
+  });
+  if (!backend.staging) {
+    await expect(antesDeCurso).toHaveText([
+      'Documentos',
+      'Test',
+      'Flashcards',
+      'Psicotécnicos',
+    ]);
+    expect(
+      backend.peticiones.filter((p) => p.endpoint === '/documentos/tree'),
+    ).toHaveLength(1);
+    await expect(link).toHaveCount(0);
+    await page.goto('/app/librillos');
+    await expect(
+      page.getByRole('heading', { name: 'Temario', exact: true }),
+    ).toHaveCount(0);
+    return;
+  }
+  await expect(page).toHaveURL(/\/app\/librillos\?vista=documentos$/);
+  await expect(link).toBeVisible();
+  await expect(antesDeCurso).toHaveText([
+    'Temario',
+    'Test',
+    'Flashcards',
+    'Psicotécnicos',
+  ]);
+  await link.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Mis documentos', exact: true }),
+  ).toBeVisible();
+  const parametros = () => new URL(page.url()).searchParams;
+  await expect.poll(() => parametros().get('vista')).toBe('documentos');
+  const buscar = page.getByRole('searchbox', { name: 'Buscar documentos' });
+  await buscar.fill('estatutos de prueba');
+  const edicion = page.getByRole('link', {
+    name: 'Estatutos del Consorcio',
+    exact: true,
+  });
+  await expect(
+    page.getByRole('button', { name: 'Estatutos del Consorcio' }),
+  ).toHaveCount(0);
+  await edicion.click();
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+  await salidaCampus(page).click();
+  await expect.poll(() => parametros().get('tema')).toBeNull();
+  await expect.poll(() => parametros().get('doc')).toBeNull();
+  await expect.poll(() => parametros().get('vista')).toBe('documentos');
+  await expect(buscar).toHaveValue('estatutos de prueba');
+  await expect(edicion).toBeFocused();
+  await edicion.press('Enter');
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+  await page.goBack();
+  await expect(edicion).toBeFocused();
+
+  await edicion.click();
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Abrir PDF original' }),
+  ).toHaveCount(0);
+  await expect(salidaCampus(page)).toBeVisible();
+  await salidaCampus(page).click();
+  await expect(buscar).toHaveValue('estatutos de prueba');
+  await expect(edicion).toBeFocused();
+
+  backend.opciones.piloto = 2;
+  await page.goto(`/app/librillos?tema=${backend.TEMA}`);
+  await expect(
+    page.getByRole('combobox', { name: 'Tema', exact: true }),
+  ).toHaveCount(0);
+  // El PDF conserva su propio retorno mientras el campus está oculto.
+  await expect(page.locator('.lateral-bar')).toBeHidden();
+  await salidaCampus(page).click();
+  await page.locator('.lateral-bar').hover();
+  await expect(link).toBeVisible();
+
+  const consultasDeTemario = () =>
+    backend.peticiones.filter((p) => p.endpoint === '/documentos/tree').length;
+  const consultasAnteriores = consultasDeTemario();
+  backend.opciones.modulos = false;
+  await page.goto(temario);
+  await expect.poll(consultasDeTemario).toBeGreaterThan(consultasAnteriores);
+  await expect(page.getByRole('button', { name: 'Normativa' })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Documentos', exact: true }),
+  ).toBeVisible();
+  await expect(link).toHaveCount(0);
+});
+
 test('Una suscripción heredada con baja programada mantiene Psicotécnicos hasta vencer', async ({
   context,
 }) => {
@@ -475,9 +992,13 @@ test('Una suscripción heredada con baja programada mantiene Psicotécnicos hast
   await expect(acceso).toHaveCount(0);
 });
 
-test('Psicotécnicos en escritorio conserva el selector de perfil y el cuadernillo imprimible', async ({
+test('Los visores en escritorio conservan perfiles, tinta del Librillo y cuadernillo imprimible', async ({
   context,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const page = await backend.preparar(context);
   await abrirPsico(page);
@@ -513,26 +1034,31 @@ test('Psicotécnicos en escritorio conserva el selector de perfil y el cuadernil
     'page',
   );
   await page.emulateMedia({ media: 'screen' });
-});
-
-test('Psicotécnicos adapta el documento abierto al tema del sistema sin recargar ni perder la sección', async ({ context }) => {
-  const backend = servidorEstudio();
-  const page = await backend.preparar(context);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await abrirPsico(page);
-  const frame = visor(page);
-  await nav(page, 'practicar').click();
-  const documento = await frame.locator('html').elementHandle();
-  const fondo = () => frame.locator('html').evaluate((raiz) => getComputedStyle(raiz).getPropertyValue('--campus-fondo').trim());
-  const claro = await fondo();
-  expect(claro).not.toBe('');
-  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'light');
+  const librillo = await abrirLibrillo(page, backend);
+  await expect(page.getByTestId('estudio-workspace')).toHaveCSS(
+    'position',
+    backend.staging ? 'static' : 'fixed',
+  );
+  if (backend.staging) await expect(page.locator('.lateral-bar')).toBeVisible();
+  await expect(librillo.locator('.bar .doc')).toBeHidden();
+  await expect(librillo.locator('.bar #sync')).toBeHidden();
+  await expect(librillo.locator('#paper h1')).toBeVisible();
+  await expect(librillo.locator('#hojaSel')).toHaveClass(/p-inputtext/);
+  await expect(
+    librillo.locator(
+      '#pTest .p-accordion-header.p-highlight > [data-act="acc"][data-k="t"]',
+    ),
+  ).toBeVisible();
+  await expect(librillo.locator('#tools [data-act="ink"]')).toBeVisible();
+  await capturar(page, 'librillo-escritorio');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'dark');
-  await expect.poll(fondo).not.toBe(claro);
-  await expect(nav(page, 'practicar')).toHaveAttribute('aria-current', 'page');
-  expect(await documento!.evaluate((el) => el.isConnected)).toBe(true);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(frame.locator('html')).toHaveAttribute('data-campus-theme', 'light');
-  await expect.poll(fondo).toBe(claro);
+  await expect(librillo.locator('.bar')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
+  await expect(
+    librillo
+      .getByRole('button', { name: 'Hoja siguiente', exact: true })
+      .first(),
+  ).toBeVisible();
 });

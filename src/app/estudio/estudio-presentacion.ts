@@ -208,3 +208,98 @@ export const PSICO_PRESENTACION = `
     }
   }
 `;
+
+export const LIBRILLO_PRESENTACION = `
+  :root { --bg: var(--campus-fondo); --panel: var(--campus-suave); --card: var(--campus-superficie); --ink: var(--campus-texto); --ink2: var(--campus-secundario); --line: var(--campus-borde); }
+  .app > .bar, .app > .tabs {
+    --bar: var(--card); --bar-ink: var(--ink); --bar-mute: var(--ink2); --bar-line: var(--line);
+  }
+  :root[data-theme="light"] {
+    --brand: var(--campus-accion); --brand-ink: var(--primary-color-text);
+  }
+  :root[data-campus-theme="dark"] :is(.app > .bar, .app > .tabs, .side, .dlg, .dh, .bar .step select) {
+    --ink: var(--campus-tarjeta-texto); --ink2: var(--campus-tarjeta-secundario);
+    --line: var(--campus-tarjeta-borde); --campus-acento: var(--campus-tarjeta-acento);
+    --bar-ink: var(--ink); --bar-mute: var(--ink2); --bar-line: var(--line);
+    color: var(--ink);
+  }
+  .colores-hoja { display: none; }
+  @media screen {
+    :root[data-campus-theme="dark"] .colores-hoja {
+      display: inline-flex; gap: .5rem; align-items: center; min-height: 44px;
+      cursor: pointer; justify-content: center; min-width: 44px; color: var(--bar-ink);
+    }
+    :root[data-campus-theme="dark"]:not(:has(.colores-hoja input:checked)) #sheet {
+      filter: invert(1) hue-rotate(180deg) contrast(.8);
+    }
+  }
+  .colores-hoja span { font-size: .82rem; line-height: 1.15; }
+  .paper {
+    --panel: #f6f4f1; --card: #fff; --ink: #1a1a1a; --ink2: #5f5852;
+    --line: #d8d1c9; --brand: #bc2626; --brand-ink: #fff;
+    color: var(--ink); color-scheme: light;
+  }
+  :root[data-campus-theme="dark"] :is(.side, .dlg) {
+    --ok: #76c79f; --ko: #ffa09e; --bl: var(--ink2); --on-sem: var(--bg);
+    --ok-soft: color-mix(in srgb, var(--ok) 15%, var(--card));
+    --ko-soft: color-mix(in srgb, var(--ko) 15%, var(--card));
+    --bl-soft: var(--panel);
+  }
+  :root[data-campus-theme="dark"] :is(.nwrap, .tn) {
+    --line: #d8d1c9; --card: #fff;
+    color-scheme: light;
+  }
+  :root[data-campus-theme="dark"] .tn textarea::placeholder { color: #5f5852; }
+  :root[data-campus-theme="dark"] .dh {
+    --bar: var(--card); --bar-line: var(--line);
+    color: var(--ink); border-color: var(--brand);
+  }
+  :root[data-campus-theme="dark"] .dh .x { color: var(--ink); }
+  .app > .bar { gap: .55rem; padding: .45rem 1rem; border-bottom: 1px solid var(--line); }
+  .app > .bar .logo, .app > .bar .doc, .app > .bar #sync { display: none; }
+  .app > .bar .barbtn[data-act="prog"]::after { display: none; }
+  .bar .step { flex: 1 1 auto; min-width: 0; }
+  .bar .step select { min-width: 0; max-width: 100%; background: var(--card); color: var(--ink); border-color: var(--line); }
+  .bar .step button, .bar .step select, .bar > .barbtn { min-height: 44px; border-radius: 6px; }
+  .bar .step button { width: 44px; flex-shrink: 0; }
+  .bar > .barbtn {
+    justify-content: center; font: 650 .9rem var(--f-body);
+    letter-spacing: 0; text-transform: none;
+  }
+  .bar > .barbtn.hot { background: var(--campus-accion); border-color: var(--campus-accion); color: var(--primary-color-text); }
+  :root[data-campus-theme="dark"] .bar .p-button-outlined,
+  :root[data-campus-theme="dark"] .btn.p-button.sec { color: var(--campus-acento); border-color: var(--line); }
+  .bar .kpi b { font-size: 1rem; }
+  .bar .kpi span { letter-spacing: 0; }
+  .btn, .barbtn, .bar .step button, .bar .step select { font-family: var(--f-body); letter-spacing: 0; text-transform: none; border-radius: 6px; }
+  .btn { min-height: 44px; font-size: .9rem; }
+  .tog[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--brand) 12%, var(--card));
+    border-color: color-mix(in srgb, var(--brand) 45%, var(--card));
+    color: var(--ink);
+  }
+  .side .shd {
+    padding-block: .3rem .6rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: .6rem;
+  }
+  .side .shd .eyebrow {
+    color: var(--ink); font-size: .95rem; font-weight: 650;
+  }
+  .side .shd .eyebrow::before { display: none; }
+  .p-accordion .p-accordion-header .ah {
+    padding: .6rem .7rem; font-family: var(--f-body); font-size: .95rem;
+    border-color: var(--line); background: var(--card); color: var(--ink);
+  }
+  .p-accordion .p-accordion-header.p-highlight > .ah {
+    background: var(--panel); border-color: var(--line); box-shadow: none;
+  }
+  .shd .eyebrow, .ah .at, .dif { text-transform: none; letter-spacing: 0; }
+  .fc .front { text-transform: none; letter-spacing: 0; font-size: 1.15rem; line-height: 1.3; }
+  .tabs button { letter-spacing: 0; text-transform: none; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-top-color: var(--brand); }
+  @media (max-width: 560px) {
+    .app > .bar { padding-inline: .65rem; }
+    .bar .step { flex-basis: 100%; }
+  }
+`;

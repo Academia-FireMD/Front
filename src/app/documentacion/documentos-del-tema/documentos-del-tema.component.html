@@ -1,0 +1,202 @@
+@if (!modoTemario() && librilloTemarioActivo() && !hayEdiciones()) {
+  <a
+    pButton
+    class="tema-librillo p-button-sm p-button-outlined"
+    [routerLink]="rutaTemario"
+    [queryParams]="{ tema: temaId() }"
+  >
+    <i class="pi pi-book" aria-hidden="true"></i>
+    <span>Abrir en el Temario</span>
+  </a>
+}
+
+<div class="documentos-list" [class.biblioteca]="modoTemario()">
+  @for (doc of documentos(); track doc.id) {
+    @let contexto = biblioteca()?.get(doc.id);
+    @let titulo =
+      contexto?.titulo ??
+      (modoTemario() ? tituloDeBiblioteca(doc) : doc.identificador);
+    @let abrible = modoTemario() && seAbre(doc);
+    @let preparado = modoTemario() && esPreparado(doc);
+    @let identificador = "temario-doc-" + doc.id;
+    @let conteo = preparado ? conteos()[doc.id] : undefined;
+    @let mostrarDescripcion =
+      !preparado &&
+      doc.descripcion &&
+      (!contexto || doc.descripcion.trim() !== titulo);
+    <div
+      class="documento-item"
+      [class.locked-document]="doc.isLocked"
+      [class.documento-abrible]="abrible"
+    >
+      <ng-template #info>
+        <span class="doc-name">
+          @if (modoTemario() && (doc.isDownloadable || abrible)) {
+            <i
+              class="pi doc-icono"
+              [class.pi-book]="abrible"
+              [class.pi-download]="!abrible"
+              aria-hidden="true"
+            ></i>
+          }
+          @if (doc.isLocked) {
+            <i
+              class="pi pi-lock"
+              aria-hidden="true"
+              [class.text-orange-500]="doc.isDownloadable"
+              [class.text-red-500]="!doc.isDownloadable"
+              [pTooltip]="
+                abrible && !doc.isDownloadable
+                  ? 'Edición interactiva disponible'
+                  : doc.isDownloadable
+                    ? 'Documento premium - Puedes descargarlo'
+                    : 'Documento premium - Requiere suscripción PREMIUM o ADVANCED'
+              "
+            ></i>
+          }
+          <span>{{ titulo }}</span>
+          @if (doc.isNew) {
+            <span
+              class="badge-new"
+              [attr.id]="contexto ? 'biblioteca-nuevo-' + doc.id : null"
+              >Nuevo</span
+            >
+          }
+          @if (doc.isLocked) {
+            <span
+              class="badge-premium"
+              [attr.id]="contexto ? 'biblioteca-premium-' + doc.id : null"
+              >PREMIUM</span
+            >
+          }
+        </span>
+        @if (mostrarDescripcion) {
+          <span
+            class="doc-desc"
+            [attr.id]="contexto ? 'biblioteca-descripcion-' + doc.id : null"
+            >{{ doc.descripcion }}</span
+          >
+        }
+        @if (conteo) {
+          <span
+            class="doc-desc librillo-conteo"
+            [id]="'biblioteca-conteo-' + doc.id"
+            >{{ textoConteo(conteo) }}</span
+          >
+        }
+        @if (contexto && resumenesR12()[doc.id]; as resumen) {
+          <span class="doc-desc" [id]="'biblioteca-avance-' + doc.id"
+            >Hoja {{ resumen.hoja }} de {{ resumen.hojas }} ·
+            {{ resumen.contestadas }} de {{ resumen.preguntas }} preguntas
+            contestadas</span
+          >
+        }
+        @if (contexto) {
+          <span class="sr-only" [id]="'biblioteca-contexto-' + doc.id">{{
+            contexto.tema.etiqueta
+          }}</span>
+        }
+        @if (doc.isLocked && !doc.isDownloadable && !abrible) {
+          <span class="doc-desc">Requiere suscripción Premium o Advanced</span>
+        } @else if (modoTemario() && !doc.isDownloadable && !abrible) {
+          <span class="doc-desc">Documento bloqueado</span>
+        }
+      </ng-template>
+      @let descripcion =
+        contexto
+          ? "biblioteca-contexto-" +
+            doc.id +
+            (mostrarDescripcion ? " biblioteca-descripcion-" + doc.id : "") +
+            (doc.isNew ? " biblioteca-nuevo-" + doc.id : "") +
+            (doc.isLocked ? " biblioteca-premium-" + doc.id : "") +
+            (resumenesR12()[doc.id] ? " biblioteca-avance-" + doc.id : "") +
+            (conteo ? " biblioteca-conteo-" + doc.id : "")
+          : null;
+      @if (modoTemario() && !doc.isDownloadable && !abrible) {
+        <div class="doc-info" [id]="identificador" tabindex="-1">
+          <ng-container [ngTemplateOutlet]="info" />
+        </div>
+      } @else if (abrible) {
+        <a
+          class="doc-info"
+          [id]="identificador"
+          [href]="hrefLibrillo(doc)"
+          [attr.aria-label]="titulo"
+          [attr.aria-describedby]="descripcion"
+          (click)="abrir($event, doc)"
+        >
+          <ng-container [ngTemplateOutlet]="info" />
+        </a>
+      } @else {
+        <button
+          type="button"
+          class="doc-info"
+          [attr.id]="modoTemario() ? identificador : null"
+          [attr.aria-label]="modoTemario() ? titulo : null"
+          [attr.aria-describedby]="descripcion"
+          (click)="
+            modoTemario()
+              ? descargarDocumentoAlumno(doc)
+              : verDocumentoAlumno(doc)
+          "
+        >
+          <ng-container [ngTemplateOutlet]="info" />
+        </button>
+      }
+      @if (!modoTemario() || abrible || !doc.isDownloadable) {
+        <div class="doc-acciones">
+          @if (abrible) {
+            @let etiqueta = etiquetaAccion(resumenesR12()[doc.id]);
+            <a
+              class="p-button p-button-sm librillo-principal"
+              [href]="hrefLibrillo(doc)"
+              [attr.aria-label]="etiqueta + ': ' + titulo"
+              (click)="abrir($event, doc)"
+            >
+              <i class="pi pi-book" aria-hidden="true"></i>
+              <span>{{ etiqueta }}</span>
+            </a>
+          }
+          @if (!modoTemario() && tieneEdicion(doc)) {
+            <a
+              [id]="'librillo-doc-' + doc.id"
+              class="p-button p-button-sm p-button-outlined"
+              [routerLink]="enlaceLibrillo(doc)"
+            >
+              <i class="pi pi-book" aria-hidden="true"></i>
+              <span>Abrir Librillo</span>
+            </a>
+          }
+          @if (modoTemario() && (doc.isDownloadable || !abrible)) {
+            <button
+              pButton
+              type="button"
+              class="p-button-sm p-button-outlined descarga-biblioteca"
+              aria-label="Descargar"
+              pTooltip="Descargar"
+              [disabled]="!doc.isDownloadable"
+              (click)="descargarDocumentoAlumno(doc)"
+            >
+              <i class="pi pi-download" aria-hidden="true"></i>
+              <span class="etiqueta-descarga">Descargar</span>
+            </button>
+          } @else if (!modoTemario()) {
+            <button
+              pButton
+              type="button"
+              (click)="descargarDocumentoAlumno(doc)"
+              class="p-button-sm"
+              icon="pi pi-download"
+              label="Descargar"
+              [disabled]="!doc.isDownloadable"
+            ></button>
+          }
+        </div>
+      }
+    </div>
+  } @empty {
+    @if (modoTemario()) {
+      <p role="status">Este tema todavía no tiene documentos disponibles.</p>
+    }
+  }
+</div>

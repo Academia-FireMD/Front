@@ -12,6 +12,8 @@ import { ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ConfirmationService } from 'primeng/api';
 import { combineLatest, filter, firstValueFrom, switchMap, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AppConfigService } from '../../services/app-config.service';
 import { UserService } from '../../services/user.service';
 import { buildDocumentDownloadFileName } from '../../shared/utils/document-download-file-name';
 import {
@@ -19,6 +21,7 @@ import {
   GenericListMode,
 } from '../../shared/generic-list/generic-list.component';
 import { Documento } from '../../shared/models/documentacion.model';
+import { ModuloApp } from '../../shared/models/modulo-app.enum';
 import { PaginationFilter } from '../../shared/models/pagination.model';
 import { SharedGridComponent } from '../../shared/shared-grid/shared-grid.component';
 import { DocumentosService } from '../services/documentacion.service';
@@ -40,6 +43,7 @@ export class DocumentationOverviewComponent
   activatedRoute = inject(ActivatedRoute);
   service = inject(DocumentosService);
   userService = inject(UserService);
+  private readonly appConfig = inject(AppConfigService);
   confirmationService = inject(ConfirmationService);
   private notificationService = inject(ToastrService);
 
@@ -60,6 +64,24 @@ export class DocumentationOverviewComponent
     isLocked: [false],
     requireWatermark: [false],
   });
+
+  // Edición del Librillo: solo con su módulo encendido.
+  private librilloActivo() {
+    return (
+      environment.librillosMenu &&
+      this.appConfig.isModuloHabilitado(ModuloApp.LIBRILLOS)
+    );
+  }
+
+  puedeEditarLibrillo(documento: Documento) {
+    if (!this.librilloActivo()) return false;
+    if (documento.librillo?.edicion === 'R12') return true;
+    return (
+      this.appConfig.isModuloHabilitado(ModuloApp.LIBRILLO_PDF_INTERACTIVO) &&
+      !!documento.temaId &&
+      /\.pdf(?:$|[?#])/i.test(documento.fileName || documento.url)
+    );
+  }
 
   public mostrarEditarDocumento = false;
   public documentoEditando: Documento | null = null;
@@ -200,7 +222,12 @@ export class DocumentationOverviewComponent
         const [data, queryParams] = e;
         const { expectedRole, type } = data;
         this.expectedRole = expectedRole;
-        return this.service.getDocumentosPublicos$(pagination);
+        // La lista de gestión incluye los librillos que no tienen fichero.
+        return this.expectedRole === 'ADMIN' &&
+          this.mode === 'overview' &&
+          this.librilloActivo()
+          ? this.service.getDocumentosAdministracion$(pagination)
+          : this.service.getDocumentosPublicos$(pagination);
       }),
     );
   }

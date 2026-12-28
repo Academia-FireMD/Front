@@ -21,6 +21,7 @@ import { ToastrService } from 'ngx-toastr';
 import { ConfirmationService } from 'primeng/api';
 import { combineLatest, filter, firstValueFrom, Observable, tap } from 'rxjs';
 import { ExamenesService } from '../../../examen/servicios/examen.service';
+import { LibrilloPdfApiService } from '../../../estudio/previa/librillo-pdf-api.service';
 import { PreguntasService } from '../../../services/preguntas.service';
 import { ReportesFalloService } from '../../../services/reporte-fallo.service';
 import { TemaService } from '../../../services/tema.service';
@@ -58,6 +59,8 @@ export class PreguntasDashboardAdminDetailviewComponent {
   examenesService = inject(ExamenesService);
   confirmationService = inject(ConfirmationService);
   private store = inject(Store<AppState>);
+  private readonly librillo = inject(LibrilloPdfApiService);
+  temaLibrillo?: number;
   @Input() expectedRole: Rol = Rol.ADMIN;
   crearOtroControl = new FormControl(false);
   editorSolucion!: any;
@@ -72,6 +75,22 @@ export class PreguntasDashboardAdminDetailviewComponent {
     this.setLoadedPregunta(cloned);
   }
   @Output() preguntaCreada = new EventEmitter<Pregunta>();
+  // Alta privada del alumno a partir del texto seleccionado en el Librillo.
+  @Input() set desdeTextoLibrillo(datos: { temaId: number; texto: string }) {
+    this.temaLibrillo = datos.temaId;
+    this.mode = 'injected';
+    this.expectedRole = Rol.ALUMNO;
+    this.formGroup.patchValue({
+      temaId: datos.temaId as any,
+      descripcion: '',
+      solucion: datos.texto,
+      respuestas: [datos.texto, '', '', ''],
+      respuestaCorrectaIndex: 0,
+      dificultad: Dificultad.PRIVADAS as any,
+    });
+    this.respuestas.enable();
+    this.initEditor(datos.texto, '');
+  }
 
   public checked = {};
 
@@ -213,7 +232,7 @@ export class PreguntasDashboardAdminDetailviewComponent {
     }
 
     // Cargar exámenes colaborativos activos
-    this.cargarExamenesColaborativos();
+    if (!this.temaLibrillo) this.cargarExamenesColaborativos();
 
     // Suscribirse a cambios en la dificultad
     this.formGroup.get('dificultad')?.valueChanges.subscribe((dificultad) => {
@@ -330,6 +349,7 @@ export class PreguntasDashboardAdminDetailviewComponent {
   }
 
   private async updatePregunta() {
+    if (this.temaLibrillo) return this.crearMaterialLibrillo(this.temaLibrillo);
     const merged = {
       ...this.lastLoadedPregunta(),
       ...this.formGroup.getRawValue(),
@@ -338,6 +358,29 @@ export class PreguntasDashboardAdminDetailviewComponent {
       this.preguntasService.updatePregunta$(merged as Pregunta),
     );
     return result;
+  }
+
+  private async crearMaterialLibrillo(temaId: number) {
+    const { descripcion, solucion, respuestas, respuestaCorrectaIndex } =
+      this.formGroup.getRawValue();
+    const correcta = respuestaCorrectaIndex as number | null;
+    if (correcta === null || correcta < 0 || correcta >= respuestas.length) {
+      this.toast.error('Selecciona la respuesta correcta.');
+      throw new Error('Selecciona la respuesta correcta.');
+    }
+    try {
+      return await firstValueFrom(
+        this.librillo.crearMaterial<Pregunta>(temaId, 'test', {
+          descripcion: descripcion ?? '',
+          solucion: solucion ?? '',
+          respuestas: respuestas.map((respuesta) => respuesta ?? ''),
+          respuestaCorrectaIndex: correcta,
+        }),
+      );
+    } catch (error) {
+      this.toast.error('Revisa el enunciado, la solución y las opciones.');
+      throw error;
+    }
   }
 
   public async actualizarPregunta() {

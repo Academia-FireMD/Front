@@ -133,7 +133,7 @@
             item.routerLink &&
               !item.items?.length &&
               !item.state?.locked &&
-              navigateToPath(item.routerLink)
+              navigateToPath(item.routerLink, item.queryParams)
           "
           [pTooltip]="
             item.state?.locked ? 'Mejora tu suscripción para acceder' : ''
@@ -145,7 +145,7 @@
               ? openUpgradePage()
               : !!item.items && item.items.length > 0
                 ? toggleCollapse(item)
-                : navigateToPath(item.routerLink)
+                : navigateToPath(item.routerLink, item.queryParams)
           "
         >
           <span
@@ -194,8 +194,15 @@
             [routerLink]="!item.state?.locked ? item.routerLink : null"
             [queryParams]="item.queryParams"
             routerLinkActive="router-link-active"
-            [routerLinkActiveOptions]="{ exact: true }"
+            [routerLinkActiveOptions]="
+              item.routerLink === rutaPreviaLibrillo
+                ? opcionesTemarioActivo
+                : { exact: true }
+            "
             ariaCurrentWhenActive="page"
+            [attr.aria-label]="
+              item.routerLink === rutaPreviaLibrillo ? item.label : null
+            "
             (click)="handleMenuItemClick($event, item)"
             [pTooltip]="
               item.state?.locked ? 'Mejora tu suscripción para acceder' : ''
@@ -228,6 +235,19 @@
       aulaInmersiva.activa() ? '100%' : getResponsiveWidth(isMenuExpanded)
     "
   >
+    @if (retornoLibrillo(); as tema) {
+      <div class="px-3 pt-2">
+        <a
+          pButton
+          class="p-button-text"
+          [routerLink]="rutaPreviaLibrillo"
+          [queryParams]="parametrosVistaLibrillo(tema)"
+        >
+          <i class="pi pi-arrow-left mr-2" aria-hidden="true"></i>
+          <span>Volver al Temario</span>
+        </a>
+      </div>
+    }
     <router-outlet></router-outlet>
   </div>
 </div>

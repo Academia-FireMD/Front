@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ConfirmationService } from 'primeng/api';
 import { firstValueFrom } from 'rxjs';
@@ -10,7 +11,11 @@ import {
 import { PreguntasService } from '../../../services/preguntas.service';
 import { TemaService } from '../../../services/tema.service';
 
-import { Dificultad } from '../../../shared/models/pregunta.model';
+import { Dificultad, Tema } from '../../../shared/models/pregunta.model';
+import {
+  parametrosPracticaLibrillo,
+  temaDePracticaLibrillo,
+} from '../../../estudio/previa/previa-librillos';
 import {
   getAllDifficultades,
   getNumeroDePreguntas,
@@ -22,6 +27,11 @@ import {
   styleUrl: './realizar-flash-card-test.component.scss',
 })
 export class RealizarFlashCardTestComponent {
+  private readonly ruta = inject(ActivatedRoute);
+  readonly temaLibrillo = temaDePracticaLibrillo(
+    this.ruta.snapshot?.queryParamMap,
+  );
+  readonly paramsLibrillo = parametrosPracticaLibrillo(this.temaLibrillo);
   fb = inject(FormBuilder);
   toast = inject(ToastrService);
   preguntaService = inject(PreguntasService);
@@ -34,7 +44,7 @@ export class RealizarFlashCardTestComponent {
       [Dificultad.BASICO, Dificultad.INTERMEDIO, Dificultad.DIFICIL],
       Validators.required,
     ],
-    temas: [[], Validators.required],
+    temas: [[] as number[], Validators.required],
     generarTestDeRepaso: [false],
     aleatorio: [true],
   });
@@ -43,6 +53,13 @@ export class RealizarFlashCardTestComponent {
   public preguntas = getNumeroDePreguntas();
   public getAllDifficultades = getAllDifficultades(true, true);
   public generandoTest = false;
+
+  preseleccionarLibrillo(temas: readonly Tema[]) {
+    const tema = this.temaLibrillo;
+    if (!tema || !temas.some(({ id }) => id === tema.id)) return;
+
+    this.formGroup.patchValue({ temas: [tema.id], numPreguntas: 20 });
+  }
 
   private buildPayload(sobreescribir = false): GenerarFlashcardTestDto {
     return {

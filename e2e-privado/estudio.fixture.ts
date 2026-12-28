@@ -6,7 +6,11 @@ import alumnoFixture from '../e2e/fixtures/user-alumno.json';
 type Perfil = 'cv' | 'cam';
 type Rol = 'ALUMNO' | 'ADMIN' | 'SUPERADMIN';
 type Json = Record<string, any>;
-const api = 'http://localhost:3000';
+type Parte = { at: number; j: string };
+const staging = process.env['ESTUDIO_QA_VARIANTE'] === 'staging';
+const api = staging
+  ? 'https://api-staging.tecnikafire.com'
+  : 'http://localhost:3000';
 const path = process.env['ESTUDIO_QA_SOURCES'];
 if (!path)
   throw new Error(
@@ -16,14 +20,51 @@ const psico = readFileSync(
   join(path, 'psicotecnicos-tecnikafire.html'),
   'utf8',
 );
+const librillo = readFileSync(
+  join(path, 'librillo-estatutos-R07.html'),
+  'utf8',
+);
 const motor = require(join(path, 'servidor/psico-gen.js'));
 const SEMANA = '2026-S47';
+const DOC = 704;
+const TEMA = 811;
+const EDU = `/documentos/${DOC}/librillo`;
+const curso = {
+  id: 16,
+  nombre: 'Normativa',
+  temas: [
+    {
+      id: TEMA,
+      numero: 4,
+      descripcion: 'Estatutos de prueba',
+      documentos: [
+        {
+          id: DOC,
+          identificador: 'Original · Estatutos',
+          fileName: 'estatutos-qa.pdf',
+          isDownloadable: true,
+          librillo: { edicion: 'R07', titulo: 'Estatutos del Consorcio' },
+        },
+        { id: DOC + 1, identificador: 'Modificación', isDownloadable: true },
+        {
+          id: DOC + 2,
+          identificador: 'Resumen bloqueado',
+          isLocked: true,
+          isDownloadable: false,
+        },
+      ],
+    },
+  ],
+};
+
 interface Cuenta {
   state: Json | null;
   rev: number;
   updatedAt: number;
   alias: string | null;
   operaciones: Map<string, { body: string; reply: Json }>;
+  partes: Map<string, Parte>;
+  borrado: number;
   examenes: Partial<Record<Perfil, Json>>;
 }
 
@@ -34,10 +75,15 @@ export function servidorEstudio() {
     offline: false,
     pause: false,
     loseNextSave: false,
-    modulos: true as boolean | undefined,
+    loseNextReset: false,
+    dinamica: 'R07',
+    contenidoObsoleto: false,
+    contenidoRevision: '',
+    modulos: true,
     asistente: false,
     tipoSuscripcion: 'BASIC',
     suscripcionVigente: true,
+    piloto: 1 as number | number[],
   };
   const avisos: Json[] = [];
   const cuenta = (id: number) => {
@@ -48,6 +94,8 @@ export function servidorEstudio() {
         updatedAt: 0,
         alias: null,
         operaciones: new Map(),
+        partes: new Map(),
+        borrado: 0,
         examenes: {},
       });
     return cuentas.get(id)!;
@@ -67,6 +115,7 @@ export function servidorEstudio() {
     const endpoint = url.pathname;
     const p: Perfil = url.searchParams.get('p') === 'cam' ? 'cam' : 'cv';
     const body = request.postDataJSON() ?? {};
+    const tienePiloto = [opciones.piloto].flat().includes(id);
     const json = (value: unknown, status = 200) =>
       route.fulfill({ status, json: value });
     const alumno = {
@@ -99,6 +148,7 @@ export function servidorEstudio() {
         TEST: true,
         FLASHCARDS: true,
         PSICOTECNICOS: opciones.modulos,
+        LIBRILLOS: opciones.modulos,
       });
     if (['/user/profile', '/user/me', '/user/get-by-email'].includes(endpoint))
       return json(alumno);
@@ -110,12 +160,33 @@ export function servidorEstudio() {
           : {},
         403,
       );
-    if (!endpoint.startsWith('/psico')) return json([]);
+    if (endpoint === '/documentos/tree') {
+      peticiones.push({ account: id, endpoint, body });
+      const temas = curso.temas.map((tema) => ({
+        ...tema,
+        documentos: tema.documentos.map((documento) => ({
+          ...documento,
+          ...(tienePiloto && documento.librillo && opciones.dinamica === 'R12'
+            ? { fileName: null, isDownloadable: false }
+            : {}),
+          librillo:
+            tienePiloto && documento.librillo
+              ? { ...documento.librillo, edicion: opciones.dinamica }
+              : undefined,
+        })),
+      }));
+      return json([{ ...curso, temas }]);
+    }
+    if (endpoint.startsWith('/documentos/') && !endpoint.startsWith(EDU))
+      return json({}, 404);
+    if (!endpoint.startsWith('/psico') && !endpoint.startsWith(EDU))
+      return json([]);
     if (request.headers()['authorization'] !== `Bearer ${jwt}`)
       return json({}, 401);
     if (endpoint.startsWith('/psico/admin') && rol === 'ALUMNO')
       return json({}, 403);
     if (!opciones.modulos) return json({}, 403);
+    if (endpoint.startsWith(EDU) && !tienePiloto) return json({}, 404);
     const state = cuenta(id);
     peticiones.push({ account: id, endpoint, body });
     if (endpoint === '/psico/app')
@@ -124,7 +195,58 @@ export function servidorEstudio() {
         contentType: 'text/html; charset=utf-8',
         headers: { 'Cache-Control': 'private, no-store' },
       });
+    if (endpoint === EDU)
+      return json({
+        documentoId: DOC,
+        edicion: opciones.dinamica,
+        titulo: 'Estatutos del Consorcio',
+      });
+    if (endpoint === EDU + '/estudio')
+      return json({ message: 'Cannot GET ' + endpoint }, 404);
+    if (
+      endpoint.startsWith(EDU) &&
+      url.searchParams.get('edicion') !== opciones.dinamica
+    )
+      return json({ message: 'La edición del librillo ha cambiado' }, 409);
+    if (endpoint === EDU + '/app') {
+      if (opciones.dinamica === 'R12' && !process.env['ESTUDIO_QA_R12_HTML'])
+        throw new Error(
+          'Indica ESTUDIO_QA_R12_HTML con el HTML privado generado por Server.',
+        );
+      let html =
+        opciones.dinamica === 'R12' && process.env['ESTUDIO_QA_R12_HTML']
+          ? readFileSync(process.env['ESTUDIO_QA_R12_HTML'], 'utf8')
+          : opciones.dinamica === 'R07'
+            ? librillo
+            : librillo.replace(
+                'const DOC = {',
+                `TXT[1].bloques[0][1] += ' [Edición de QA]';\nconst DOC = {`,
+              );
+      if (opciones.dinamica === 'R12' && opciones.contenidoRevision)
+        html = html.replace(
+          /(<meta name="tf-librillo-contenido" content=")[^"]+/,
+          `$1${opciones.contenidoRevision}`,
+        );
+      return route.fulfill({
+        body: html,
+        contentType: 'text/html; charset=utf-8',
+      });
+    }
     if (opciones.offline) return route.abort('internetdisconnected');
+    if (
+      opciones.dinamica === 'R12' &&
+      [EDU + '/indice', EDU + '/leer', EDU + '/guardar'].includes(endpoint)
+    ) {
+      const html = readFileSync(process.env['ESTUDIO_QA_R12_HTML']!, 'utf8');
+      const revision =
+        opciones.contenidoRevision ||
+        /<meta name="tf-librillo-contenido" content="([^"]+)"/.exec(html)?.[1];
+      if (
+        opciones.contenidoObsoleto ||
+        request.headers()['x-librillo-contenido'] !== revision
+      )
+        return json({ error: 'librillo_contenido_obsoleto' }, 409);
+    }
     if (endpoint === '/psico/me') {
       const reto = (p: Perfil) => ({
         week: SEMANA,
@@ -296,6 +418,53 @@ export function servidorEstudio() {
         ],
       });
     if (endpoint === '/psico/admin/reports/done') return json({ removed: 1 });
+    if (endpoint === EDU + '/indice')
+      return json({
+        borrado: state.borrado,
+        partes: Object.fromEntries(
+          [...state.partes].map(([k, v]) => [k, v.at]),
+        ),
+      });
+    if (endpoint === EDU + '/leer')
+      return json({
+        partes: Object.fromEntries(
+          [...state.partes].filter(([k]) => body.nombres.includes(k)),
+        ),
+      });
+    if (endpoint === EDU + '/guardar') {
+      const borrado = body.borrado ?? 0;
+      if (body.borrar === true) {
+        if (borrado === state.borrado) {
+          state.partes.clear();
+          state.borrado++;
+          if (opciones.loseNextReset) {
+            opciones.loseNextReset = false;
+            return route.abort('failed');
+          }
+        }
+        return json({ partes: {}, borrado: state.borrado });
+      }
+      if (borrado !== state.borrado)
+        return json(
+          { error: 'librillo_reiniciado', borrado: state.borrado },
+          409,
+        );
+      const partes = Object.fromEntries(
+        Object.entries(body.partes).map(([nombre, incoming]) => {
+          const { base, at, j } = incoming as Parte & { base: number };
+          const existing = state.partes.get(nombre);
+          if (base !== (existing?.at ?? 0))
+            return [
+              nombre,
+              { ok: false, at: existing?.at ?? 0, j: existing?.j ?? null },
+            ];
+          if (j === null) state.partes.delete(nombre);
+          else state.partes.set(nombre, { at, j });
+          return [nombre, { ok: true, at }];
+        }),
+      );
+      return json({ partes, borrado: state.borrado });
+    }
     return json({}, 404);
   }
 
@@ -315,11 +484,10 @@ export function servidorEstudio() {
         }),
       ).toString('base64url') +
       '.qa';
-    const appOrigin = `http://127.0.0.1:${Number(process.env['ESTUDIO_QA_PORT'] ?? '43151')}`;
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin === api) return apiRoute(route, id, rol, jwt);
-      if (url.origin === appOrigin) return route.continue();
+      if (url.hostname === '127.0.0.1') return route.continue();
       return route.abort('blockedbyclient');
     });
     const page = await context.newPage();
@@ -330,13 +498,13 @@ export function servidorEstudio() {
       },
       {
         token: jwt,
-        origin: appOrigin,
+        origin: `http://127.0.0.1:${Number(process.env['ESTUDIO_QA_PORT'] ?? '43129')}`,
       },
     );
     return page;
   }
 
-  return { cuenta, peticiones, opciones, preparar };
+  return { cuenta, peticiones, opciones, preparar, DOC, TEMA, SEMANA, staging };
 }
 
 function crearExamen(p: Perfil) {
