@@ -859,7 +859,10 @@ export class EstudioWorkspaceComponent {
       this.url.set(
         this.sanitizer.bypassSecurityTrustResourceUrl(data.objectUrl + q),
       );
-      this.historialTextual.set(this.puedeRecuperarPdf(data));
+      // En la vista única un PDF nunca tuvo otra versión: no hay qué consultar.
+      this.historialTextual.set(
+        !this.integrado && this.puedeRecuperarPdf(data),
+      );
       this.estadoHistorialTextual.set('');
       if (this.puedeRecuperarPdf(data)) void this.cargarRecuperacionPdf(data);
       if (

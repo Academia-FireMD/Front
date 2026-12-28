@@ -200,7 +200,7 @@ test('la ruta de estudio individual abre PDF autorizado sin edición catalogada'
     page.getByRole('button', {
       name: 'Consultar trabajo anterior en el servidor',
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByText('Hay trabajo personal de una versión o visor anterior.', {
       exact: false,
