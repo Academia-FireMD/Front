@@ -1,5 +1,13 @@
 import { sustituir } from './estudio-documento.util';
 
+// `documental` es la sección «Material del documento» que añade el lector al
+// final: no es una hoja y no cuenta en «Hoja 3 de 19».
+export const PUBLICAR_RESUMEN_R12 = `const publicarResumen = () => {
+    const hojas = DOC.hojas.filter(h=>!h.documental).length;
+    const resumen = {hoja:Math.min(S.hoja+1,hojas),hojas,contestadas:TESTS.filter(q=>!!S.ans[q.id]).length,preguntas:TESTS.length};
+    void window.TF_ESTUDIO.resumenR12(resumen).catch(()=>window.TF_ESTUDIO.status('limited'));
+  };`;
+
 /** Adaptación del motor R12 del lector interactivo. La previa editorial no
  * usa estas operaciones, ni participa en el almacén del alumno. */
 export function adaptarCapacidadesR12(html: string): string {
@@ -115,10 +123,7 @@ function vozInit() {`,
   );
   cambiar(
     'const saveNow = () => { clearTimeout(saveT);',
-    `const publicarResumen = () => {
-    const resumen = {hoja:S.hoja+1,hojas:DOC.hojas.length,contestadas:TESTS.filter(q=>!!S.ans[q.id]).length,preguntas:TESTS.length};
-    void window.TF_ESTUDIO.resumenR12(resumen).catch(()=>window.TF_ESTUDIO.status('limited'));
-  };
+    `${PUBLICAR_RESUMEN_R12}
   const saveNow = () => { clearTimeout(saveT); publicarResumen();`,
   );
   cambiar(

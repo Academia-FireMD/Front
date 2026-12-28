@@ -1,3 +1,4 @@
+import { PUBLICAR_RESUMEN_R12 } from './estudio-capacidades-r12';
 import {
   CapacidadesEstudioR12,
   mensajeDeInstancia,
@@ -54,6 +55,31 @@ describe('capacidades delimitadas del R12', () => {
       { ...datos, hojas: Infinity },
     ])
       expect(validarResumenR12(invalido)).toBeNull();
+  });
+
+  it.each([
+    ['en una hoja', 2, 3],
+    ['en «Material del documento»', 19, 19],
+  ])('el avance cuenta solo hojas reales: %s', (_caso, actual, hoja) => {
+    const resumenR12 = jest.fn().mockResolvedValue(undefined);
+    new Function(
+      'S',
+      'DOC',
+      'TESTS',
+      'window',
+      PUBLICAR_RESUMEN_R12 + 'publicarResumen();',
+    )(
+      { hoja: actual, ans: { a: 1 } },
+      { hojas: [...Array(19).fill({}), { documental: true }] },
+      [{ id: 'a' }, { id: 'b' }],
+      { TF_ESTUDIO: { resumenR12 } },
+    );
+    expect(resumenR12).toHaveBeenCalledWith({
+      hoja,
+      hojas: 19,
+      contestadas: 1,
+      preguntas: 2,
+    });
   });
 
   it('solo acepta preferencias compartibles fechadas y excluye códigos y resultados', () => {
