@@ -166,6 +166,64 @@ describe('Documentos del tema', () => {
     expect(fixture.nativeElement.textContent).toContain('Versión ampliada');
   });
 
+  it('señala los que tienen preguntas y solo ofrece descargar los publicados', () => {
+    const preparado = {
+      ...documento,
+      isLocked: true,
+      librillo: { edicion: 'R12' as const, titulo: 'Estatutos' },
+    };
+    const sinPublicar = { ...preparado, id: 146, isDownloadable: false };
+    const soloPdf = { ...documento, id: 147, librillo: null };
+    const lista = [preparado, sinPublicar, soloPdf];
+    fixture.componentRef.setInput('documentos', lista);
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.componentRef.setInput(
+      'biblioteca',
+      crearBibliotecaDocumentos([
+        {
+          id: 1,
+          nombre: 'Normativa',
+          temas: [
+            { id: 47, numero: 47, descripcion: 'Tema', documentos: lista },
+          ],
+        },
+      ]),
+    );
+    fixture.detectChanges();
+    const ficha = (id: number) =>
+      q(`#temario-doc-${id}`).closest('.documento-item')!;
+    const vista = (id: number) => ({
+      etiqueta: ficha(id).querySelector('.badge-librillo')?.textContent?.trim(),
+      leida: q(`#temario-doc-${id}`)
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .includes(`biblioteca-preguntas-${id}`),
+      abre: !!ficha(id).querySelector('.librillo-principal'),
+      descarga: !!ficha(id).querySelector('.descarga-biblioteca'),
+      candadoRojo: !!ficha(id).querySelector('.pi-lock.text-red-500'),
+    });
+    const etiqueta = 'Librillo con preguntas';
+    const comun = { abre: true, candadoRojo: false };
+    expect(vista(145)).toEqual({
+      ...comun,
+      etiqueta,
+      leida: true,
+      descarga: true,
+    });
+    expect(vista(146)).toEqual({
+      ...comun,
+      etiqueta,
+      leida: true,
+      descarga: false,
+    });
+    expect(vista(147)).toEqual({
+      ...comun,
+      etiqueta: undefined,
+      leida: false,
+      descarga: true,
+    });
+  });
+
   it('abre un preparado sin PDF y no muestra una descarga inexistente', () => {
     documento.isDownloadable = false;
     documento.url = null as unknown as string;

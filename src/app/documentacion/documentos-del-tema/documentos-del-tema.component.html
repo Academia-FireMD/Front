@@ -43,11 +43,11 @@
             <i
               class="pi pi-lock"
               aria-hidden="true"
-              [class.text-orange-500]="doc.isDownloadable"
-              [class.text-red-500]="!doc.isDownloadable"
+              [class.text-orange-500]="abrible || doc.isDownloadable"
+              [class.text-red-500]="!abrible && !doc.isDownloadable"
               [pTooltip]="
                 abrible && !doc.isDownloadable
-                  ? 'Edición interactiva disponible'
+                  ? 'Documento premium - Disponible en el Librillo'
                   : doc.isDownloadable
                     ? 'Documento premium - Puedes descargarlo'
                     : 'Documento premium - Requiere suscripción PREMIUM o ADVANCED'
@@ -55,6 +55,13 @@
             ></i>
           }
           <span>{{ titulo }}</span>
+          @if (preparado) {
+            <span
+              class="badge-librillo"
+              [attr.id]="contexto ? 'biblioteca-preguntas-' + doc.id : null"
+              >Librillo con preguntas</span
+            >
+          }
           @if (doc.isNew) {
             <span
               class="badge-new"
@@ -107,6 +114,7 @@
           ? "biblioteca-contexto-" +
             doc.id +
             (mostrarDescripcion ? " biblioteca-descripcion-" + doc.id : "") +
+            (preparado ? " biblioteca-preguntas-" + doc.id : "") +
             (doc.isNew ? " biblioteca-nuevo-" + doc.id : "") +
             (doc.isLocked ? " biblioteca-premium-" + doc.id : "") +
             (resumenesR12()[doc.id] ? " biblioteca-avance-" + doc.id : "") +
