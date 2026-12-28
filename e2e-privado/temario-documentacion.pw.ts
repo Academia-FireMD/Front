@@ -274,7 +274,12 @@ test.describe('Documentación y Temario integrados', () => {
         page.getByText(tituloPdf(0), { exact: true }).first(),
       ).toBeVisible();
       await page.goto(rutaTemario + '?tema=' + temaId + '&vista=documentos');
-      await expect(page).toHaveURL(rutaAdmin + '?temaId=' + temaId);
+      // La lista de administración añade después su página y búsqueda a la dirección.
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname.endsWith('/app/documentacion') &&
+          url.searchParams.get('temaId') === String(temaId),
+      );
       await expect
         .poll(() => consultas.at(-1)?.where)
         .toMatchObject({
