@@ -1,0 +1,59 @@
+.secundario {
+  color: var(--text-color-secondary);
+}
+
+.lista,
+.respuestas,
+.motivos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tarjeta {
+  border: 1px solid var(--campus-module-edge, var(--surface-border));
+  border-radius: 8px;
+  padding: 1rem;
+  color: var(--text-color);
+  overflow-wrap: anywhere;
+
+  & + & {
+    margin-top: 0.75rem;
+  }
+}
+
+.texto {
+  white-space: pre-wrap;
+}
+
+.respuestas {
+  margin-bottom: 0.75rem;
+
+  li {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+  }
+}
+
+.correcta {
+  background: var(--campus-module-subtle, var(--surface-hover));
+}
+
+.marca {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.motivos {
+  margin-bottom: 0.75rem;
+
+  li {
+    border-left: 3px solid var(--campus-module-edge, var(--surface-border));
+    padding-left: 0.75rem;
+  }
+
+  li + li {
+    margin-top: 0.5rem;
+  }
+}

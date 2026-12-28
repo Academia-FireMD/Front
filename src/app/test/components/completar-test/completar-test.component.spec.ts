@@ -566,4 +566,64 @@ describe('CompletarTestComponent — integration', () => {
       );
     });
   });
+
+  describe('Impugnar pregunta durante el examen', () => {
+    let impugnar: jest.Mock;
+    let toast: { success: jest.Mock; error: jest.Mock };
+
+    beforeEach(fakeAsync(() => {
+      component.testId = 123;
+      fixture.detectChanges();
+      tick(200);
+      impugnar = jest.fn(() => of({ estado: 'PENDIENTE' }));
+      (component as any).examenesService = {
+        impugnarPreguntaDesdeTest$: impugnar,
+      };
+      toast = (component as any).toast;
+      toast.success.mockClear();
+      toast.error.mockClear();
+      testServiceMock.getTestById.mockClear();
+      component.displayImpugnacionDialog = true;
+      component.motivoImpugnacion.setValue('La respuesta está mal planteada');
+    }));
+
+    it('avisa a los profesores sin recargar el test', async () => {
+      await component.submitImpugnacion();
+
+      expect(impugnar).toHaveBeenCalledWith(
+        123,
+        component.lastLoadedTest.preguntas[0].id,
+        'La respuesta está mal planteada',
+      );
+      expect(toast.success).toHaveBeenCalledWith(
+        'Hemos avisado a los profesores. Si la anulan, tu nota se corrige sola.',
+      );
+      expect(testServiceMock.getTestById).not.toHaveBeenCalled();
+      expect(component.displayImpugnacionDialog).toBe(false);
+    });
+
+    it('muestra el error del servidor y deja el diálogo abierto', async () => {
+      impugnar.mockReturnValue(
+        throwError(() => ({
+          error: { message: 'Ya has impugnado esta pregunta' },
+        })),
+      );
+
+      await component.submitImpugnacion();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'Ya has impugnado esta pregunta',
+      );
+      expect(component.displayImpugnacionDialog).toBe(true);
+      expect(component.enviandoImpugnacion).toBe(false);
+    });
+
+    it('no envía dos veces mientras está en curso', async () => {
+      const primero = component.submitImpugnacion();
+      const segundo = component.submitImpugnacion();
+      await Promise.all([primero, segundo]);
+
+      expect(impugnar).toHaveBeenCalledTimes(1);
+    });
+  });
 });

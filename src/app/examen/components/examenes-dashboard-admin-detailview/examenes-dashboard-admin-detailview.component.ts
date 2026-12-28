@@ -49,6 +49,7 @@ import {
   CondicionColaborativa,
   EstadoExamen,
   Examen,
+  ImpugnacionesExamen,
   TipoAcceso,
 } from '../../models/examen.model';
 import { ExamenesService } from '../../servicios/examen.service';
@@ -370,7 +371,11 @@ export class ExamenesDashboardAdminDetailviewComponent {
   }
 
   private setLoadedExamen(examen: Examen) {
+    const primeraCarga = !this.lastLoadedExamen();
     this.lastLoadedExamen.set(examen);
+    if (primeraCarga) {
+      this.loadImpugnaciones().then(() => this.irAImpugnaciones());
+    }
     this.formGroup.patchValue({
       titulo: examen.titulo,
       descripcion: examen.descripcion || '',
@@ -919,24 +924,125 @@ export class ExamenesDashboardAdminDetailviewComponent {
   }
 
   public async confirmarImpugnacion() {
-    if (!this.preguntaAImpugnar) return;
+    const testPregunta = this.preguntaAImpugnar;
+    if (!testPregunta) return;
+    const preguntaId = testPregunta.pregunta.id;
+    const anular = !testPregunta.impugnada;
 
-    try {
+    await this.resolverImpugnacion(preguntaId, async () => {
       await firstValueFrom(
         this.examenesService.impugnarPregunta$(
           this.getId() as number,
-          this.preguntaAImpugnar.pregunta.id,
-          !this.preguntaAImpugnar.impugnada,
+          preguntaId,
+          anular,
           this.motivoImpugnacion,
         ),
       );
-
-      this.toast.success('Pregunta impugnada/desimpugnada correctamente');
+      this.toast.success(
+        anular ? 'Pregunta anulada para todos' : 'La pregunta vuelve a contar',
+      );
       this.impugnacionDialogVisible = false;
       this.preguntaAImpugnar = null;
       this.motivoImpugnacion = '';
-      this.loadExamen();
-    } catch (error) {}
+    });
+  }
+
+  // Impugnaciones de los alumnos
+  public impugnaciones = signal<ImpugnacionesExamen | null>(null);
+  public errorImpugnaciones = signal(false);
+  public preguntaEnProceso = signal<number | null>(null);
+
+  public get mostrarImpugnaciones(): boolean {
+    return (
+      this.errorImpugnaciones() || !!this.impugnaciones()?.preguntas.length
+    );
+  }
+
+  /** Aviso del diálogo: cambiar una anulación recalcula las notas de todos. */
+  public get avisoImpugnacion(): string {
+    const alumnos = this.impugnaciones()?.alumnos ?? 0;
+    const afectados =
+      alumnos === 0
+        ? 'Cambiará la nota de quien ya haya hecho o empezado este examen'
+        : alumnos === 1
+          ? 'Cambiará la nota del alumno que ya ha hecho o empezado este examen'
+          : `Cambiará la nota de los ${alumnos} alumnos que ya han hecho o empezado este examen`;
+    const efecto = this.preguntaAImpugnar?.impugnada
+      ? 'La pregunta volverá a contar.'
+      : 'En su lugar contará una pregunta de reserva, si queda alguna.';
+    return `${afectados}, y la de quien lo haga después. ${efecto}`;
+  }
+
+  public async loadImpugnaciones() {
+    if (this.getId() === 'new') return;
+    this.errorImpugnaciones.set(false);
+    try {
+      this.impugnaciones.set(
+        await firstValueFrom(
+          this.examenesService.getImpugnaciones$(this.getId() as number),
+        ),
+      );
+    } catch (error) {
+      console.error('Error al cargar las impugnaciones:', error);
+      this.errorImpugnaciones.set(true);
+    }
+  }
+
+  public abrirDialogoImpugnacionPorId(preguntaId: number, anulada: boolean) {
+    const testPregunta: any = this.lastLoadedTestPreguntas().find(
+      (tp) => tp.pregunta.id === preguntaId,
+    );
+    this.abrirDialogoImpugnacion({
+      pregunta: { id: preguntaId },
+      impugnada: anulada,
+      motivoImpugnacion: testPregunta?.motivoImpugnacion,
+    });
+  }
+
+  public async mantenerPregunta(preguntaId: number) {
+    const accion = async () => {
+      await firstValueFrom(
+        this.examenesService.mantenerPregunta$(
+          this.getId() as number,
+          preguntaId,
+        ),
+      );
+      this.toast.success('La pregunta se mantiene');
+    };
+    // No cambia el examen: recargarlo borraría lo que haya sin guardar.
+    await this.resolverImpugnacion(preguntaId, accion, false);
+  }
+
+  /**
+   * Una sola acción a la vez. Recarga también si falla: el estado puede haber
+   * cambiado en el servidor (p. ej. «ya anulada»).
+   */
+  private async resolverImpugnacion(
+    preguntaId: number,
+    accion: () => Promise<void>,
+    recargarExamen = true,
+  ) {
+    if (this.preguntaEnProceso() !== null) return;
+    this.preguntaEnProceso.set(preguntaId);
+    try {
+      await accion();
+    } catch (error) {
+      // El mensaje del servidor ya lo muestra ApiBaseService.
+    } finally {
+      if (recargarExamen) this.loadExamen();
+      await this.loadImpugnaciones();
+      this.preguntaEnProceso.set(null);
+    }
+  }
+
+  private irAImpugnaciones() {
+    if (this.activedRoute.snapshot.fragment !== 'impugnaciones') return;
+    this.activeTabIndex = 0;
+    setTimeout(() =>
+      document
+        .getElementById('impugnaciones')
+        ?.scrollIntoView({ block: 'start' }),
+    );
   }
 
   // Results and analytics methods

@@ -124,7 +124,7 @@
 <p-dialog
   [(visible)]="displayImpugnacionDialog"
   modal="modal"
-  header="Impugnar Pregunta"
+  header="Impugnar pregunta"
   [breakpoints]="{ '1199px': '85vw', '575px': '90vw' }"
   [style]="{ width: '75vw' }"
   [closable]="true"
@@ -133,9 +133,8 @@
   <div class="flex flex-column gap-3 py-3">
     <h4 class="m-0">Impugnar esta pregunta</h4>
     <p class="m-0">
-      Si consideras que esta pregunta tiene algún error o problema, puedes
-      impugnarla. Los administradores revisarán tu solicitud y tomarán las
-      medidas necesarias.
+      Avisaremos a los profesores para que la revisen. Tu nota no cambia ahora:
+      si la anulan, se corrige sola para todos.
     </p>
     <p class="m-0 text-sm text-gray-600">
       Describe el motivo de la impugnación (mínimo 10 caracteres):
@@ -160,8 +159,9 @@
     <button
       type="button"
       pButton
-      label="Impugnar"
-      [disabled]="motivoImpugnacion.invalid"
+      label="Enviar impugnación"
+      [disabled]="motivoImpugnacion.invalid || enviandoImpugnacion"
+      [loading]="enviandoImpugnacion"
       (click)="submitImpugnacion()"
       icon="pi pi-flag"
     ></button>

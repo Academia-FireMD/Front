@@ -125,6 +125,7 @@ export class CompletarTestComponent {
   public displayFalloDialog = false;
   public displayImpugnacionDialog = false;
   public displayFinalizarDialog = false;
+  public enviandoImpugnacion = false;
   public motivoImpugnacion = new FormControl('', [
     Validators.required,
     Validators.minLength(10),
@@ -870,6 +871,7 @@ export class CompletarTestComponent {
   }
 
   public async submitImpugnacion() {
+    if (this.enviandoImpugnacion) return;
     if (this.motivoImpugnacion.invalid) {
       this.toast.error(
         'El motivo de impugnación debe tener al menos 10 caracteres',
@@ -877,6 +879,7 @@ export class CompletarTestComponent {
       return;
     }
 
+    this.enviandoImpugnacion = true;
     try {
       await firstValueFrom(
         this.examenesService.impugnarPreguntaDesdeTest$(
@@ -886,17 +889,17 @@ export class CompletarTestComponent {
         ),
       );
       this.toast.success(
-        'Pregunta impugnada exitosamente. Los administradores han sido notificados y revisarán tu solicitud.',
+        'Hemos avisado a los profesores. Si la anulan, tu nota se corrige sola.',
       );
       this.displayImpugnacionDialog = false;
       this.motivoImpugnacion.reset();
-      // Recargar el test para mostrar la pregunta como impugnada
-      await firstValueFrom(this.loadTest());
     } catch (error: any) {
       this.toast.error(
         error?.error?.message ||
           'Error al impugnar la pregunta. Intenta de nuevo.',
       );
+    } finally {
+      this.enviandoImpugnacion = false;
     }
   }
 

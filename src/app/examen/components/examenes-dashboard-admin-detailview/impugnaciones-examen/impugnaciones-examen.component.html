@@ -1,0 +1,118 @@
+<section aria-labelledby="impugnaciones-titulo">
+  <h4 class="mb-2 text-primary" id="impugnaciones-titulo">
+    Impugnadas por los alumnos
+  </h4>
+
+  @if (errorCarga()) {
+    <div class="flex flex-wrap align-items-center gap-2" role="alert">
+      <span>No hemos podido cargar las impugnaciones.</span>
+      <p-button
+        label="Reintentar"
+        icon="pi pi-refresh"
+        [outlined]="true"
+        size="small"
+        (onClick)="reintentar.emit()"
+      />
+    </div>
+  }
+
+  @if (impugnaciones(); as datos) {
+    <p class="mt-0 mb-3 secundario" role="status">
+      @switch (datos.pendientes) {
+        @case (0) {
+          No queda ninguna por revisar.
+        }
+        @case (1) {
+          1 pregunta por revisar.
+        }
+        @default {
+          {{ datos.pendientes }} preguntas por revisar.
+        }
+      }
+    </p>
+
+    <ul class="lista">
+      @for (pregunta of preguntas(); track pregunta.preguntaId) {
+        <li class="tarjeta" data-testid="impugnacion">
+          <div class="flex flex-wrap align-items-center gap-2 mb-2">
+            <strong>{{ pregunta.identificador }}</strong>
+            @if (pregunta.anulada) {
+              <p-tag severity="danger" value="Anulada para todos" />
+            } @else if (porRevisar(pregunta)) {
+              <p-tag severity="warning" value="Por revisar" />
+            } @else {
+              <p-tag severity="success" value="Se mantiene" />
+            }
+            @if (pregunta.deReserva) {
+              <p-tag severity="info" value="De reserva" />
+            }
+          </div>
+
+          <p class="texto mt-0 mb-2">{{ pregunta.descripcion }}</p>
+
+          <ul class="respuestas">
+            @for (respuesta of pregunta.respuestas; track $index) {
+              @if ($index === pregunta.respuestaCorrectaIndex) {
+                <li class="correcta" data-testid="respuesta-correcta">
+                  <strong>{{ getLetter($index) }}.</strong> {{ respuesta }}
+                  <span class="marca">
+                    <i class="pi pi-check" aria-hidden="true"></i> Correcta
+                  </span>
+                </li>
+              } @else {
+                <li>
+                  <strong>{{ getLetter($index) }}.</strong> {{ respuesta }}
+                </li>
+              }
+            }
+          </ul>
+
+          <ul class="motivos">
+            @for (solicitud of pregunta.solicitudes; track solicitud.id) {
+              <li>
+                <span class="secundario">
+                  {{ solicitud.alumno }} ·
+                  {{ solicitud.createdAt | date: "d/M/yyyy, H:mm" }}
+                </span>
+                <div class="texto">{{ solicitud.motivo }}</div>
+              </li>
+            }
+          </ul>
+
+          <div class="flex flex-wrap gap-2">
+            @if (pregunta.anulada) {
+              <p-button
+                label="Volver a contar"
+                icon="pi pi-undo"
+                [outlined]="true"
+                size="small"
+                [disabled]="preguntaEnProceso() !== null"
+                (onClick)="volverAContar.emit(pregunta.preguntaId)"
+              />
+            } @else {
+              <p-button
+                label="Anular para todos"
+                icon="pi pi-ban"
+                severity="danger"
+                size="small"
+                [disabled]="preguntaEnProceso() !== null"
+                (onClick)="anular.emit(pregunta.preguntaId)"
+              />
+              @if (porRevisar(pregunta)) {
+                <p-button
+                  label="Mantener"
+                  icon="pi pi-check"
+                  [outlined]="true"
+                  size="small"
+                  [loading]="preguntaEnProceso() === pregunta.preguntaId"
+                  [disabled]="preguntaEnProceso() !== null"
+                  (onClick)="mantener.emit(pregunta.preguntaId)"
+                />
+              }
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

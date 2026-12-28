@@ -15,6 +15,7 @@ import {
   ComprarSimulacroCofResponse,
   ComprarSimulacroCofDto,
   Examen,
+  ImpugnacionesExamen,
   SimulacroTienda,
 } from '../models/examen.model';
 
@@ -261,6 +262,24 @@ export class ExamenesService extends ApiBaseService {
       impugnada,
       motivoImpugnacion,
     });
+  }
+
+  /** El fallo lo pinta el propio bloque con «Reintentar», sin toast. */
+  public getImpugnaciones$(examenId: number): Observable<ImpugnacionesExamen> {
+    return this.get(
+      `/${examenId}/impugnaciones`,
+      true,
+    ) as Observable<ImpugnacionesExamen>;
+  }
+
+  public mantenerPregunta$(
+    examenId: number,
+    preguntaId: number,
+  ): Observable<{ resueltas: number }> {
+    return this.post(
+      `/${examenId}/preguntas/${preguntaId}/impugnaciones/mantener`,
+      {},
+    ) as Observable<{ resueltas: number }>;
   }
 
   public impugnarPreguntaDesdeTest$(
