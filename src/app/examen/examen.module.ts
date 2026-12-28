@@ -31,6 +31,7 @@ import { AsyncButtonComponent } from '../shared/components/async-button/async-bu
 import { GenericListComponent } from '../shared/generic-list/generic-list.component';
 import { SharedModule } from '../shared/shared.module';
 import { ExamenesDashboardAdminDetailviewComponent } from './components/examenes-dashboard-admin-detailview/examenes-dashboard-admin-detailview.component';
+import { ImpugnacionesExamenComponent } from './components/examenes-dashboard-admin-detailview/impugnaciones-examen/impugnaciones-examen.component';
 import { ExamenesDashboardAdminComponent } from './components/examenes-dashboard-admin/examenes-dashboard-admin.component';
 import { ExamenesRealizadosAlumnoComponent } from './components/examenes-realizados-alumno/examenes-realizados-alumno.component';
 import { ExamenRoutingModule } from './examen-routing.module';
@@ -71,7 +72,8 @@ import { ExamenRoutingModule } from './examen-routing.module';
     TagModule,
     AsyncButtonComponent,
     GenericListComponent,
-    MessageModule
+    MessageModule,
+    ImpugnacionesExamenComponent,
   ],
   providers: [ConfirmationService, { provide: LOCALE_ID, useValue: 'es' },
 

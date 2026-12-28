@@ -3,6 +3,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { roleGuard } from './guards/auth/role.guard';
 import type { EstudioWorkspaceComponent } from './estudio/estudio-workspace.component';
+import { campusSessionGuard } from './guards/campus-session.guard';
 import { moduloGuard } from './guards/modulo.guard';
 import { SubscriptionGuard } from './guards/subscription.guard';
 import { superadminGuard } from './guards/superadmin.guard';
@@ -30,6 +31,7 @@ export const routes: Routes = [
   {
     path: 'app',
     component: LayoutComponent,
+    canActivateChild: [campusSessionGuard],
     children: [
       {
         path: 'profile',

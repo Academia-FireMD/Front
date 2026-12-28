@@ -334,6 +334,23 @@
                   </div>
                 </div>
 
+                <div
+                  id="impugnaciones"
+                  class="mb-4"
+                  style="scroll-margin-top: 6rem"
+                  *ngIf="mostrarImpugnaciones"
+                >
+                  <app-impugnaciones-examen
+                    [impugnaciones]="impugnaciones()"
+                    [errorCarga]="errorImpugnaciones()"
+                    [preguntaEnProceso]="preguntaEnProceso()"
+                    (anular)="abrirDialogoImpugnacionPorId($event, false)"
+                    (volverAContar)="abrirDialogoImpugnacionPorId($event, true)"
+                    (mantener)="mantenerPregunta($event)"
+                    (reintentar)="loadImpugnaciones()"
+                  />
+                </div>
+
                 <!-- Questions Management -->
                 <div
                   class="grid"
@@ -455,8 +472,13 @@
                                 [link]="true"
                                 [pTooltip]="
                                   testPregunta.impugnada
-                                    ? 'Desimpugnar pregunta'
-                                    : 'Impugnar pregunta'
+                                    ? 'Volver a contar la pregunta'
+                                    : 'Anular pregunta'
+                                "
+                                [ariaLabel]="
+                                  testPregunta.impugnada
+                                    ? 'Volver a contar la pregunta'
+                                    : 'Anular pregunta'
                                 "
                                 tooltipPosition="top"
                                 (click)="abrirDialogoImpugnacion(testPregunta)"
@@ -1671,14 +1693,22 @@
 <p-dialog
   [(visible)]="impugnacionDialogVisible"
   [header]="
-    preguntaAImpugnar?.impugnada ? 'Desimpugnar pregunta' : 'Impugnar pregunta'
+    preguntaAImpugnar?.impugnada
+      ? 'Volver a contar la pregunta'
+      : 'Anular pregunta'
   "
   [modal]="true"
   [style]="{ width: '450px' }"
+  [breakpoints]="{ '575px': '92vw' }"
   [draggable]="false"
   [resizable]="false"
 >
   <div class="grid p-fluid">
+    <div class="col-12">
+      <p class="m-0 mb-3" data-testid="aviso-impugnacion">
+        {{ avisoImpugnacion }}
+      </p>
+    </div>
     <div class="col-12" *ngIf="!preguntaAImpugnar?.impugnada">
       <p-floatLabel>
         <textarea
@@ -1686,13 +1716,12 @@
           [(ngModel)]="motivoImpugnacion"
           [rows]="5"
           [cols]="30"
-          placeholder="Explique el motivo de la impugnación"
+          placeholder="Explica por qué se anula"
         ></textarea>
-        <label>Motivo de la impugnación</label>
+        <label>Motivo (opcional)</label>
       </p-floatLabel>
     </div>
     <div class="col-12" *ngIf="preguntaAImpugnar?.impugnada">
-      <p>¿Está seguro de que desea desimpugnar esta pregunta?</p>
       <p
         *ngIf="preguntaAImpugnar?.motivoImpugnacion"
         class="text-sm text-gray-600 mt-2"
@@ -1712,7 +1741,11 @@
     <app-async-button
       icon="pi pi-check"
       [action]="confirmarImpugnacion.bind(this)"
-      [label]="preguntaAImpugnar?.impugnada ? 'Desimpugnar' : 'Impugnar'"
+      [label]="
+        preguntaAImpugnar?.impugnada
+          ? 'Volver a contar la pregunta'
+          : 'Anular pregunta'
+      "
     ></app-async-button>
   </ng-template>
 </p-dialog>

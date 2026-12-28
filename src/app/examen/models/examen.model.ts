@@ -128,3 +128,33 @@ export interface ComprarSimulacroCofDto {
   idempotencyKey: string;
   importeConfirmado: number;
 }
+
+export type EstadoImpugnacion = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA';
+
+export interface SolicitudImpugnacion {
+  id: number;
+  motivo: string;
+  createdAt: string;
+  estado: string;
+  alumno: string;
+}
+
+export interface PreguntaImpugnada {
+  preguntaId: number;
+  identificador: string;
+  descripcion: string;
+  respuestas: string[];
+  respuestaCorrectaIndex: number;
+  deReserva: boolean;
+  anulada: boolean;
+  estado: EstadoImpugnacion;
+  solicitudes: SolicitudImpugnacion[];
+}
+
+export interface ImpugnacionesExamen {
+  /** Preguntas con alguna solicitud pendiente. */
+  pendientes: number;
+  /** Alumnos con intento en este examen. */
+  alumnos: number;
+  preguntas: PreguntaImpugnada[];
+}
