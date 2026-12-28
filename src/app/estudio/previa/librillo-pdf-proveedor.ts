@@ -20,6 +20,8 @@ export interface ImagenPaginaPdf {
   revision: string;
   ancho: number;
   alto: number;
+  // Giro guardado en el PDF. La imagen va sin él, como las anotaciones.
+  giro: number;
   imagen: Blob;
   textos: { texto: string; rectangulo: RectanguloPdf }[];
 }
@@ -217,6 +219,7 @@ export class ProveedorPdfLibrillo {
         revision: this.revision,
         ancho: viewport.width,
         alto: viewport.height,
+        giro: hoja.rotate,
         imagen,
         textos,
       };
