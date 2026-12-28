@@ -92,7 +92,7 @@
   } @else if (fallo()) {
     <div class="visor-mensaje">
       <p role="alert">{{ fallo() }}</p>
-      @if (alternativaPdf()) {
+      @if (alternativaPdf() && !integrado) {
         <button
           type="button"
           pButton

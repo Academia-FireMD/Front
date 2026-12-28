@@ -80,6 +80,10 @@ test('apariencia del campus actualiza Psicotécnicos sin reiniciar la práctica 
 test('apariencia del campus conserva papel, tinta, hoja y nota del librillo HTML', async ({
   context,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const page = await backend.preparar(context);
   const f = await abrirLibrillo(page, backend);
@@ -168,7 +172,8 @@ async function abrirLibrillo(
   await page.goto(`${temario}?tema=${data.TEMA}`);
   await page
     .getByRole('link', {
-      name: data.staging ? 'Original · Estatutos' : 'Abrir Librillo',
+      name: data.staging ? 'Estatutos del Consorcio' : 'Abrir Librillo',
+      exact: true,
     })
     .click();
   const f = visor(page);
@@ -559,6 +564,10 @@ test('El reto oficial reanuda el intento real, confirma respuestas y corrige al 
 test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamiento a 390 px', async ({
   browser,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const options = {
     viewport: { width: 390, height: 844 },
@@ -619,7 +628,8 @@ test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamie
     }
     await expect(
       page.getByRole('link', {
-        name: backend.staging ? 'Original · Estatutos' : 'Abrir Librillo',
+        name: backend.staging ? 'Estatutos del Consorcio' : 'Abrir Librillo',
+        exact: true,
       }),
     ).toBeFocused();
     const otroDispositivo = await backend.preparar(b);
@@ -651,6 +661,10 @@ test('R07 muestra las 19 hojas, guarda notas y restaura tema, página y aislamie
 test('El borrado total del Librillo alcanza notas y tinta de una edición incompatible', async ({
   browser,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   backend.opciones.piloto = [1, 2];
   const options = { baseURL: test.info().project.use.baseURL };
@@ -722,6 +736,10 @@ test('El borrado total del Librillo alcanza notas y tinta de una edición incomp
 test('El borrado offline persiste y un reintento conserva lo guardado después', async ({
   browser,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const options = { baseURL: test.info().project.use.baseURL };
   const local = await browser.newContext(options);
@@ -913,14 +931,14 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   const buscar = page.getByRole('searchbox', { name: 'Buscar documentos' });
   await buscar.fill('estatutos de prueba');
   const edicion = page.getByRole('link', {
-    name: 'Original · Estatutos',
+    name: 'Estatutos del Consorcio',
     exact: true,
   });
   await expect(
-    page.getByRole('button', { name: 'Original · Estatutos' }),
+    page.getByRole('button', { name: 'Estatutos del Consorcio' }),
   ).toHaveCount(0);
   await edicion.click();
-  await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
   await salidaCampus(page).click();
   await expect.poll(() => parametros().get('tema')).toBeNull();
   await expect.poll(() => parametros().get('doc')).toBeNull();
@@ -928,12 +946,12 @@ test('El atajo lateral unifica el Temario en staging y vuelve desde la edición 
   await expect(buscar).toHaveValue('estatutos de prueba');
   await expect(edicion).toBeFocused();
   await edicion.press('Enter');
-  await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
   await page.goBack();
   await expect(edicion).toBeFocused();
 
   await edicion.click();
-  await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Abrir PDF original' }),
   ).toHaveCount(0);
@@ -988,6 +1006,10 @@ test('Una suscripción heredada con baja programada mantiene Psicotécnicos hast
 test('Los visores en escritorio conservan perfiles, tinta del Librillo y cuadernillo imprimible', async ({
   context,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const page = await backend.preparar(context);
   await abrirPsico(page);

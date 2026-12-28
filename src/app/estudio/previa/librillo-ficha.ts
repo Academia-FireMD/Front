@@ -1,45 +1,48 @@
 import type { MetadataEstudioV2 } from '../estudio-api.service';
 import type { ResumenR12 } from '../estudio-resumen-r12';
+import type { DocumentoTemario } from '../../shared/models/documentacion.model';
 
-/**
- * Pilotos de tableta de Alicante. La lista solo identifica documento y tema;
- * las cifras, la disponibilidad de PDF y el progreso salen siempre de la
- * metadata y del estado real del alumno.
- */
-export const PILOTOS_TABLET_ALICANTE: ReadonlyMap<number, number> = new Map([
-  [145, 47],
-  [151, 75],
-  [289, 73],
-]);
-
-export interface ConteoPiloto {
+export interface ConteoLibrillo {
   hojas: number;
   preguntas: number;
   tarjetas: number;
   datos: number;
 }
 
-export function esPilotoTablet(
-  documentoId: number | string | null | undefined,
-  temaId: number | string | null | undefined,
+/** Documento preparado por Raúl: su Librillo es la hoja, tenga o no PDF. */
+export function esPreparado(
+  documento: Pick<DocumentoTemario, 'librillo'>,
 ): boolean {
-  if (documentoId === null || documentoId === undefined) return false;
-  if (temaId === null || temaId === undefined) return false;
-  const documento = Number(documentoId);
-  const tema = Number(temaId);
+  return documento.librillo?.edicion === 'R12';
+}
+
+export function pdfDisponible(
+  documento: Pick<DocumentoTemario, 'fileName' | 'url' | 'isDownloadable'>,
+): boolean {
+  // La extensión de la URL se conserva como metadato de archivos antiguos.
+  // Las descargas y la lectura siempre usan el ID autorizado del árbol.
+  const nombre = documento.fileName?.trim() || documento.url;
+  return documento.isDownloadable && /\.pdf(?:$|[?#])/i.test(nombre ?? '');
+}
+
+export function seAbreEnLibrillo(
+  documento: Pick<
+    DocumentoTemario,
+    'fileName' | 'url' | 'isDownloadable' | 'librillo'
+  >,
+  librillosActivos: boolean,
+): boolean {
   return (
-    Number.isSafeInteger(documento) &&
-    Number.isSafeInteger(tema) &&
-    PILOTOS_TABLET_ALICANTE.get(documento) === tema
+    (librillosActivos && esPreparado(documento)) || pdfDisponible(documento)
   );
 }
 
-export function conteoPilotoDesdeMetadata(
+export function conteoDesdeMetadata(
   metadata:
     | Partial<Pick<MetadataEstudioV2, 'material' | 'paginas' | 'hojas'>>
     | null
     | undefined,
-): ConteoPiloto | null {
+): ConteoLibrillo | null {
   const items = metadata?.material?.items;
   if (!Array.isArray(items)) return null;
   let preguntas = 0;
@@ -77,7 +80,7 @@ function plural(cantidad: number, singular: string, plural: string) {
   return `${cantidad} ${cantidad === 1 ? singular : plural}`;
 }
 
-export function textoConteoPiloto(conteo: ConteoPiloto): string {
+export function textoConteo(conteo: ConteoLibrillo): string {
   return [
     plural(conteo.hojas, 'hoja', 'hojas'),
     plural(conteo.preguntas, 'pregunta', 'preguntas'),
@@ -86,7 +89,7 @@ export function textoConteoPiloto(conteo: ConteoPiloto): string {
   ].join(' · ');
 }
 
-export function etiquetaAccionPiloto(
+export function etiquetaAccion(
   resumen: Pick<ResumenR12, 'hoja' | 'contestadas'> | null | undefined,
 ): 'Continuar' | 'Empezar' {
   return resumen && (resumen.contestadas > 0 || resumen.hoja > 1)

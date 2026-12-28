@@ -6,6 +6,9 @@ import {
 } from '../../shared/models/documentacion.model';
 import { Tema } from '../../shared/models/pregunta.model';
 import { slugify } from '../../shared/utils/slugify.util';
+import { esPreparado, pdfDisponible } from './librillo-ficha';
+
+export { pdfDisponible };
 
 export interface TemaLibrillo {
   id: number;
@@ -72,7 +75,7 @@ export function agruparBibliotecaDocumentos(
             {
               ...tema,
               titulo: tituloTema(tema.numero, tema.descripcion),
-              documentos: visibles,
+              documentos: ordenarDocumentos(visibles),
             },
           ]
         : [];
@@ -128,6 +131,8 @@ export function tituloDeBiblioteca(
   documento: DocumentoTemario,
   descripcionTema?: string,
 ) {
+  const librillo = documento.librillo?.titulo?.trim();
+  if (librillo) return librillo;
   const nombre = documento.identificador?.trim();
   const descripcion = documento.descripcion?.trim();
   if (nombre && !/^tema\s+\d+(?:[.-]\d+)*$/i.test(nombre)) {
@@ -137,13 +142,7 @@ export function tituloDeBiblioteca(
       ? descripcion
       : nombre;
   }
-  return (
-    descripcion ||
-    documento.librillo?.titulo?.trim() ||
-    documento.fileName?.trim() ||
-    nombre ||
-    'Documento'
-  );
+  return descripcion || documento.fileName?.trim() || nombre || 'Documento';
 }
 
 export function crearTemarioLibrillo(
@@ -184,7 +183,22 @@ export function crearTemarioLibrillo(
     }
   }
 
-  return [...catalogo.values()];
+  return [...catalogo.values()].map((tema) => ({
+    ...tema,
+    documentos: ordenarDocumentos(tema.documentos),
+  }));
+}
+
+/** Preparados primero, por su orden; el resto conserva el que traía. */
+function ordenarDocumentos(documentos: readonly DocumentoTemario[]) {
+  const posicion = (documento: DocumentoTemario) =>
+    esPreparado(documento)
+      ? (documento.librillo?.orden ?? Number.MAX_SAFE_INTEGER)
+      : Infinity;
+  return [...documentos].sort((a, b) => {
+    const [primero, segundo] = [posicion(a), posicion(b)];
+    return primero === segundo ? 0 : primero - segundo;
+  });
 }
 
 function tituloTema(numero: number | string, descripcion?: string) {
@@ -214,11 +228,4 @@ export function seleccionLibrillo(temas: TemaLibrillo[], params: ParamMap) {
     temaInaccesible: !tema && (params.has('tema') || params.has('doc')),
     documentoInaccesible: !!tema && params.has('doc') && !documento,
   };
-}
-
-export function pdfDisponible(documento: DocumentoTemario): boolean {
-  // La extensión de la URL se conserva como metadato de archivos antiguos.
-  // Las descargas y la lectura siempre usan el ID autorizado del árbol.
-  const nombre = documento.fileName?.trim() || documento.url;
-  return documento.isDownloadable && /\.pdf(?:$|[?#])/i.test(nombre ?? '');
 }

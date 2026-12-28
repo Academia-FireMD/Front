@@ -46,15 +46,19 @@ for (const width of [360, 390]) {
     await expect(
       page.getByRole('button', { name: 'Normativa' }),
     ).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('button', { name: 'Puentes' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Saler' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Puentes', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Saler', exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole('combobox', { name: 'Tema', exact: true }),
     ).toHaveCount(0);
     const ack = page.waitForRequest((req) =>
       req.url().endsWith(`/documentos/${backend.DOC + 1}/ack`),
     );
-    await page.getByRole('button', { name: 'Saler' }).click();
+    await page.getByRole('link', { name: 'Saler', exact: true }).click();
     await ack;
     await expect(page).toHaveURL(new RegExp(`doc=${backend.DOC + 1}`));
     await expect(page.getByRole('heading', { name: 'Saler' })).toBeVisible();

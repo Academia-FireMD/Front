@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { of } from 'rxjs';
+import { crearBibliotecaDocumentos } from '../../estudio/previa/temario-librillo';
 import { UserService } from '../../services/user.service';
 import { DocumentoTemario } from '../../shared/models/documentacion.model';
 import { DocumentosService } from '../services/documentacion.service';
@@ -52,142 +53,136 @@ describe('Documentos del tema', () => {
     fixture.componentRef.setInput('librillosActivos', true);
   });
 
-  it('mantiene el enlace al acordeón legacy y abre y acusa la edición al pulsar el título en Temario', async () => {
+  const vistaUnica = '/app/librillos?tema=47&doc=145&vista=librillo';
+  const q = <T extends Element = HTMLAnchorElement>(selector: string) =>
+    fixture.nativeElement.querySelector(selector) as T;
+
+  it('mantiene el enlace al acordeón legacy sin acceso al Temario', () => {
     fixture.detectChanges();
-    const enlace = fixture.nativeElement.querySelector(
-      '#librillo-doc-145',
-    ) as HTMLAnchorElement;
-    expect(enlace.getAttribute('href')).toBe(
+    expect(q('#librillo-doc-145').getAttribute('href')).toBe(
       '/app/documentacion/alumno/librillo/145?tema=47',
     );
-
-    fixture.componentRef.setInput('modoTemario', true);
-    fixture.componentRef.setInput('pdfInteractivo', true);
-    fixture.detectChanges();
-    const titulo = fixture.nativeElement.querySelector('a.doc-info');
-    expect(titulo.getAttribute('href')).toBe(
-      '/app/librillos?tema=47&doc=145&vista=librillo',
-    );
-    expect(titulo.getAttribute('aria-label')).toBe('Título del módulo');
-    expect(
-      fixture.nativeElement.querySelectorAll('button.doc-info'),
-    ).toHaveLength(0);
-    const abrir = jest.fn();
-    fixture.componentInstance.abrirEdicion.subscribe(abrir);
-    titulo.click();
-    expect(abrir).toHaveBeenCalledWith(expect.objectContaining({ id: 145 }));
-    await fixture.whenStable();
-    expect(documentos.markAsSeen$).toHaveBeenCalledTimes(1);
-    expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
-    expect(documento.isNew).toBe(false);
   });
 
-  it('abre un R12 autorizado sin PDF y no muestra una descarga inexistente', () => {
+  it('con acceso al Temario, «Abrir Librillo» lleva a la vista única y no hay otro botón igual', () => {
+    fixture.componentRef.setInput('librilloTemarioActivo', true);
+    fixture.detectChanges();
+    expect(q('#librillo-doc-145').getAttribute('href')).toBe(vistaUnica);
+    expect(q('.tema-librillo')).toBeNull();
+
+    documento.librillo = null;
+    fixture.componentRef.setInput('documentos', [{ ...documento }]);
+    fixture.detectChanges();
+    expect(q('#librillo-doc-145')).toBeNull();
+    expect(q('.tema-librillo')).not.toBeNull();
+  });
+
+  it.each([
+    ['preparado con PDF', { edicion: 'R12', titulo: 'Estatutos' }],
+    ['de otra edición', { edicion: 'R07', titulo: 'Estatutos' }],
+    ['sin preparar', null],
+  ])(
+    'en un documento %s, nombre y botón principal hacen lo mismo',
+    async (_, librillo) => {
+      documento.librillo = librillo;
+      fixture.componentRef.setInput('modoTemario', true);
+      fixture.detectChanges();
+      const nombre = q('a.doc-info');
+      const principal = q('.librillo-principal');
+      expect(nombre.getAttribute('href')).toBe(vistaUnica);
+      expect(principal.getAttribute('href')).toBe(vistaUnica);
+      expect(principal.textContent?.trim()).toBe('Empezar');
+      expect(fixture.nativeElement.textContent).not.toContain('PDF original');
+      expect(fixture.nativeElement.textContent).not.toContain('R12');
+      expect(q('.descarga-biblioteca')).not.toBeNull();
+      const abrir = jest.fn();
+      fixture.componentInstance.abrirLibrillo.subscribe(abrir);
+      nombre.click();
+      principal.click();
+      expect(abrir.mock.calls).toEqual([[145], [145]]);
+      await fixture.whenStable();
+      expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
+      expect(documento.isNew).toBe(false);
+    },
+  );
+
+  it('usa el título del Librillo en la ficha y en los textos accesibles, con cifras en lugar de la descripción', () => {
+    documento.descripcion = 'Doc. Original';
+    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.componentRef.setInput('conteos', {
+      145: { hojas: 19, preguntas: 219, tarjetas: 161, datos: 81 },
+    });
+    fixture.detectChanges();
+    expect(q('a.doc-info').getAttribute('aria-label')).toBe('Estatutos');
+    expect(q('.librillo-principal').getAttribute('aria-label')).toBe(
+      'Empezar: Estatutos',
+    );
+    expect(fixture.nativeElement.textContent).toContain(
+      '19 hojas · 219 preguntas · 161 tarjetas · 81 datos',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Doc. Original');
+
+    fixture.componentRef.setInput(
+      'biblioteca',
+      crearBibliotecaDocumentos([
+        {
+          id: 1,
+          nombre: 'Normativa',
+          temas: [
+            {
+              id: 47,
+              numero: 47,
+              descripcion: 'Tema',
+              documentos: [documento],
+            },
+          ],
+        },
+      ]),
+    );
+    fixture.componentRef.setInput('resumenesR12', {
+      145: { hoja: 2, hojas: 19, contestadas: 3, preguntas: 219 },
+    });
+    fixture.detectChanges();
+    expect(q('.librillo-principal').textContent?.trim()).toBe('Continuar');
+    expect(fixture.nativeElement.textContent).toContain('Hoja 2 de 19');
+  });
+
+  it('no deja la ficha cargando sin cifras ni las muestra fuera de los preparados', () => {
+    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
+    fixture.componentRef.setInput('modoTemario', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Cargando');
+    expect(q('.librillo-principal')).not.toBeNull();
+
+    documento.librillo = null;
+    documento.descripcion = 'Versión ampliada';
+    fixture.componentRef.setInput('documentos', [{ ...documento }]);
+    fixture.componentRef.setInput('conteos', {
+      145: { hojas: 19, preguntas: 219, tarjetas: 161, datos: 81 },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('219 preguntas');
+    expect(fixture.nativeElement.textContent).toContain('Versión ampliada');
+  });
+
+  it('abre un preparado sin PDF y no muestra una descarga inexistente', () => {
     documento.isDownloadable = false;
     documento.url = null as unknown as string;
     documento.fileName = null;
     documento.librillo = { edicion: 'R12', titulo: 'Edición' };
     fixture.componentRef.setInput('modoTemario', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('a.doc-info')).not.toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('a.doc-info').getAttribute('href'),
-    ).toBe('/app/librillos?tema=47&doc=145&vista=librillo');
-    expect(
-      fixture.nativeElement.querySelector('.descarga-biblioteca'),
-    ).toBeNull();
+    expect(q('a.doc-info').getAttribute('href')).toBe(vistaUnica);
+    expect(q('.librillo-principal')).not.toBeNull();
+    expect(q('.descarga-biblioteca')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain(
       'Documento bloqueado',
     );
   });
 
-  it('abre una sola representación para R12 con PDF fuera del piloto', () => {
-    documento.id = 21;
-    documento.librillo = { edicion: 'R12', titulo: 'Edición' };
-    fixture.componentRef.setInput('modoTemario', true);
-    fixture.detectChanges();
-    const titulo = fixture.nativeElement.querySelector('a.doc-info');
-    expect(titulo.getAttribute('href')).toBe(
-      '/app/librillos?tema=47&doc=21&vista=librillo',
-    );
-    expect(
-      fixture.nativeElement.querySelector(
-        '[aria-label="Abrir PDF de Título del módulo"]',
-      ),
-    ).toBeNull();
-    expect(fixture.nativeElement.querySelector('.piloto-pdf')).toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('.descarga-biblioteca'),
-    ).not.toBeNull();
-  });
-
-  it('muestra las cifras de metadata del piloto y alterna Empezar y Continuar', () => {
-    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
-    fixture.componentRef.setInput('modoTemario', true);
-    fixture.componentRef.setInput('conteosPiloto', {
-      145: { hojas: 19, preguntas: 219, tarjetas: 161, datos: 81 },
-    });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain(
-      '19 hojas · 219 preguntas · 161 tarjetas · 81 datos',
-    );
-    const principal = fixture.nativeElement.querySelector(
-      '.piloto-principal',
-    ) as HTMLAnchorElement;
-    expect(principal.textContent).toContain('Empezar');
-    expect(principal.getAttribute('href')).toBe(
-      '/app/librillos?tema=47&doc=145&vista=librillo',
-    );
-
-    fixture.componentRef.setInput('resumenesR12', {
-      145: {
-        hoja: 2,
-        hojas: 19,
-        contestadas: 3,
-        preguntas: 219,
-      },
-    });
-    fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelector('.piloto-principal').textContent,
-    ).toContain('Continuar');
-  });
-
-  it('ofrece PDF original solo cuando el documento lo permite y abre el lector PDF', async () => {
-    documento.librillo = { edicion: 'R12', titulo: 'Estatutos' };
-    fixture.componentRef.setInput('modoTemario', true);
-    fixture.detectChanges();
-    const abrir = jest.fn();
-    fixture.componentInstance.abrirPdfOriginal.subscribe(abrir);
-    const pdf = fixture.nativeElement.querySelector(
-      '.piloto-pdf',
-    ) as HTMLAnchorElement;
-    expect(pdf).not.toBeNull();
-    expect(pdf.textContent).toContain('PDF original');
-    expect(pdf.getAttribute('href')).toBe(
-      '/app/librillos?tema=47&doc=145&vista=pdf',
-    );
-    pdf.click();
-    expect(abrir).toHaveBeenCalledWith(145);
-    expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
-
-    documento.isDownloadable = false;
-    documento.fileName = null;
-    documento.url = null as unknown as string;
-    documento.id = 289;
-    fixture.componentRef.setInput('temaId', 73);
-    fixture.componentRef.setInput('documentos', [documento]);
-    fixture.componentRef.setInput('conteosPiloto', {
-      289: { hojas: 50, preguntas: 573, tarjetas: 297, datos: 315 },
-    });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.piloto-pdf')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain(
-      '50 hojas · 573 preguntas · 297 tarjetas · 315 datos',
-    );
-  });
-
-  it('solo abre PDF del tema con permiso y actualiza NEW tras el acuse', async () => {
+  it('solo abre lo que se puede abrir; Word se descarga desde su título', async () => {
+    documento.librillo = null;
     documento.isLocked = true;
     const word = { ...documento, id: 146, fileName: 'ficha.DOCX' };
     const bloqueado = { ...documento, id: 147, isDownloadable: false };
@@ -195,45 +190,20 @@ describe('Documentos del tema', () => {
     fixture.componentRef.setInput('modoTemario', true);
     fixture.componentRef.setInput('librillosActivos', false);
     fixture.detectChanges();
-    const accion = jest.fn();
-    fixture.componentInstance.abrirPdf.subscribe(accion);
-    expect(
-      fixture.nativeElement.querySelector('button#temario-doc-145'),
-    ).not.toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('button#temario-doc-147'),
-    ).toBeNull();
-
-    await fixture.componentInstance.abrir(word);
-    await fixture.componentInstance.abrir(bloqueado);
-    await fixture.componentInstance.abrir({ ...documento, id: 148 });
-    expect(accion).not.toHaveBeenCalled();
-
-    await fixture.componentInstance.abrir(documento);
-    expect(accion).toHaveBeenCalledWith(145);
-    expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
-    expect(documento.isNew).toBe(false);
-  });
-
-  it('abre el PDF pulsando su título y registra la lectura; Word se descarga desde su título', async () => {
-    const word = { ...documento, id: 146, fileName: 'ficha.docx' };
-    fixture.componentRef.setInput('documentos', [documento, word]);
-    fixture.componentRef.setInput('modoTemario', true);
-    fixture.componentRef.setInput('librillosActivos', false);
-    fixture.detectChanges();
     const descargar = jest
       .spyOn(fixture.componentInstance, 'descargarDocumentoAlumno')
       .mockResolvedValue();
     const abrir = jest.fn();
-    fixture.componentInstance.abrirPdf.subscribe(abrir);
-    const titulos = fixture.nativeElement.querySelectorAll('.doc-info');
-    titulos[0].click();
-    await fixture.whenStable();
-    expect(abrir).toHaveBeenCalledWith(145);
-    expect(documentos.markAsSeen$).toHaveBeenCalledWith(145);
-    titulos[1].click();
-    expect(abrir).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.abrirLibrillo.subscribe(abrir);
+    expect(q('a#temario-doc-145')).not.toBeNull();
+    expect(q('a#temario-doc-147')).toBeNull();
+    expect(q('button#temario-doc-147')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll('.librillo-principal'),
+    ).toHaveLength(1);
+    q<HTMLButtonElement>('button#temario-doc-146').click();
     expect(descargar).toHaveBeenCalledWith(word);
+    expect(abrir).not.toHaveBeenCalled();
   });
 
   it('descarga el blob autorizado con el nombre del tema y actualiza el acuse', async () => {

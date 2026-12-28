@@ -5,6 +5,10 @@ import perfil from '../e2e/fixtures/user-alumno.json';
 test('Sistema cambia la apariencia del librillo abierto y conserva la hoja y la nota', async ({
   context,
 }) => {
+  test.skip(
+    process.env['ESTUDIO_QA_VARIANTE'] === 'staging',
+    'En staging la vista única enseña el PDF; la edición R07 sigue fuera de staging.',
+  );
   const backend = servidorEstudio();
   const page = await backend.preparar(context);
   let preferida = 'system';

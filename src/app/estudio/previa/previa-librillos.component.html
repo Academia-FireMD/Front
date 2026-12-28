@@ -8,10 +8,7 @@
   [class.cabecera-estudio]="!esBiblioteca() && lectorPdfActivo()"
   [class.cabecera-r12]="!esBiblioteca() && lectorMotorActivo()"
   [class.cabecera-motor-sin-controles]="
-    !esBiblioteca() &&
-    logoMotorDisponible() &&
-    !previaAdmin() &&
-    !selectorVistaPilotoVisible()
+    !esBiblioteca() && logoMotorDisponible() && !previaAdmin()
   "
   aria-labelledby="titulo-temario"
 >
@@ -40,29 +37,6 @@
       {{ tituloLectura() }}
     }
   </h1>
-  @if (selectorVistaPilotoVisible()) {
-    <div
-      class="selector-vista-piloto"
-      role="group"
-      aria-label="Vista del documento"
-    >
-      <span class="selector-vista-titulo">{{ tituloLectura() }}</span>
-      <button
-        type="button"
-        [attr.aria-pressed]="lectorR12Activo()"
-        (click)="cambiarVistaPiloto('r12')"
-      >
-        R12
-      </button>
-      <button
-        type="button"
-        [attr.aria-pressed]="lectorPdfMotorActivo() || lectorPdfActivo()"
-        (click)="cambiarVistaPiloto('pdf')"
-      >
-        PDF original
-      </button>
-    </div>
-  }
   @if (lectorPdfActivo() && plantillaNavegacion(); as navegacion) {
     <div class="navegacion-cabecera-pdf">
       <ng-container [ngTemplateOutlet]="navegacion" />
@@ -301,13 +275,10 @@
                               [temaId]="tema.id"
                               [biblioteca]="biblioteca()"
                               [resumenesR12]="resumenesR12()"
-                              [conteosPiloto]="conteosPiloto()"
+                              [conteos]="conteos()"
                               [modoTemario]="true"
                               [librillosActivos]="librillosActivos()"
-                              [pdfInteractivo]="pdfInteractivo()"
-                              (abrirPdf)="abrirPdf($event)"
-                              (abrirPdfOriginal)="abrirPdfOriginal($event)"
-                              (abrirEdicion)="abrirEdicion($event)"
+                              (abrirLibrillo)="abrirDocumento($event)"
                             />
                           }
                         </div>
@@ -393,15 +364,12 @@
             class="librillo-r12-integrado"
             [documentoIntegrado]="documentoR12.id"
             [previaAdmin]="previaAdmin()"
-            [tituloIntegrado]="documentoR12.librillo?.titulo || tituloLectura()"
+            [tituloIntegrado]="tituloLectura()"
             [formatoIntegrado]="lectorPdfMotorActivo() ? 'pdf' : 'r12'"
-            [pdfOriginalDisponible]="
-              esPilotoTablet() && pdfOriginalDisponible()
-            "
             [accionesExtra]="accionesMotor()"
             (accionDocumentoR12)="navegarAccionMotor($event)"
-            (pdfClasico)="abrirPdfClasico()"
-            (navegacionR12)="navegarDesdeR12($event)"
+            (pdfClasico)="usarVisorClasico()"
+            (navegacionR12)="salirAlCampus()"
           />
         } @else {
           @if (!practicaDisponible() && parametrosPractica(); as parametros) {

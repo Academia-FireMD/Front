@@ -613,7 +613,7 @@ test.describe('Documentación y Temario integrados', () => {
       rutaTemario + '?tema=' + backend.TEMA + '&vista=documentos',
     );
     await expect(
-      page.getByRole('button', { name: /PDF permitido/ }),
+      page.getByRole('link', { name: 'PDF permitido', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('Resumen bloqueado', { exact: true }),

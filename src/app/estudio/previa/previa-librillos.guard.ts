@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, ResolveFn, Router } from '@angular/router';
+import { CanActivateFn, ResolveFn, Router, UrlTree } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { catchError, filter, map, of, take, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -57,8 +57,8 @@ export const previaAdminResolver: ResolveFn<boolean> = () => {
     );
 };
 
-// Se ejecuta después de las guardas de acceso de Documentación.
-export const documentacionAlumnoGuard: CanActivateFn = (ruta) => {
+/** Con acceso al Temario lleva a `destino`; si no, deja la ruta como está. */
+function redirigirAlTemario(destino: (router: Router) => UrlTree) {
   if (!environment.librillosMenu) return true;
 
   const config = inject(AppConfigService);
@@ -72,10 +72,7 @@ export const documentacionAlumnoGuard: CanActivateFn = (ruta) => {
   const sesion = auth.sessionSnapshot();
   const id = usuarioIdDeSubject(sesion.sub);
   if (id === null) return true;
-  const destino = inject(Router).createUrlTree([RUTA_PREVIA_LIBRILLOS], {
-    queryParams: { ...ruta.queryParams, vista: 'documentos' },
-    fragment: ruta.fragment ?? undefined,
-  });
+  const url = destino(inject(Router));
   return inject(Store)
     .select(selectCurrentUser)
     .pipe(
@@ -85,9 +82,33 @@ export const documentacionAlumnoGuard: CanActivateFn = (ruta) => {
       map((usuario) =>
         auth.isSessionCurrent(sesion) &&
         puedeAbrirTemario(usuario, config.estadoModulos())
-          ? destino
+          ? url
           : true,
       ),
       catchError(() => of(true)),
     );
-};
+}
+
+// Se ejecuta después de las guardas de acceso de Documentación.
+export const documentacionAlumnoGuard: CanActivateFn = (ruta) =>
+  redirigirAlTemario((router) =>
+    router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
+      queryParams: { ...ruta.queryParams, vista: 'documentos' },
+      fragment: ruta.fragment ?? undefined,
+    }),
+  );
+
+// El enlace de la antigua edición interactiva acaba en la vista única.
+export const edicionEnLibrilloGuard: CanActivateFn = (ruta) =>
+  redirigirAlTemario((router) => {
+    const { tema, pagina, referencia } = ruta.queryParams;
+    return router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
+      queryParams: {
+        tema,
+        doc: ruta.paramMap.get('documentoId'),
+        vista: 'librillo',
+        pagina,
+        referencia,
+      },
+    });
+  });

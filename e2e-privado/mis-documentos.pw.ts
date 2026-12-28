@@ -117,11 +117,11 @@ for (const width of [390, 1440]) {
       page.getByRole('heading', { name: 'Mis documentos' }),
     ).toBeVisible();
     expect(new URL(page.url()).searchParams.has('tema')).toBe(false);
-    const primero = page.getByRole('button', {
+    const primero = page.getByRole('link', {
       name: 'Técnica forestal 01',
       exact: true,
     });
-    const rescate = page.getByRole('button', {
+    const rescate = page.getByRole('link', {
       name: 'Técnica de rescate',
       exact: true,
     });
@@ -170,6 +170,9 @@ for (const width of [390, 1440]) {
     await expect(
       bloqueado.getByRole('button', { name: 'Guía reservada' }),
     ).toHaveCount(0);
+    await expect(
+      bloqueado.getByRole('link', { name: 'Guía reservada' }),
+    ).toHaveCount(0);
     expect(descargas).toEqual([]);
     await intervencion.click();
     await expect(temaDeRescate).toHaveCount(0);
@@ -187,7 +190,7 @@ for (const width of [390, 1440]) {
     await expect(primero).toBeVisible();
     await expect(rescate).toBeVisible();
     await expect(page.getByText('Guía reservada')).toHaveCount(0);
-    const ultimo = page.getByRole('button', {
+    const ultimo = page.getByRole('link', {
       name: 'Técnica forestal 24',
       exact: true,
     });
@@ -268,7 +271,7 @@ for (const width of [390, 1440]) {
       page.getByRole('button', { name: '9 · Rescate', exact: true }),
     ).toHaveAttribute('aria-expanded', 'true');
     await expect(
-      page.getByRole('button', { name: 'Técnica de rescate', exact: true }),
+      page.getByRole('link', { name: 'Técnica de rescate', exact: true }),
     ).toBeVisible();
 
     await page.goto(

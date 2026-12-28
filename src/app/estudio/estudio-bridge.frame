@@ -122,7 +122,7 @@ function iniciarPuenteEstudio(config) {
   send({ type: "appearance-ready" });
   return {
     navegacionR12: accion => {
-      if (config.edition === 'R12' && (accion === 'volver' || ((accion === 'pdf' || (accion === 'r12' && config.formato === 'pdf')) && config.pdfOriginal))) send({type:'r12-navegacion',accion});
+      if (config.edition === 'R12' && accion === 'volver') send({type:'r12-navegacion',accion});
     },
     navegacionExtraR12: accion => {
       if (config.edition === 'R12' && config.versionMotor === 2 && config.accionesExtra?.includes(accion)) send({type:'r12-extra',accion});

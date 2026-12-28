@@ -288,4 +288,60 @@ describe('Mis documentos', () => {
       bloqueado,
     ]);
   });
+
+  it('titula con el nombre del Librillo y sigue encontrando el nombre antiguo', () => {
+    const preparado = recurso(21, {
+      identificador: '01_Doc antiguo',
+      descripcion: 'Doc. Original',
+      librillo: { edicion: 'R12', titulo: 'Estatutos del Consorcio' },
+    });
+    const biblioteca = crearBibliotecaDocumentos([
+      {
+        id: 1,
+        nombre: 'Normativa',
+        temas: [
+          { id: 4, numero: 4, descripcion: 'Tema', documentos: [preparado] },
+        ],
+      },
+    ]);
+    expect(tituloDeBiblioteca(preparado, 'Tema')).toBe(
+      'Estatutos del Consorcio',
+    );
+    for (const busqueda of ['doc antiguo', 'estatutos consorcio'])
+      expect(filtrarBibliotecaDocumentos(biblioteca, busqueda)).toEqual([
+        preparado,
+      ]);
+  });
+
+  it('pone primero los preparados por orden y conserva el resto como estaba', () => {
+    const preparado = (id: number, orden?: number | null) =>
+      recurso(id, {
+        librillo: { edicion: 'R12', titulo: 'Hoja ' + id, orden },
+      });
+    const documentos = [
+      recurso(1),
+      preparado(2),
+      preparado(3, 2),
+      recurso(4),
+      preparado(5, 1),
+      preparado(6, null),
+    ];
+    const arbol = [
+      {
+        id: 1,
+        nombre: 'Normativa',
+        temas: [{ id: 4, numero: 4, descripcion: 'Tema', documentos }],
+      },
+    ];
+    const esperado = [5, 3, 2, 6, 1, 4];
+    expect(
+      agruparBibliotecaDocumentos(arbol, documentos)[0].temas[0].documentos.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(esperado);
+    expect(
+      crearTemarioLibrillo([], arbol)[0].documentos.map(({ id }) => id),
+    ).toEqual(esperado);
+    expect(documentos.map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
 });

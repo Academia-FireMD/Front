@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ToastrService } from 'ngx-toastr';
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { DocumentosService } from '../../documentacion/services/documentacion.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { AuthService } from '../../services/auth.service';
@@ -21,7 +21,11 @@ import { Rol } from '../../shared/models/user.model';
 import {
   previaAdminResolver,
   previaLibrillosGuard,
+  edicionEnLibrilloGuard,
 } from './previa-librillos.guard';
+import { environment } from '../../../environments/environment';
+import { Store } from '@ngrx/store';
+import { SuscripcionTipo } from '../../shared/models/subscription.model';
 import { PreviaLibrillosPdfComponent } from './previa-librillos-pdf.component';
 import { PreviaLibrillosComponent } from './previa-librillos.component';
 import {
@@ -155,7 +159,6 @@ jest.mock('../estudio-workspace.component', () => {
     @Input() documentoIntegrado!: number;
     @Input() previaAdmin = false;
     @Input() tituloIntegrado?: string;
-    @Input() pdfOriginalDisponible = false;
     @Input() formatoIntegrado = 'r12';
     @Input() accionesExtra: readonly string[] = [];
     @Output() accionDocumentoR12 = new EventEmitter();
@@ -268,6 +271,10 @@ describe('Navegación del Temario', () => {
         {
           provide: AppConfigService,
           useValue: {
+            estadoModulos: () => ({
+              [ModuloApp.DOCUMENTACION]: true,
+              [ModuloApp.LIBRILLOS]: r12Activo,
+            }),
             isModuloHabilitado: (m: ModuloApp) =>
               m === ModuloApp.DOCUMENTACION ||
               (m === ModuloApp.LIBRILLOS && r12Activo) ||
@@ -361,6 +368,9 @@ describe('Navegación del Temario', () => {
     expect(componente.lectorR12Activo()).toBe(true);
     expect(componente.lectorPdfActivo()).toBe(false);
     expect(componente.recursosMontados()).toEqual(['82:46:r12:4']);
+    expect(
+      harness.routeNativeElement?.querySelector('h1')?.textContent,
+    ).toContain('Puentes R12');
     await harness.navigateByUrl(enlace + '&pagina=5');
     expect(componente.seleccion().documento?.id).toBe(46);
     expect(componente.recursosMontados()).toEqual(['82:46:r12:5']);
@@ -413,35 +423,143 @@ describe('Navegación del Temario', () => {
     );
   });
 
-  it('prefiere el PDF canónico aun cuando una URL antigua solicita el texto', async () => {
-    r12Activo = true;
-    const r12 = {
-      ...doc,
-      librillo: { edicion: 'R12', titulo: 'Material R12' },
-    };
-    getDocumentTree$.mockReturnValueOnce(
-      of([
-        { id: 1, nombre: 'Normativa', temas: [{ ...tema, documentos: [r12] }] },
-      ]),
-    );
+  const preparado = {
+    ...doc,
+    librillo: { edicion: 'R12', titulo: 'Estatutos' },
+  };
+  const conDocumento = (documento: DocumentoTemario) => [
+    {
+      id: 1,
+      nombre: 'Normativa',
+      temas: [{ ...tema, documentos: [documento] }],
+    },
+  ];
+  const ENLACES = [
+    '',
+    '&vista=librillo',
+    '&vista=pdf',
+    '&vista=pdf-clasico',
+    '&vista=documentos',
+    '&formato=pdf',
+  ];
+  const lector = (componente: PreviaLibrillosComponent) =>
+    componente.lectorR12Activo()
+      ? 'hoja'
+      : componente.lectorPdfMotorActivo()
+        ? 'pdf'
+        : componente.lectorPdfActivo()
+          ? 'clasico'
+          : 'ninguno';
+
+  async function abrirDocumento(
+    documento: DocumentoTemario,
+    consulta = '',
+    admin = false,
+  ) {
+    if (admin) {
+      rol = Rol.ADMIN;
+      getDocumentoPreviaAdmin$.mockReturnValueOnce(of(conDocumento(documento)));
+    } else {
+      getDocumentTree$.mockReturnValueOnce(of(conDocumento(documento)));
+    }
     const harness = await RouterTestingHarness.create(
-      ruta + '?tema=9&doc=21&vista=pdf',
+      ruta + '?tema=9&doc=21' + consulta,
     );
     const componente = harness.routeDebugElement!
       .componentInstance as PreviaLibrillosComponent;
-    expect(componente.lectorR12Activo()).toBe(false);
-    expect(componente.lectorPdfActivo()).toBe(true);
-    await harness.navigateByUrl(ruta + '?tema=9&doc=21&vista=librillo');
-    expect(componente.lectorR12Activo()).toBe(false);
-    expect(componente.lectorPdfActivo()).toBe(true);
-    expect(componente.pdfOriginalDisponible()).toBe(true);
-    expect(harness.routeNativeElement?.querySelector('.salida-r12')).toBeNull();
-    expect(
-      harness.routeNativeElement?.querySelector(
-        'button[aria-label="Técnika Fire — Volver al campus"]',
-      ),
-    ).not.toBeNull();
-    expect(getDocumentoPreviaAdmin$).not.toHaveBeenCalled();
+    const marco = () =>
+      harness.routeDebugElement!.query(By.css('app-estudio-workspace'))
+        ?.componentInstance;
+    return { harness, componente, marco };
+  }
+
+  describe.each([
+    ['alumno', false],
+    ['previa de administración', true],
+  ])('vista única del documento (%s)', (_, admin) => {
+    beforeEach(() => {
+      r12Activo = true;
+      pdfInteractivo = true;
+    });
+
+    it.each(ENLACES)(
+      'el preparado con PDF abre su hoja con «%s»',
+      async (q) => {
+        const { harness, componente, marco } = await abrirDocumento(
+          preparado,
+          q,
+          admin,
+        );
+        expect(lector(componente)).toBe('hoja');
+        expect(marco().formatoIntegrado).toBe('r12');
+        expect(marco().tituloIntegrado).toBe('Estatutos');
+        expect(visor(harness)).toBeUndefined();
+        expect(harness.routeNativeElement?.textContent).not.toContain(
+          'PDF original',
+        );
+        expect(
+          harness.routeNativeElement?.querySelector('[role="group"] button'),
+        ).toBeNull();
+      },
+    );
+
+    it.each(ENLACES)(
+      'sin preparar abre el PDF en el motor con «%s»',
+      async (q) => {
+        const { componente, marco } = await abrirDocumento(doc, q, admin);
+        expect(lector(componente)).toBe('pdf');
+        expect(marco().formatoIntegrado).toBe('pdf');
+        expect(marco().accionesExtra).not.toContain('r12');
+      },
+    );
+
+    it.each([
+      ['preparado', preparado],
+      ['sin preparar', doc],
+    ])('«referencia» sigue abriendo el visor clásico (%s)', async (__, d) => {
+      const { harness, componente } = await abrirDocumento(
+        d,
+        '&vista=librillo&pagina=3&referencia=8',
+        admin,
+      );
+      expect(lector(componente)).toBe('clasico');
+      expect(visor(harness).documento).toBe(d);
+    });
+  });
+
+  it.each([
+    ['LIBRILLOS', false, true, preparado, 'clasico'],
+    ['LIBRILLOS', false, true, doc, 'clasico'],
+    ['LIBRILLO_PDF_INTERACTIVO', true, false, preparado, 'hoja'],
+    ['LIBRILLO_PDF_INTERACTIVO', true, false, doc, 'clasico'],
+  ])(
+    'con %s apagado usa el visor que corresponde',
+    async (_, librillos, pdf, documento, esperado) => {
+      r12Activo = librillos;
+      pdfInteractivo = pdf;
+      const { componente } = await abrirDocumento(documento);
+      expect(lector(componente)).toBe(esperado);
+    },
+  );
+
+  it('si el motor no puede abrir un PDF pasa al visor clásico sin salir de la vista', async () => {
+    r12Activo = true;
+    pdfInteractivo = true;
+    const { harness, componente, marco } = await abrirDocumento(doc);
+    const url = TestBed.inject(Router).url;
+    marco().pdfClasico.emit();
+    harness.detectChanges();
+    expect(lector(componente)).toBe('clasico');
+    expect(visor(harness).documento).toBe(doc);
+    expect(TestBed.inject(Router).url).toBe(url);
+  });
+
+  it('guarda al pasar del visor clásico de una referencia a la hoja', async () => {
+    r12Activo = true;
+    const { harness } = await abrirDocumento(preparado, '&referencia=8');
+    const clasico = visor(harness);
+    await harness.navigateByUrl(ruta + '?tema=9&doc=21');
+    expect(clasico.guardarAntesDeSalir).toHaveBeenCalledTimes(1);
   });
 
   it('abre el árbol sin selección incluso con una vista antigua', async () => {
@@ -638,192 +756,175 @@ describe('Navegación del Temario', () => {
     ).not.toBeNull();
   });
 
-  it('alterna R12 y PDF original en el piloto y conserva página y estado al volver', async () => {
-    r12Activo = true;
-    pdfInteractivo = true;
-    const estatutos = {
-      ...doc,
-      id: 145,
-      temaId: 47,
-      fileName: 'estatutos.pdf',
-      url: '/estatutos.pdf',
-      isDownloadable: true,
-      librillo: { edicion: 'R12', titulo: 'Estatutos' },
-    };
-    getDocumentTree$.mockReturnValueOnce(
-      of([
-        {
-          id: 1,
-          nombre: 'Alicante',
-          temas: [
-            {
-              id: 47,
-              numero: 47,
-              descripcion: 'Estatutos',
-              documentos: [estatutos],
-            },
-          ],
-        },
-      ]),
-    );
-    const enlace = ruta + '?tema=47&doc=145&vista=librillo&pagina=3';
-    const harness = await RouterTestingHarness.create(enlace);
-    const componente = harness.routeDebugElement!
-      .componentInstance as PreviaLibrillosComponent;
-    const router = TestBed.inject(Router);
-    expect(componente.esPilotoTablet()).toBe(true);
-    expect(componente.lectorR12Activo()).toBe(true);
-    expect(componente.lectorPdfMotorActivo()).toBe(false);
-    expect(componente.recursosMontados()).toEqual(['47:145:r12:3']);
-    const selector = harness.routeNativeElement?.querySelector(
-      '.selector-vista-piloto',
-    );
-    expect(selector).not.toBeNull();
-    const botones = Array.from(selector!.querySelectorAll('button'));
-    expect(botones.map((b) => b.textContent?.trim())).toEqual([
-      'R12',
-      'PDF original',
-    ]);
-    expect(botones[0].getAttribute('aria-pressed')).toBe('true');
-
-    expect(await componente.cambiarVistaPiloto('pdf')).toBe(true);
-    harness.detectChanges();
-    expect(router.parseUrl(router.url).queryParams).toEqual({
-      tema: '47',
-      doc: '145',
-      vista: 'pdf',
-      pagina: '3',
-    });
-    expect(componente.lectorR12Activo()).toBe(false);
-    expect(componente.lectorPdfMotorActivo()).toBe(true);
-    expect(componente.recursosMontados()).toEqual(['47:145:pdf:3']);
-    expect(
-      harness.routeNativeElement
-        ?.querySelectorAll('.selector-vista-piloto button')[1]
-        ?.getAttribute('aria-pressed'),
-    ).toBe('true');
-
-    expect(await componente.cambiarVistaPiloto('r12')).toBe(true);
-    harness.detectChanges();
-    expect(router.parseUrl(router.url).queryParams).toEqual({
-      tema: '47',
-      doc: '145',
-      vista: 'librillo',
-      pagina: '3',
-    });
-    expect(componente.lectorR12Activo()).toBe(true);
-    expect(componente.recursosMontados()).toEqual(['47:145:r12:3']);
+  const metadata = (paginas: number) => ({
+    versionMotor: 2,
+    formato: 'r12',
+    revisionContenido: 'rev',
+    titulo: 'Estatutos',
+    paginas,
+    material: {
+      items: [
+        { tipo: 'test', anclas: [{ formato: 'r12', hoja: 1 }] },
+        { tipo: 'test', anclas: [{ formato: 'r12', hoja: 7 }] },
+        { tipo: 'cards', anclas: [{ formato: 'r12', hoja: 2 }] },
+        { tipo: 'datos', anclas: [{ formato: 'r12', hoja: 3 }] },
+      ],
+    },
+    capacidades: {
+      practica: true,
+      cuaderno: true,
+      retos: true,
+      editor: false,
+    },
   });
-
-  it('no ofrece PDF ni selector en un piloto sin PDF aunque la URL pida PDF', async () => {
-    r12Activo = true;
-    pdfInteractivo = true;
-    const atlas = {
-      ...doc,
-      id: 289,
-      temaId: 73,
-      fileName: null,
-      url: null as unknown as string,
-      isDownloadable: false,
-      librillo: { edicion: 'R12', titulo: 'Atlas' },
-    };
-    getDocumentTree$.mockReturnValueOnce(
-      of([
-        {
-          id: 1,
-          nombre: 'Alicante',
-          temas: [
-            {
-              id: 73,
-              numero: 73,
-              descripcion: 'Atlas',
-              documentos: [atlas],
-            },
-          ],
-        },
-      ]),
-    );
-    const harness = await RouterTestingHarness.create(
-      ruta + '?tema=73&doc=289&vista=pdf',
-    );
-    const componente = harness.routeDebugElement!
-      .componentInstance as PreviaLibrillosComponent;
-    expect(componente.esPilotoTablet()).toBe(true);
-    expect(componente.pdfOriginalDisponible()).toBe(false);
-    expect(componente.lectorR12Activo()).toBe(true);
-    expect(componente.lectorPdfMotorActivo()).toBe(false);
-    expect(componente.selectorVistaPilotoVisible()).toBe(false);
-    expect(
-      harness.routeNativeElement?.querySelector('.selector-vista-piloto'),
-    ).toBeNull();
+  const hoja = (id: number, titulo: string) => ({
+    ...doc,
+    id,
+    identificador: 'Antiguo ' + id,
+    librillo: { edicion: 'R12', titulo },
   });
+  const dosTemas = () => [
+    {
+      id: 1,
+      nombre: 'Normativa',
+      temas: [
+        {
+          id: 47,
+          numero: 47,
+          descripcion: 'Primero',
+          documentos: [145, 146, 147, 148, 149]
+            .map((id) => hoja(id, 'Hoja ' + id))
+            .concat(otro as ReturnType<typeof hoja>),
+        },
+        {
+          id: 75,
+          numero: 75,
+          descripcion: 'Segundo',
+          documentos: [hoja(151, 'Atlas')],
+        },
+      ],
+    },
+  ];
+  const cifras = (req: { url: string }) =>
+    req.url.includes('/librillo/estudio');
+  const documentoPedido = (req: { request: { url: string } }) =>
+    Number(req.request.url.match(/documentos\/(\d+)\//)![1]);
 
-  it('carga las cifras del piloto desde la metadata real y no inventa estadísticas', async () => {
+  it('carga las cifras solo de los temas abiertos, pocas a la vez, sin repetir y aunque fallen', async () => {
     r12Activo = true;
     sesionSub = '1';
-    const estatutos = {
-      ...doc,
-      id: 145,
-      temaId: 47,
-      fileName: 'estatutos.pdf',
-      url: '/estatutos.pdf',
-      isDownloadable: true,
-      librillo: { edicion: 'R12', titulo: 'Estatutos' },
-    };
-    getDocumentTree$.mockReturnValueOnce(
-      of([
-        {
-          id: 1,
-          nombre: 'Alicante',
-          temas: [
-            {
-              id: 47,
-              numero: 47,
-              descripcion: 'Estatutos',
-              documentos: [estatutos],
-            },
-          ],
-        },
-      ]),
-    );
+    getDocumentTree$.mockReturnValueOnce(of(dosTemas()));
     const harness = await RouterTestingHarness.create(
-      ruta + '?vista=documentos&tema=47',
+      ruta + '?vista=documentos',
     );
-    harness.detectChanges();
+    const componente = harness.routeDebugElement!
+      .componentInstance as PreviaLibrillosComponent;
     const http = TestBed.inject(HttpTestingController);
-    const peticion = http.expectOne(
-      (req) =>
-        req.url.includes('/documentos/145/librillo/estudio') &&
-        req.params.get('formato') === 'r12',
-    );
-    peticion.flush({
-      versionMotor: 2,
-      formato: 'r12',
-      revisionContenido: 'rev',
-      titulo: 'Estatutos',
-      paginas: 7,
-      material: {
-        items: [
-          { tipo: 'test', anclas: [{ formato: 'r12', hoja: 1 }] },
-          { tipo: 'test', anclas: [{ formato: 'r12', hoja: 7 }] },
-          { tipo: 'cards', anclas: [{ formato: 'r12', hoja: 2 }] },
-          { tipo: 'datos', anclas: [{ formato: 'r12', hoja: 3 }] },
-        ],
-      },
-      capacidades: {
-        practica: true,
-        cuaderno: true,
-        retos: true,
-        editor: false,
-      },
-    });
     harness.detectChanges();
+    http.expectNone(cifras);
+
+    componente.alternarRama('modulo-1');
+    componente.alternarRama('tema-1-47');
+    harness.detectChanges();
+    const primeras = http.match(cifras);
+    expect(primeras.map(documentoPedido)).toEqual([145, 146, 147]);
+    primeras[0].flush(metadata(19));
+    primeras[1].flush('fallo', { status: 500, statusText: 'Error' });
+    primeras[2].flush(metadata(1));
+    harness.detectChanges();
+    const resto = http.match(cifras);
+    expect(resto.map(documentoPedido)).toEqual([148, 149]);
+    resto.forEach((req) => req.flush(metadata(2)));
+    harness.detectChanges();
+    const texto = harness.routeNativeElement!.textContent!;
+    expect(texto).toContain('19 hojas · 2 preguntas · 1 tarjeta · 1 dato');
+    expect(texto).not.toContain('Cargando contenido');
+    expect(
+      harness.routeNativeElement!.querySelector('#temario-doc-146'),
+    ).not.toBeNull();
+
+    componente.alternarRama('tema-1-47');
+    harness.detectChanges();
+    componente.alternarRama('tema-1-47');
+    harness.detectChanges();
+    http.expectNone(cifras);
+
+    componente.buscarEnBiblioteca('antiguo 151');
+    harness.detectChanges();
+    expect(http.match(cifras).map(documentoPedido)).toEqual([151]);
+    expect(harness.routeNativeElement!.textContent).toContain('Atlas');
+  });
+
+  it('el título del Librillo abre la misma vista desde la biblioteca', async () => {
+    r12Activo = true;
+    getDocumentTree$.mockReturnValueOnce(of(conDocumento(preparado)));
+    const harness = await RouterTestingHarness.create(
+      ruta + '?vista=documentos&tema=9',
+    );
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(harness.routeNativeElement?.textContent).toContain(
-      '7 hojas · 2 preguntas · 1 tarjeta · 1 dato',
-    );
-    http.verify();
+    const root = harness.routeNativeElement!;
+    root.querySelector<HTMLElement>('.librillo-principal')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(
+      TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams,
+    ).toEqual({ tema: '9', doc: '21', vista: 'librillo' });
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Estatutos');
+  });
+
+  describe('enlace antiguo de la edición interactiva', () => {
+    const librillosMenu = environment.librillosMenu;
+    afterEach(() => (environment.librillosMenu = librillosMenu));
+
+    async function destino(consulta: Record<string, string>) {
+      sesionSub = '1';
+      TestBed.overrideProvider(Store, {
+        useValue: {
+          select: () =>
+            of({
+              id: 1,
+              rol,
+              suscripciones: [
+                { tipo: SuscripcionTipo.BASIC, status: 'ACTIVE' },
+              ],
+            }),
+        },
+      });
+      const resultado = TestBed.runInInjectionContext(() =>
+        edicionEnLibrilloGuard(
+          {
+            paramMap: convertToParamMap({ documentoId: '21' }),
+            queryParams: consulta,
+          } as never,
+          {} as never,
+        ),
+      );
+      const valor =
+        typeof resultado === 'boolean'
+          ? resultado
+          : await firstValueFrom(resultado as Observable<unknown>);
+      return valor === true
+        ? true
+        : TestBed.inject(Router).serializeUrl(valor as never);
+    }
+
+    it('redirige a la vista única del documento', async () => {
+      environment.librillosMenu = true;
+      r12Activo = true;
+      expect(await destino({ tema: '9', original: 'pdf', vista: 'pdf' })).toBe(
+        '/app/librillos?tema=9&doc=21&vista=librillo',
+      );
+    });
+
+    it.each([
+      ['fuera de staging', false, true],
+      ['con LIBRILLOS apagado', true, false],
+    ])('no cambia %s', async (_, menu, librillos) => {
+      environment.librillosMenu = menu;
+      r12Activo = librillos;
+      expect(await destino({ tema: '9' })).toBe(true);
+    });
   });
 
   it('distingue la biblioteca sin publicaciones de un enlace ajeno al catálogo', async () => {

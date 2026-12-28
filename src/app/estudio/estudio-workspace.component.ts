@@ -221,8 +221,7 @@ export class EstudioWorkspaceComponent {
   readonly avisoLegacy = signal(false);
   readonly documentoIntegrado = input<number>();
   readonly previaAdmin = input(false);
-  readonly pdfOriginalDisponible = input(false);
-  readonly navegacionR12 = output<'volver' | 'pdf' | 'r12'>();
+  readonly navegacionR12 = output<'volver'>();
   readonly tituloIntegrado = input<string>();
   get integrado() {
     return this.documentoIntegrado() !== undefined;
@@ -814,7 +813,6 @@ export class EstudioWorkspaceComponent {
             data.preview && data.pdf ? this.vistaEditorial() : undefined,
           capacidades: data.metadata?.capacidades,
           logoR12,
-          pdfOriginal: this.pdfOriginalDisponible(),
           pagina: this.integrado
             ? (usuarioIdDeSubject(
                 this.route.snapshot.queryParamMap.get('pagina'),
@@ -879,12 +877,14 @@ export class EstudioWorkspaceComponent {
       const status =
         error instanceof HttpErrorResponse ? error.status : undefined;
       this.fallo.set(
-        this.alternativaPdf()
+        this.alternativaPdf() && !this.integrado
           ? 'El motor PDF común no está disponible para este archivo. Puedes abrir el visor PDF clásico.'
           : status === 403 || status === 404
             ? 'Este contenido no está disponible para tu cuenta.'
             : 'No se pudo abrir el visor. Vuelve a intentarlo.',
       );
+      // En la vista única no se elige visor: el clásico entra como respaldo.
+      if (this.integrado && this.alternativaPdf()) this.pdfClasico.emit();
     }
   }
 
@@ -1224,22 +1224,9 @@ export class EstudioWorkspaceComponent {
           this.apariencia.setPreference(msg['preferencia']);
           this.actualizarApariencia();
         }
-      } else if (
-        msg['accion'] === 'volver' ||
-        msg['accion'] === 'pdf' ||
-        (msg['accion'] === 'r12' && active.pdf && this.pdfOriginalDisponible())
-      ) {
-        if (
-          msg['accion'] === 'pdf' &&
-          !(this.integrado
-            ? this.pdfOriginalDisponible()
-            : this.parametrosPdfOriginal)
-        )
-          return;
-        if (this.integrado || this.enPrevia)
-          this.navegacionR12.emit(msg['accion']);
-        else if (msg['accion'] === 'volver') void this.volver();
-        else void this.abrirPdfOriginal();
+      } else if (msg['accion'] === 'volver') {
+        if (this.integrado || this.enPrevia) this.navegacionR12.emit('volver');
+        else void this.volver();
       }
       return;
     }
@@ -1671,46 +1658,16 @@ export class EstudioWorkspaceComponent {
     return 'Volver al tema';
   }
 
-  get parametrosPdfOriginal() {
-    const params = this.route.snapshot.queryParamMap;
-    const doc = this.route.snapshot.paramMap.get('documentoId');
-    if (!environment.librillosMenu || params.get('original') !== 'pdf' || !doc)
-      return undefined;
-    return {
-      doc,
-      tema: params.get('tema'),
-      vista: this.activeR12() ? 'pdf' : 'librillo',
-    };
-  }
-
   abrirAlternativaPdf() {
-    if (!this.alternativaPdf()) return;
-    if (this.integrado) this.pdfClasico.emit();
-    else {
-      void this.router.navigate([RUTA_PREVIA_LIBRILLOS], {
-        queryParams: {
-          doc: this.route.snapshot.paramMap.get('documentoId'),
-          tema: this.route.snapshot.queryParamMap.get('tema'),
-          vista: 'pdf-clasico',
-        },
-        state: { misDocumentos: this.estadoDelVisor()?.misDocumentos },
-      });
-    }
-  }
-
-  async abrirPdfOriginal() {
-    const queryParams = this.parametrosPdfOriginal;
-    if (!queryParams || this.saliendo()) return;
-    this.saliendo.set(true);
-    try {
-      await this.guardarAntesDeSalir();
-      await this.router.navigate([RUTA_PREVIA_LIBRILLOS], {
-        queryParams,
-        state: { misDocumentos: this.estadoDelVisor()?.misDocumentos },
-      });
-    } finally {
-      this.saliendo.set(false);
-    }
+    if (!this.alternativaPdf() || this.integrado) return;
+    void this.router.navigate([RUTA_PREVIA_LIBRILLOS], {
+      queryParams: {
+        doc: this.route.snapshot.paramMap.get('documentoId'),
+        tema: this.route.snapshot.queryParamMap.get('tema'),
+        vista: 'pdf-clasico',
+      },
+      state: { misDocumentos: this.estadoDelVisor()?.misDocumentos },
+    });
   }
 
   async guardarAntesDeSalir() {

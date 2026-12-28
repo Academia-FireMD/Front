@@ -99,7 +99,7 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await alicante.click();
   await page.getByRole('button', { name: 'Común', exact: true }).click();
   await page.getByRole('button', { name: '2 · Material general' }).click();
-  const comun = page.getByRole('link', { name: 'Documento común' });
+  const comun = page.getByRole('link', { name: 'Estatutos', exact: true });
   await expect(comun).toBeVisible();
   const href = await comun.getAttribute('href');
   const acciones = comun.locator('..');
@@ -119,7 +119,7 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
     page.getByText(/Hoja 2 de 19 · \d+ de \d+ preguntas contestadas/),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Documento común' }),
+    page.getByRole('link', { name: 'Estatutos', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Consorcio de Alicante' }),
@@ -129,9 +129,9 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await page.getByRole('button', { name: 'Común', exact: true }).click();
   await page.getByRole('button', { name: '2 · Material general' }).click();
   await expect(
-    page.getByRole('link', { name: 'Documento común' }),
+    page.getByRole('link', { name: 'Estatutos', exact: true }),
   ).toHaveAttribute('href', href!);
-  await page.getByRole('link', { name: 'Documento común' }).click();
+  await page.getByRole('link', { name: 'Estatutos', exact: true }).click();
   await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
   await expect(page.locator('.lateral-bar')).toBeHidden();
   await salidaCampus(visor(page)).click();
@@ -142,9 +142,9 @@ test('el árbol distingue oposición y material común y abre un R12 sin PDF', a
   await page
     .getByRole('searchbox', { name: 'Buscar documentos' })
     .fill('Documento común');
-  await expect(page.getByRole('link', { name: 'Documento común' })).toHaveCount(
-    1,
-  );
+  await expect(
+    page.getByRole('link', { name: 'Estatutos', exact: true }),
+  ).toHaveCount(1);
 });
 
 test('una oposición presenta sus documentos específicos y comunes en una sola portada', async ({
@@ -261,7 +261,7 @@ for (const width of [390, 1180]) {
     const buscar = page.getByRole('searchbox', { name: 'Buscar documentos' });
     await buscar.fill('Documento R12');
     const enlace = page.getByRole('link', {
-      name: 'Documento R12',
+      name: 'Estatutos',
       exact: true,
     });
     await enlace.click();
@@ -297,7 +297,7 @@ for (const width of [390, 1180]) {
     await expect(visor(page).locator('#hojaSel option')).toHaveCount(19);
     await menuTemario();
     await expect(
-      page.getByRole('link', { name: 'Documento R12', exact: true }),
+      page.getByRole('link', { name: 'Estatutos', exact: true }),
     ).toBeFocused();
     await expect(
       page.getByRole('button', { name: 'Normativa', exact: true }),

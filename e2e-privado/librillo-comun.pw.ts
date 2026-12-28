@@ -5,15 +5,11 @@ import { expect, test } from '@playwright/test';
 import { visor } from './estudio.fixture';
 import { preparar } from './librillo-comun.fixture';
 
-test('PDF textual y R12 dinámicos comparten el motor sin transferir sesión al marco', async ({
+test('un PDF sin preparar usa el motor común sin transferir sesión al marco', async ({
   context,
 }) => {
-  const { page, id, tema, operaciones, descargas, partes } = await preparar(
-    context,
-    {
-      r12: true,
-    },
-  );
+  const { page, id, tema, operaciones, descargas, partes } =
+    await preparar(context);
   await page.goto(
     '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
   );
@@ -218,19 +214,29 @@ test('la ruta de estudio individual abre PDF autorizado sin edición catalogada'
   ).toHaveCount(0);
 });
 
-test('motor V2 ausente ofrece fallback explícito, sin confundir acceso', async ({
+test('un documento preparado abre su hoja también desde un enlace antiguo al PDF', async ({
+  context,
+}) => {
+  const { page, id, tema, descargas } = await preparar(context, { r12: true });
+  await page.goto(
+    '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf-clasico',
+  );
+  await expect(visor(page).getByText('Texto R12 sintético 1')).toBeVisible();
+  await expect(page.locator('app-previa-librillos-pdf')).toHaveCount(0);
+  expect(descargas).toEqual([]);
+});
+
+test('motor V2 ausente pasa solo al visor clásico, sin confundir acceso', async ({
   context,
 }) => {
   const { page, id, tema } = await preparar(context, { error: 404 });
   await page.goto(
     '/app/librillos?tema=' + tema.id + '&doc=' + id + '&vista=pdf',
   );
+  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Abrir visor PDF clásico' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Abrir visor PDF clásico' }).click();
-  await expect(page).toHaveURL(/vista=pdf-clasico/);
-  await expect(page.locator('app-previa-librillos-pdf')).toBeVisible();
+  ).toHaveCount(0);
   await expect(salidaCampus(page)).toBeVisible();
   await expect(salidaCampus(page).locator('img')).toBeVisible();
   await salidaCampus(page).click();

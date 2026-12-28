@@ -267,7 +267,9 @@ async function abrir(
 async function irAlTema(page: Page, temaId: number) {
   // Esta suite conserva la cobertura del visor/banco anterior; el motor
   // común tiene su propia suite y no comparte el fixture de anotaciones V1.
-  await page.goto('/app/librillos?tema=' + temaId + '&vista=pdf-clasico');
+  // Este backend no tiene motor V2, así que el visor clásico entra como
+  // respaldo (tras el intento del motor, que cuenta como una descarga).
+  await page.goto('/app/librillos?tema=' + temaId);
 }
 
 test.use({ colorScheme: 'light' });
@@ -522,7 +524,7 @@ test('ofrece práctica junto al PDF y también en temas sin documento', async ({
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 1 de 2');
   await expect(salidaCampus(page)).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Original · Estatutos' }),
+    page.getByRole('heading', { name: 'Estatutos del Consorcio' }),
   ).toBeVisible();
   const notas = lector.getByRole('button', {
     name: 'Anotaciones',
@@ -770,7 +772,7 @@ test('en móvil cierra sin perder el intento ni el PDF y vuelve desde una refere
   await expect(dialogo).toHaveCount(0);
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
   await expect(volver).toHaveCount(0);
-  expect(sesiones.descargasPdf).toBe(1);
+  expect(sesiones.descargasPdf).toBe(2);
   await salidaCampus(page).click();
   await expect(page).toHaveURL(/vista=documentos/);
   await expect(ayuda).toBeVisible();
@@ -1043,7 +1045,7 @@ test('repasa tarjetas de una página con su sesión, resultado e historial reale
   await expect(page.getByTestId('pagina-librillo')).toHaveText('Página 2 de 2');
   expect(inicios).toBe(1);
   expect(finalizaciones).toBe(1);
-  expect(sesiones.descargasPdf).toBe(1);
+  expect(sesiones.descargasPdf).toBe(2);
 });
 
 for (const rol of ['ADMIN', 'SUPERADMIN'] as const) {

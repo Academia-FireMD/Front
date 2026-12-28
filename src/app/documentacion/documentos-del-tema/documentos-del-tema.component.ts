@@ -8,24 +8,21 @@ import {
   input,
   output,
 } from '@angular/core';
-import { Router, RouterLink, UrlTree } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { firstValueFrom } from 'rxjs';
+import { RUTA_PREVIA_LIBRILLOS } from '../../estudio/previa/previa-librillos';
 import {
-  ORIGEN_BIBLIOTECA,
-  RUTA_PREVIA_LIBRILLOS,
-} from '../../estudio/previa/previa-librillos';
-import {
-  ConteoPiloto,
-  esPilotoTablet,
-  etiquetaAccionPiloto,
-  textoConteoPiloto,
-} from '../../estudio/previa/librillo-piloto';
+  ConteoLibrillo,
+  esPreparado,
+  etiquetaAccion,
+  seAbreEnLibrillo,
+  textoConteo,
+} from '../../estudio/previa/librillo-ficha';
 import {
   DocumentoBiblioteca,
-  pdfDisponible,
   tituloDeBiblioteca,
 } from '../../estudio/previa/temario-librillo';
 import { UserService } from '../../services/user.service';
@@ -45,21 +42,18 @@ export class DocumentosDelTemaComponent {
   readonly documentos = input.required<readonly DocumentoTemario[]>();
   readonly temaId = input<number>();
   readonly resumenesR12 = input<Readonly<Record<number, ResumenR12>>>({});
-  readonly conteosPiloto = input<Readonly<Record<number, ConteoPiloto>>>({});
+  readonly conteos = input<Readonly<Record<number, ConteoLibrillo>>>({});
   readonly biblioteca = input<ReadonlyMap<number, DocumentoBiblioteca>>();
   readonly modoTemario = input(false);
   readonly librillosActivos = input(false);
-  readonly pdfInteractivo = input(false);
   readonly librilloTemarioActivo = input(false);
-  readonly abrirPdf = output<number>();
-  readonly abrirPdfOriginal = output<number>();
-  readonly abrirEdicion = output<{ id: number; url: UrlTree }>();
+  readonly abrirLibrillo = output<number>();
 
   readonly rutaTemario = RUTA_PREVIA_LIBRILLOS;
-  readonly pdfDisponible = pdfDisponible;
+  readonly esPreparado = esPreparado;
   readonly tituloDeBiblioteca = tituloDeBiblioteca;
-  readonly textoConteoPiloto = textoConteoPiloto;
-  readonly etiquetaAccionPiloto = etiquetaAccionPiloto;
+  readonly textoConteo = textoConteo;
+  readonly etiquetaAccion = etiquetaAccion;
   private readonly service = inject(DocumentosService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastrService);
@@ -67,70 +61,41 @@ export class DocumentosDelTemaComponent {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
 
-  tieneEdicion(documento: DocumentoTemario) {
-    return (
-      this.librillosActivos() &&
-      !!documento.librillo &&
-      (documento.isDownloadable || documento.librillo.edicion === 'R12')
-    );
+  seAbre(documento: DocumentoTemario) {
+    return seAbreEnLibrillo(documento, this.librillosActivos());
   }
 
-  enlaceEdicion(documento: DocumentoTemario) {
-    const biblioteca = !!this.biblioteca();
-    const temario = this.modoTemario();
+  // Página antigua de Documentación: botón «Abrir Librillo».
+  tieneEdicion(documento: DocumentoTemario) {
+    if (!this.librillosActivos() || !documento.librillo) return false;
+    return this.librilloTemarioActivo()
+      ? this.seAbre(documento)
+      : documento.isDownloadable || esPreparado(documento);
+  }
+
+  hayEdiciones() {
+    return this.documentos().some((documento) => this.tieneEdicion(documento));
+  }
+
+  enlaceLibrillo(documento: DocumentoTemario) {
     const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
-    if (
-      temario &&
-      ((this.pdfInteractivo() && pdfDisponible(documento)) ||
-        documento.librillo?.edicion === 'R12')
-    ) {
+    if (this.modoTemario() || this.librilloTemarioActivo())
       return this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
         queryParams: { tema, doc: documento.id, vista: 'librillo' },
       });
-    }
     return this.router.createUrlTree(
       ['/app/documentacion/alumno/librillo', documento.id],
-      {
-        queryParams: {
-          tema,
-          desde: biblioteca ? ORIGEN_BIBLIOTECA : temario ? 'librillos' : null,
-          vista: temario ? 'documentos' : null,
-          original: null,
-        },
-      },
+      { queryParams: { tema } },
     );
   }
 
-  esPilotoTabletDoc(documento: DocumentoTemario) {
-    const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
-    return (
-      this.modoTemario() &&
-      this.librillosActivos() &&
-      documento.librillo?.edicion === 'R12' &&
-      esPilotoTablet(documento.id, tema)
+  hrefLibrillo(documento: DocumentoTemario) {
+    return this.location.prepareExternalUrl(
+      this.router.serializeUrl(this.enlaceLibrillo(documento)),
     );
   }
 
-  conteoPiloto(documento: DocumentoTemario) {
-    return this.conteosPiloto()[documento.id];
-  }
-
-  etiquetaPiloto(documento: DocumentoTemario) {
-    return etiquetaAccionPiloto(this.resumenesR12()[documento.id]);
-  }
-
-  enlaceEdicionPdf(documento: DocumentoTemario) {
-    const tema = this.biblioteca()?.get(documento.id)?.tema.id ?? this.temaId();
-    return this.router.createUrlTree([RUTA_PREVIA_LIBRILLOS], {
-      queryParams: { tema, doc: documento.id, vista: 'pdf' },
-    });
-  }
-
-  abrirPdfOriginalInteractivo(
-    evento: MouseEvent,
-    documento: DocumentoTemario,
-    url: UrlTree,
-  ) {
+  abrir(evento: MouseEvent, documento: DocumentoTemario) {
     if (
       evento.button !== 0 ||
       evento.ctrlKey ||
@@ -140,50 +105,9 @@ export class DocumentosDelTemaComponent {
     )
       return;
     evento.preventDefault();
-    if (
-      !this.documentos().includes(documento) ||
-      !this.esPilotoTabletDoc(documento) ||
-      !pdfDisponible(documento)
-    )
+    if (!this.documentos().includes(documento) || !this.seAbre(documento))
       return;
-    this.abrirPdfOriginal.emit(documento.id);
-    void this.verDocumentoAlumno(documento);
-  }
-
-  hrefEdicion(url: UrlTree) {
-    return this.location.prepareExternalUrl(this.router.serializeUrl(url));
-  }
-
-  async abrir(documento: DocumentoTemario) {
-    if (
-      !this.modoTemario() ||
-      !this.documentos().includes(documento) ||
-      (this.tieneEdicion(documento) && documento.librillo?.edicion !== 'R12') ||
-      !pdfDisponible(documento)
-    ) {
-      return;
-    }
-    this.abrirPdf.emit(documento.id);
-    await this.verDocumentoAlumno(documento);
-  }
-
-  abrirEdicionInteractiva(
-    evento: MouseEvent,
-    documento: DocumentoTemario,
-    url: UrlTree,
-  ) {
-    if (
-      evento.button !== 0 ||
-      evento.ctrlKey ||
-      evento.shiftKey ||
-      evento.altKey ||
-      evento.metaKey
-    )
-      return;
-    evento.preventDefault();
-    if (!this.documentos().includes(documento) || !this.tieneEdicion(documento))
-      return;
-    this.abrirEdicion.emit({ id: documento.id, url });
+    this.abrirLibrillo.emit(documento.id);
     void this.verDocumentoAlumno(documento);
   }
 

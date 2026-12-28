@@ -10,13 +10,7 @@ export type EstadoEstudio =
   | 'error'
   | 'limited';
 export type CanalEstudio = 'progreso' | 'reto';
-export type AccionDocumentoR12 =
-  | 'pdf'
-  | 'r12'
-  | 'edicion'
-  | 'editor'
-  | 'banco-test'
-  | 'banco-tarjetas';
+export type AccionDocumentoR12 = 'editor' | 'banco-test' | 'banco-tarjetas';
 
 export interface RespuestaPuente {
   status: number;
@@ -47,7 +41,6 @@ export interface ConfigFrame {
     editor: boolean;
   };
   previaPublicada?: boolean;
-  pdfOriginal?: boolean;
   logoR12?: string;
   pagina?: number;
 }

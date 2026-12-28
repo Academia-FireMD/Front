@@ -60,22 +60,8 @@ export function prepararDocumentoEstudio(
         "$('#docDemo').hidden = false; $('#docDemo').textContent = 'Solo lectura'; $('#docDemo').title = 'Vista previa: no guarda progreso';",
       );
     }
-    if (
-      config.pdfOriginal &&
-      config.formato !== 'pdf' &&
-      !config.accionesExtra?.includes('pdf')
-    ) {
-      documento = sustituir(
-        documento,
-        '<div class="doc">',
-        '<button class="barbtn home r12-pdf" id="pdfOriginalBtn" aria-label="Abrir PDF original" title="Abrir PDF original" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 9h6M5 11.5h6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button><div class="doc">',
-      );
-    }
     if (config.accionesExtra?.length) {
       const etiquetas = {
-        pdf: 'Abrir PDF original',
-        r12: 'Edición interactiva',
-        edicion: 'Edición interactiva',
         editor: 'Editar referencias',
         'banco-test': 'Hacer test del banco',
         'banco-tarjetas': 'Tarjetas del banco',
@@ -232,7 +218,7 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
     documento = sustituir(
       documento,
       "const hb = $('#homeBtn'), lg = $('.bar .logo');",
-      "const hb = $('#homeBtn'), lg = $('.bar .logo'); const pdf = $('#pdfOriginalBtn'); if (pdf) pdf.addEventListener('click', () => window.TF_ESTUDIO.navegacionR12('pdf')); const extra = $('#campusExtra'); if (extra) { extra.addEventListener('click', e => { const b = e.target.closest('[data-accion]'); if (b) { extra.open=false; window.TF_ESTUDIO.navegacionExtraR12(b.dataset.accion); } }); extra.addEventListener('keydown', e => { if(e.key==='Escape' && extra.open){ e.stopPropagation(); extra.open=false; extra.querySelector('summary').focus(); } }); document.addEventListener('pointerdown', e => { if(extra.open && !extra.contains(e.target)) extra.open=false; }); }",
+      "const hb = $('#homeBtn'), lg = $('.bar .logo'); const extra = $('#campusExtra'); if (extra) { extra.addEventListener('click', e => { const b = e.target.closest('[data-accion]'); if (b) { extra.open=false; window.TF_ESTUDIO.navegacionExtraR12(b.dataset.accion); } }); extra.addEventListener('keydown', e => { if(e.key==='Escape' && extra.open){ e.stopPropagation(); extra.open=false; extra.querySelector('summary').focus(); } }); document.addEventListener('pointerdown', e => { if(extra.open && !extra.contains(e.target)) extra.open=false; }); }",
     );
     // El motor ya guarda y sincroniza en goHome: se conserva esa salida,
     // pero el logo es ahora el único control visible de retorno.
@@ -282,7 +268,6 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
         esR12
           ? `
         .r12-sync-live { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
-        .barbtn.r12-pdf { padding:7px 8px; }
         .r12-extra { position:relative; flex:none; z-index:50; }
         .r12-extra > summary { display:grid; place-items:center; width:34px; height:34px; padding:0; cursor:pointer; list-style:none; }
         .r12-extra > summary::-webkit-details-marker { display:none; }
@@ -293,11 +278,10 @@ function imgDrop(id) { delete IMG[id]; almacenamiento.removeItem(imgKey(id)); }
         .r12-extra-titulo { font:600 12px var(--f-body); padding:8px 10px 2px; color:var(--muted, var(--ink)); }
         @media (min-width:1100px) { .r12-extra {margin-inline:-7px;} }
         @media (min-width:1100px) {
-          .barbtn.r12-pdf { margin-inline:-7px; }
         }
         @media (min-width:1360px) and (max-width:1599px) {
-          .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
-          .bar:has(.r12-pdf,.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
+          .bar:has(.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .sync { display:none; }
+          .bar:has(.r12-extra):is(.sy-ok,.sy-pend,.sy-sync) .barbtn[data-act="prog"]::after { display:block; }
         }
         .bar .r12-logo-salida { display:flex; align-items:center; flex:none; min-height:44px; border:0; padding:0; background:transparent; cursor:pointer; }
         .bar .r12-logo-salida:focus-visible { outline:2px solid var(--bar-ink); outline-offset:2px; border-radius:4px; }

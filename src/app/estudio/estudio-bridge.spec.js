@@ -85,7 +85,7 @@ describe("Apariencia del puente de estudio", () => {
 });
 
 describe("Controles R12 de navegación y apariencia", () => {
-  it("emite solo acciones conocidas y permite PDF únicamente si fue habilitado", () => {
+  it("emite solo acciones conocidas y nunca pide salir a otra vista del documento", () => {
     const { padre, origin, instance, puente, dataset } = cargarPuente({
       edition: "R12",
       preview: true,
@@ -106,17 +106,10 @@ describe("Controles R12 de navegación y apariencia", () => {
       [{ instance, type: "r12-navegacion", accion: "volver" }, origin],
       [{ instance, type: "r12-apariencia", preferencia: "dark" }, origin],
     ]);
-    const conPDF = cargarPuente({ edition: "R12", pdfOriginal: true });
-    conPDF.puente.navegacionR12("pdf");
-    expect(conPDF.padre.postMessage).toHaveBeenLastCalledWith(
-      { instance, type: "r12-navegacion", accion: "pdf" },
-      origin,
-    );
   });
   it("no expone acciones R12 en otros motores", () => {
     const { padre, puente } = cargarPuente({
       edition: "R07",
-      pdfOriginal: true,
     });
     padre.postMessage.mockClear();
     puente.navegacionR12("volver");

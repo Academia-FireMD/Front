@@ -15,7 +15,10 @@ import { DocumentationOverviewComponent } from './documentation-overview/documen
 import { ReleaseManagementComponent } from './release-management/release-management.component';
 import { environment } from '../../environments/environment';
 import { RUTA_PREVIA_LIBRILLOS } from '../estudio/previa/previa-librillos';
-import { documentacionAlumnoGuard } from '../estudio/previa/previa-librillos.guard';
+import {
+  documentacionAlumnoGuard,
+  edicionEnLibrilloGuard,
+} from '../estudio/previa/previa-librillos.guard';
 import type { EstudioWorkspaceComponent } from '../estudio/estudio-workspace.component';
 
 const guardarSalidaEdicion: CanDeactivateFn<EstudioWorkspaceComponent> = async (
@@ -99,7 +102,7 @@ const routes: Routes = [
   },
   {
     path: 'alumno/librillo/:documentoId',
-    canActivate: [roleGuard, moduloGuard],
+    canActivate: [roleGuard, moduloGuard, edicionEnLibrilloGuard],
     canDeactivate: environment.librillosMenu ? [guardarSalidaEdicion] : [],
     title: 'Edición interactiva del Temario',
     data: {
