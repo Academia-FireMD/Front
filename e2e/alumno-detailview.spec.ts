@@ -208,6 +208,16 @@ test('el listado abre la ficha y conserva filtros al volver', async ({
   await expect(page).toHaveURL(/\/test\/user\?/);
   await expect(page).toHaveURL(/search=Diego/);
 });
+test('«Añadir plan externo» se lee sobre la cabecera, también con el cursor encima', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/app/test/user/140?tab=access');
+  const anadir = page.getByTestId('anadir-plan-externo');
+  await expect(anadir).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await anadir.hover();
+  await expect(anadir).toHaveCSS('color', 'rgb(255, 255, 255)');
+});
 test('editar usa alumno destino y cancelar descarta el borrador', async ({
   page,
 }) => {

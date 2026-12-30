@@ -517,11 +517,11 @@
   flex-shrink: 0;
 }
 .ficha-plan-alta {
-  color: #fff;
+  // La cabecera es del color de acento: sin esto, el texto del botón no se ve.
+  --button-quiet-ink: #fff;
   border-color: #fff;
 }
 .ficha-plan-alta:not(:disabled):hover {
-  color: #fff;
   background: rgb(255 255 255 / 15%);
   border-color: #fff;
 }
